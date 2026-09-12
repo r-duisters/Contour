@@ -28,7 +28,7 @@ be standing.
 
 | Gap | Where it is written |
 |---|---|
-| `Net` cannot do Yahoo's cookie-and-crumb handshake. Remedy decided: cookie-jar semantics, not header reading — `Set-Cookie` is unreadable in browser `fetch`, so a header contract is one only Node could keep | spec §4.2, "Known gap" |
+| ~~`Net` cannot do Yahoo's cookie-and-crumb handshake~~ — resolved 2026-09-09, and not by the decided remedy: `NetResponse.header()` turned out to express it, `sources/asset-info.ts` performs it on every build, and `equity-info.ts` is deleted | spec §4.2, "Known gap", superseded note |
 | `DataClient` has no export method: the filename lives in a `Content-Disposition` header `Net` does not expose, and a device has no anchor to click | `packages/data/src/client/data-client.ts`, "Export is deliberately absent" |
 | Four `/api` URLs live in HTML attributes — `CoinIcon`'s `<img src>` and three export anchors. Each is allowlisted with what Phase 4 must supply | `packages/core/src/boundary.test.ts`, `ALLOWED_API_LITERALS` |
 | Which endpoints are deliberately never converted, and why | `CLAUDE.md`, and the header comment in `settings/page.tsx` |
@@ -103,13 +103,20 @@ Samsung's.
 
 ---
 
-## Still blocked on the Yahoo crumb
+## No longer blocked on the Yahoo crumb
 
-- Yahoo's cookie-and-crumb gap now blocks a third Markets category as well as
-  the equity half of `/api/asset/[symbol]`. The predefined screeners behind
-  Crypto and Stocks need no crumb; every ETF screener does, and answers 401
-  without one. Solving the gap (spec §4.2) unlocks ETFs on Markets for free —
-  the service already takes a category, and the page already switches on one.
+- ~~Yahoo's cookie-and-crumb gap blocks the equity half of
+  `/api/asset/[symbol]` and every ETF screener.~~ **The gap closed 2026-09-09**
+  — see the superseded note under spec §4.2's "Known gap". The equity half now
+  goes through the service on every build, with the full four-module profile
+  the web server used to keep to itself, and `apps/web/src/lib/equity-info.ts`
+  is deleted.
+
+  **ETFs on Markets remain undone, but unblocked**: the screeners answer 401
+  without a crumb, and `yahooSession` in `sources/asset-info.ts` can now
+  supply one. What is left is passing it to the screener URL and adding the
+  third `MarketCategory` — a small task, deliberately split off rather than
+  ridden along on the interface change.
 
 ---
 

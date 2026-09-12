@@ -261,7 +261,8 @@ apps/web/src/             The Next server app.
     markets/[index]/        One exchange: its figures from the index's own chart
                           metadata, where it sits in its 52-week range, and its
                           major members. Membership is a fixed list — Yahoo's
-                          components module needs the crumb (spec §4.2) — and the
+                          components module needs a crumb session it may refuse,
+                          and a page whose members can vanish is worse — and the
                           page says so. A crypto card links to the asset page
                           instead; a coin is not an exchange
     chart/page.tsx          Live candlestick chart with indicator overlay. Takes
@@ -420,10 +421,10 @@ the seam cannot carry, and the mobile build will silently differ.
 `candles`, `risk`, `analyze`, `scripts`, `cron/evaluate`), auth (`login`, `webauthn/*`, `setup`),
 push, the icon and APK-download routes, and `POST /api/settings` — all server-only integrations the
 mobile build will never call, and moving them would drag Home Assistant, web-push and the filesystem
-into a package that has to run inside an APK with none of them available. One partial exception:
-`GET /api/asset/[symbol]` is converted for crypto but still calls the server-only
-`apps/web/src/lib/equity-info.ts` for equities, because Yahoo's cookie-and-crumb handshake needs a
-response header that `Net` does not expose. That gap and its remedy are written up in spec §4.2.
+into a package that has to run inside an APK with none of them available. The one partial exception
+is gone: `GET /api/asset/[symbol]` is fully converted, both kinds. Yahoo's cookie-and-crumb
+handshake runs portably in `sources/asset-info.ts` through `NetResponse.header()` — the history and
+the rejected cookie-jar alternative are in spec §4.2's superseded note.
 
 **The parity harness** is how "this conversion changed no behaviour" becomes checkable:
 

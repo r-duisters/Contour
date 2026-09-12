@@ -51,14 +51,18 @@ export interface NetResponse {
   /**
    * One response header, by name, or null.
    *
-   * Deliberately not the whole header map. `Set-Cookie` is unreadable in a
-   * browser's `fetch` (spec §4.2), so a general header contract is one only a
-   * Node implementation could keep — and an interface both platforms cannot
-   * honour is worse than a narrow one that both can.
+   * Deliberately not the whole header map — one header, by name, and a caller
+   * must treat `null` as an ordinary answer. That phrasing matters for
+   * `Set-Cookie`, which a browser's `fetch` cannot expose (spec §4.2): an
+   * implementation running there honestly returns `null`, and the one caller
+   * that asks (`yahooSession` in `sources/asset-info.ts`) treats it as "no
+   * session" rather than as an error. Both real builds run their sources where
+   * the header is readable — Node on the server, the native stack on the
+   * device.
    *
-   * It exists for `Content-Disposition`, which is where a download's filename
-   * lives, and which is the reason `exportFile` could not be on `DataClient`
-   * before now.
+   * It was added for `Content-Disposition`, which is where a download's
+   * filename lives, and which is the reason `exportFile` could not be on
+   * `DataClient` before now.
    */
   header(name: string): string | null;
 }

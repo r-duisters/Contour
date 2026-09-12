@@ -2,11 +2,11 @@
  * The shapes an asset-info panel is made of, and the parsing that turns each
  * provider's payload into them.
  *
- * Pure by construction: the crypto/news/sentiment fetching lives in
- * `packages/data/src/sources/asset-info.ts` behind an injected `Net`, and the
- * equity path — blocked on Yahoo's cookie-and-crumb handshake, which `Net`
- * cannot yet express — in `apps/web/src/lib/equity-info.ts`. Both import from
- * here, so there is one definition of a `Stat` and one RSS reader.
+ * Pure by construction: all the fetching — crypto, equity, news, sentiment —
+ * lives in `packages/data/src/sources/asset-info.ts` behind an injected `Net`,
+ * including Yahoo's cookie-and-crumb handshake, which `NetResponse.header()`
+ * turned out to express after all. It imports from here, so there is one
+ * definition of a `Stat` and one RSS reader.
  */
 
 export type Stat = { label: string; value: string };
@@ -63,6 +63,39 @@ function decodeEntities(s: string): string {
 }
 
 /** Strip the HTML CoinGecko puts in its descriptions, and cut to a readable length. */
+/**
+ * The `name=value` pairs out of a `Set-Cookie` header, ready to send back as
+ * `Cookie`. Attributes are dropped — they are the browser's business, and
+ * Yahoo rejects a `Cookie` header that carries them back.
+ *
+ * **Why this is not `split(",")`.** `Net` exposes one header by name, and both
+ * implementations answer with every `Set-Cookie` value joined by ", " —
+ * `Headers.get()` does it by specification, and `CapacitorNet`'s
+ * `Record<string, string>` collapses duplicates the same way. But a cookie's
+ * own `Expires=Thu, 9 Sep 2027 09:13:12 GMT` contains a comma that looks
+ * exactly like that separator, so splitting on every comma turns Yahoo's one
+ * real cookie into the cookie plus a junk `9 Sep 2027 …` segment. That is what
+ * this app was sending: tolerated, because the valid pair came first, and
+ * wrong the moment anything stopped tolerating it.
+ *
+ * A comma only starts a new cookie when what follows it looks like `name=`,
+ * which a date never does — its comma is followed by a day number. That is the
+ * boundary below, and it is the same rule RFC 6265's parsers use.
+ *
+ * The deleted `apps/web/src/lib/equity-info.ts` had no such problem because
+ * Node's `getSetCookie()` hands back a real array. Nothing portable can: the
+ * device's native HTTP layer has no equivalent, so the joined form is the only
+ * shape both platforms can honestly produce, and it has to be split correctly
+ * rather than avoided.
+ */
+export function cookiePairs(setCookie: string): string {
+  return setCookie
+    .split(/,(?=\s*[^;=,\s]+\s*=)/)
+    .map((c) => c.split(";")[0]!.trim())
+    .filter(Boolean)
+    .join("; ");
+}
+
 export function plainText(html: string, maxChars = 600): string {
   const text = decodeEntities(html.replace(/<[^>]+>/g, "")).replace(/\s+/g, " ").trim();
   if (text.length <= maxChars) return text;

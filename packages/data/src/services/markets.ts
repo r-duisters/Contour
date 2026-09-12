@@ -281,8 +281,9 @@ async function settleAll<T extends readonly Promise<unknown>[]>(
  *
  * The constituents are a **fixed list**, and the UI says so. Yahoo's
  * components module and its batch-quote endpoint both answer `Invalid Crumb`
- * without the handshake this app cannot perform (spec §4.2), so there is no
- * feed to rank membership from. What is written below was checked against
+ * without a cookie-and-crumb session — obtainable now (`yahooSession`), but a
+ * membership feed behind a session Yahoo may refuse is a page that sometimes
+ * has no members at all, so the list stays fixed. What is written below was checked against
  * Yahoo — every one of the eighty tickers resolves and returns a price — but
  * "these ten are the largest members today" is a claim nothing here can
  * verify, so the page claims only that they are major members.

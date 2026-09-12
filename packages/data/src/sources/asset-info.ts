@@ -1,5 +1,5 @@
 import { cached } from "@/core/cache";
-import { compact, parseRss, pickCoin, plainText, type AssetInfo, type NewsItem, type Sentiment, type Stat } from "@/core/asset-info";
+import { compact, cookiePairs, parseRss, pickCoin, plainText, recommendationScore, type AssetInfo, type NewsItem, type Sentiment, type Stat } from "@/core/asset-info";
 import { baseTicker } from "@/core/asset-names";
 import type { Net } from "../ports/net";
 
@@ -16,10 +16,11 @@ import type { Net } from "../ports/net";
  * `Content-Disposition` — and a native HTTP stack, which is what the device
  * has, is not subject to the browser rule that makes `Set-Cookie` unreadable.
  *
- * So it is attempted here now, and falls back to what the chart endpoint alone
- * can say. `apps/web/src/lib/equity-info.ts` still exists and the web route
- * still uses it: it fetches more modules and has a working implementation, and
- * replacing a working server path to prove a point is not a reason.
+ * This module is now the only implementation: the web route's server-only
+ * copy (`apps/web/src/lib/equity-info.ts`) fetched the same four quoteSummary
+ * modules through global `fetch`, and two handshakes that could drift apart
+ * were worse than one that every build runs. Where the session cannot form,
+ * the chart endpoint alone still answers.
  *
  * The cache key (`info:crypto:${symbol}`) is the one core used, so nothing was
  * lost when core's copy went.
@@ -38,6 +39,29 @@ const UA =
  */
 const YAHOO_UA = { "User-Agent": UA } as const;
 const YAHOO_JSON = { ...YAHOO_UA, Accept: "application/json" } as const;
+
+/**
+ * What a browser sends alongside the cookie, and what Yahoo's crumb endpoints
+ * expect to see with it.
+ *
+ * Carried over verbatim from the server-only implementation this module
+ * replaced, which used them and worked. They are not decoration: without them
+ * the crumb request can be refused, `yahooSession` returns null, the null is
+ * cached for an hour, and every share falls back to its one-line summary with
+ * nothing logged. A silent hour is the worst shape of failure here, so the
+ * headers stay even though a request occasionally succeeds without them.
+ *
+ * Not sent on the seed (`fc.yahoo.com`) or the RSS feed, neither of which
+ * wants them, and `Accept` is kept out of the shared block because `getcrumb`
+ * answers plain text and refuses `application/json` with a 406.
+ */
+const YAHOO_BROWSERISH = {
+  "Accept-Language": "en-US,en;q=0.9",
+  Referer: "https://finance.yahoo.com/",
+  Origin: "https://finance.yahoo.com",
+  "sec-fetch-site": "same-site",
+  "sec-fetch-mode": "cors",
+} as const;
 
 /** The subset of CoinGecko's coin-detail payload `cryptoInfo` reads. */
 type CoinGeckoCoin = {
@@ -160,18 +184,17 @@ async function headlines(net: Net, symbol: string, assetType: "crypto" | "equity
 }
 
 /**
- * What a share is, from the one Yahoo endpoint that needs no crumb.
+ * What a share is: the chart's `meta` block, which needs no crumb, plus the
+ * quoteSummary profile where the handshake forms a session.
  *
- * The `meta` block of the chart response carries the company's full name, its
- * exchange, the currency it trades in, the day's range, the volume and the
- * 52-week range — real facts, and enough that an equity page is no longer
- * visibly poorer than a coin's. It is not everything the desktop shows: the
- * profile text and the ratios come from `quoteSummary`, which does need the
- * cookie-and-crumb handshake and a response header the portable `Net` cannot
- * read (spec §4.2). That gap stays, and is now the only one.
+ * The `meta` block carries the company's full name, its exchange, the
+ * currency it trades in, the day's range, the volume and the 52-week range —
+ * real facts that arrive on every build, session or not. The profile text and
+ * the ratios come from `quoteSummary` through `equityProfile` below, and
+ * their absence thins the answer rather than failing it.
  *
- * **No sentiment.** The Fear & Greed index is a crypto measure, and it was
- * appearing on stock pages — the device client called this module's crypto
+ * **No crypto sentiment.** The Fear & Greed index is a crypto measure, and it
+ * was appearing on stock pages — the device client called this module's crypto
  * path for every asset, so Ubisoft was shown the mood of the coin market. That
  * is not a thinner answer, it is a wrong one.
  */
@@ -183,9 +206,14 @@ async function headlines(net: Net, symbol: string, assetType: "crypto" | "equity
  * an hour, because every asset page would otherwise repeat them.
  *
  * Returns null on anything unexpected, and every caller treats that as "no
- * profile" rather than as an error. On a browser `Set-Cookie` is unreadable by
- * rule, so this simply never succeeds there — which is correct, since the web
- * build has a server-side implementation that does not need it.
+ * profile" rather than as an error — a share still renders from its chart
+ * facts alone.
+ *
+ * **Both shipping builds depend on this succeeding**, which was not true while
+ * `apps/web/src/lib/equity-info.ts` existed to answer for the server. It runs
+ * on Node and on the native HTTP stack, where `Set-Cookie` is readable; the
+ * unreadable case is a browser, where no build runs this module. That is why
+ * the null path stays a real path rather than an assertion.
  */
 async function yahooSession(net: Net): Promise<{ cookie: string; crumb: string } | null> {
   return cached("yahoo:session", 3_600_000, async () => {
@@ -193,13 +221,14 @@ async function yahooSession(net: Net): Promise<{ cookie: string; crumb: string }
       const seed = await net.request("https://fc.yahoo.com/", { headers: YAHOO_UA });
       const raw = seed.header("set-cookie");
       if (!raw) return null;
-      // Only the name=value part: the attributes are the browser's business
-      // and Yahoo rejects a Cookie header that carries them back.
-      const cookie = raw.split(",").map((c) => c.split(";")[0]!.trim()).filter(Boolean).join("; ");
+      // Only the name=value parts, and split on the cookie boundary rather
+      // than on every comma — a cookie's own `Expires` date carries one.
+      // `cookiePairs` has the argument.
+      const cookie = cookiePairs(raw);
       if (!cookie) return null;
 
       const res = await net.request("https://query2.finance.yahoo.com/v1/test/getcrumb", {
-        headers: { ...YAHOO_UA, Cookie: cookie },
+        headers: { ...YAHOO_UA, ...YAHOO_BROWSERISH, Cookie: cookie },
       });
       if (!res.ok) return null;
       const crumb = (await res.text()).trim();
@@ -213,39 +242,123 @@ async function yahooSession(net: Net): Promise<{ cookie: string; crumb: string }
 }
 
 /**
- * The company's own description, which the chart endpoint does not carry.
+ * The company's own profile, which the chart endpoint does not carry: the
+ * description, the sector, the ratios, the dividend and what the analysts
+ * think. Four modules in one request, the same set the web server's private
+ * `equity-info.ts` fetched before this module replaced it — a share on the
+ * phone and the same share on the desktop now read identically because they
+ * run identical code.
  *
- * Without this a share's About is one sentence — "Advanced Micro Devices,
- * Inc., listed on NasdaqGS." — beside a coin's several paragraphs, which is
- * the difference a person notices.
+ * Deliberately no 52-week range, though `summaryDetail` offers one: the
+ * chart's `meta` already provides it with the trading currency attached, and
+ * two rows saying almost the same thing is how a stat list stops being read.
  */
-async function equityProfile(net: Net, symbol: string): Promise<string | null> {
+type YNum = { raw?: number; fmt?: string } | undefined;
+const yfmt = (n: YNum): string | null => n?.fmt ?? (n?.raw !== undefined ? String(n.raw) : null);
+
+type QuoteSummary = {
+  assetProfile?: {
+    longBusinessSummary?: string; sector?: string; industry?: string; country?: string;
+  };
+  summaryDetail?: {
+    marketCap?: YNum; trailingPE?: YNum; forwardPE?: YNum; dividendYield?: YNum;
+  };
+  defaultKeyStatistics?: { beta?: YNum };
+  financialData?: {
+    recommendationKey?: string; targetMeanPrice?: YNum;
+    numberOfAnalystOpinions?: { raw?: number }; profitMargins?: YNum; revenueGrowth?: YNum;
+  };
+};
+
+async function equityProfile(net: Net, symbol: string): Promise<Partial<AssetInfo> | null> {
   const session = await yahooSession(net);
   if (!session) return null;
   try {
     const res = await net.request(
       `https://query2.finance.yahoo.com/v10/finance/quoteSummary/${encodeURIComponent(symbol)}` +
-        `?modules=assetProfile&crumb=${encodeURIComponent(session.crumb)}`,
-      { headers: { ...YAHOO_JSON, Cookie: session.cookie } },
+        `?modules=assetProfile,summaryDetail,defaultKeyStatistics,financialData` +
+        `&crumb=${encodeURIComponent(session.crumb)}`,
+      { headers: { ...YAHOO_JSON, ...YAHOO_BROWSERISH, Cookie: session.cookie } },
     );
     if (!res.ok) return null;
-    const r = (await res.json<{
-      quoteSummary?: { result?: { assetProfile?: { longBusinessSummary?: string } }[] };
-    }>())?.quoteSummary?.result?.[0]?.assetProfile?.longBusinessSummary;
-    return r ? plainText(r) : null;
+    const r = (await res.json<{ quoteSummary?: { result?: QuoteSummary[] } }>())
+      ?.quoteSummary?.result?.[0];
+    if (!r) return null;
+
+    const profile = r.assetProfile ?? {};
+    const detail = r.summaryDetail ?? {};
+    const key = r.defaultKeyStatistics ?? {};
+    const fin = r.financialData ?? {};
+
+    const stats: Stat[] = [];
+    const push = (label: string, value: string | null) => { if (value) stats.push({ label, value }); };
+    push("Market cap", yfmt(detail.marketCap));
+    push("P/E (trailing)", yfmt(detail.trailingPE));
+    push("Forward P/E", yfmt(detail.forwardPE));
+    push("Dividend yield", yfmt(detail.dividendYield));
+    push("Beta", yfmt(key.beta));
+    push("Profit margin", yfmt(fin.profitMargins));
+    push("Revenue growth", yfmt(fin.revenueGrowth));
+
+    const score = recommendationScore(fin.recommendationKey);
+    const target = yfmt(fin.targetMeanPrice);
+    const count = fin.numberOfAnalystOpinions?.raw;
+    const sentiment: Sentiment | null = score === null ? null : {
+      label: "Analyst consensus",
+      value: String(fin.recommendationKey).replace(/_/g, " "),
+      detail: [target ? `mean target ${target}` : null, count ? `${count} analysts` : null]
+        .filter(Boolean).join(" · ") || null,
+      score,
+    };
+
+    return {
+      about: profile.longBusinessSummary ? plainText(profile.longBusinessSummary) : null,
+      tags: [profile.sector, profile.industry, profile.country].filter(Boolean) as string[],
+      stats,
+      sentiment,
+    };
   } catch {
     return null;
   }
 }
 
+/** The chart's `meta` block, or null if that endpoint would not answer. */
+async function equityMeta(net: Net, symbol: string): Promise<EquityMeta | null> {
+  try {
+    const raw = await net.json<{ chart?: { result?: { meta?: EquityMeta }[] | null } }>(
+      `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}` +
+        "?range=1d&interval=1d",
+      { headers: { "User-Agent": UA, Accept: "application/json" } },
+    );
+    return raw.chart?.result?.[0]?.meta ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Two endpoints, asked at once and failing apart.
+ *
+ * They were sequential, and the chart came first: a 429 there — and
+ * `v8/finance/chart` is the rate-limited one — threw before `quoteSummary` was
+ * ever asked, so a share whose profile was perfectly available rendered with
+ * no about, no stats and no sentiment. The module this replaced never had that
+ * failure, because it fetched its profile without consulting a chart at all.
+ * Running them together restores that independence and drops a round trip from
+ * the page.
+ */
 async function equityInfo(net: Net, symbol: string): Promise<Partial<AssetInfo>> {
-  const raw = await net.json<{ chart?: { result?: { meta?: EquityMeta }[] | null } }>(
-    `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}` +
-      "?range=1d&interval=1d",
-    { headers: { "User-Agent": UA, Accept: "application/json" } },
-  );
-  const m = raw.chart?.result?.[0]?.meta;
-  if (!m) return {};
+  const [metaResult, profileResult] = await Promise.allSettled([
+    equityMeta(net, symbol),
+    equityProfile(net, symbol),
+  ]);
+  const m = metaResult.status === "fulfilled" ? metaResult.value : null;
+  const profile = profileResult.status === "fulfilled" ? profileResult.value : null;
+  if (!m) {
+    // No chart, so no exchange, ranges or volume — but the profile stands on
+    // its own, and half a page beats none.
+    return profile ?? {};
+  }
 
   const ccy = m.currency ?? "";
   const price = (n: number | undefined) =>
@@ -274,28 +387,29 @@ async function equityInfo(net: Net, symbol: string): Promise<Partial<AssetInfo>>
   );
 
   const name = m.longName ?? m.shortName ?? null;
-  // The company's own words where the handshake worked, and the one-line
-  // fallback where it did not — which is what this answered for every share
-  // until now.
-  const summary = await equityProfile(net, symbol);
+  // The full profile where the handshake worked, and the chart-only fallbacks
+  // where it did not — which is what this answered for every share until now.
   return {
-    about: summary
+    about: profile?.about
       ?? (name ? `${name}${m.fullExchangeName ? `, listed on ${m.fullExchangeName}` : ""}.` : null),
-    tags: m.instrumentType ? [m.instrumentType.toLowerCase()] : [],
-    stats,
-    sentiment: rangePosition(m),
+    tags: profile?.tags?.length
+      ? profile.tags
+      : m.instrumentType ? [m.instrumentType.toLowerCase()] : [],
+    // The ratios first, then the chart facts — the order the desktop always
+    // showed them in.
+    stats: [...(profile?.stats ?? []), ...stats],
+    sentiment: profile?.sentiment ?? rangePosition(m),
     sources: ["Yahoo Finance"],
   };
 }
 
 /**
- * Where a share sits between its own 52-week low and high.
+ * Where a share sits between its own 52-week low and high — the fallback
+ * reading, for when the analyst consensus from `quoteSummary` is unavailable:
+ * no session, or a company nobody covers.
  *
- * Not a mood, and it is not labelled as one. A share has no free per-company
- * sentiment feed this app can reach — Yahoo's analyst figures live behind
- * `quoteSummary`, which answers "Invalid Crumb" without the cookie-and-crumb
- * handshake the portable `Net` cannot perform (spec §4.2). Inventing a mood
- * from a price would be worse than having none.
+ * Not a mood, and it is not labelled as one. Inventing a mood from a price
+ * would be worse than having none.
  *
  * What it can say is true and specific to the company: 90% of the way up its
  * own year is a different situation from 10%, and it needs no source the page

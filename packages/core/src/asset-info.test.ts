@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { compact, parseRss, plainText, pickCoin, recommendationScore } from "./asset-info";
+import { compact, cookiePairs, parseRss, plainText, pickCoin, recommendationScore } from "./asset-info";
 
 describe("parseRss", () => {
   const feed = `<rss><channel><title>Feed</title>
@@ -104,5 +104,36 @@ describe("compact", () => {
 
   it("handles negatives", () => {
     expect(compact(-2_500_000_000)).toBe("-2.5B");
+  });
+});
+
+/**
+ * A `Set-Cookie` header, read back through the one accessor `Net` offers.
+ *
+ * The hazard is real rather than theoretical: `Headers.get("set-cookie")`
+ * joins multiple values with ", ", and every cookie Yahoo sets carries an
+ * `Expires=Thu, 9 Sep 2027 …` whose comma is indistinguishable from that
+ * separator. Splitting on every comma turns one good cookie into a good one
+ * plus a junk segment, which Yahoo happens to tolerate — until it does not.
+ */
+describe("cookiePairs", () => {
+  it("keeps a date's comma out of the split", () => {
+    const raw = "A3=d=AQABxyz&S=AQAAA; Expires=Thu, 9 Sep 2027 09:13:12 GMT; Domain=.yahoo.com; Path=/";
+    expect(cookiePairs(raw)).toBe("A3=d=AQABxyz&S=AQAAA");
+  });
+
+  it("separates two cookies joined by the accessor", () => {
+    const raw =
+      "A3=first; Expires=Thu, 9 Sep 2027 09:13:12 GMT; Path=/, " +
+      "B=second; Expires=Mon, 09 Sep 2026 12:00:00 GMT; Path=/";
+    expect(cookiePairs(raw)).toBe("A3=first; B=second");
+  });
+
+  it("has nothing to say about an empty header", () => {
+    expect(cookiePairs("")).toBe("");
+  });
+
+  it("drops the attributes, keeping only each cookie's own pair", () => {
+    expect(cookiePairs("A3=token; Path=/; Secure; HttpOnly")).toBe("A3=token");
   });
 });

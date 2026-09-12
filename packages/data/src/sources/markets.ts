@@ -289,10 +289,12 @@ export type Constituent = {
 /**
  * Price a list of tickers, one chart request each, in parallel.
  *
- * The batch endpoint (`v7/finance/quote`) answers `Unauthorized` without the
- * crumb this app cannot obtain — see spec §4.2 — so this is the same
- * one-request-per-symbol path `YahooSource.quotes` already uses for holdings.
- * Ten symbols is ten requests, cached for an hour.
+ * The batch endpoint (`v7/finance/quote`) answers `Unauthorized` without a
+ * cookie-and-crumb session. One is obtainable now (`yahooSession` in
+ * `asset-info.ts`), but per-chart requests need none at all, and this is the
+ * same path `YahooSource.quotes` already uses for holdings — a working page
+ * should not acquire a session dependency to save requests a cache already
+ * absorbs. Ten symbols is ten requests, cached for an hour.
  *
  * A ticker that fails is dropped rather than throwing: a delisting should cost
  * one row, not the page.
