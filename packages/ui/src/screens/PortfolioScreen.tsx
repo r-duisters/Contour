@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import PullToRefresh from "../PullToRefresh";
+import { useRefreshOnForeground } from "../useRefreshOnForeground";
 import type { TxSide } from "@/lib/portfolio";
 import TxForm, { type NewTx } from "@/components/TxForm";
 import Sheet from "@/components/Sheet";
@@ -242,6 +244,10 @@ export default function PortfolioScreen() {
     return () => { cancelled = true; };
   }, [client, selectedId, range, rangeReady, primed, rememberSeries]);
   useEffect(() => { loadSelected(); }, [loadSelected]);
+  // Reopening the app after a while is the other half of "refresh now", and
+  // the half a gesture cannot reach. `refresh-timing.ts` decides what counts
+  // as a while.
+  useRefreshOnForeground(loadSelected);
 
   // What the chart and the header's period line actually draw: the fresh
   // answer once it lands, the remembered one until then. Derived rather than
@@ -325,6 +331,7 @@ export default function PortfolioScreen() {
   const visibleHoldings = (tabs.find((t) => t.key === assetTab) ?? tabs[0]!).items;
 
   return (
+    <PullToRefresh onRefresh={loadSelected}>
     <main className="min-h-screen md:min-h-[calc(100vh-3.5rem)] px-3 py-4 md:p-8 max-w-5xl mx-auto">
       <div className="flex items-center gap-2 mb-4 md:mb-6">
         <PageLabel icon={Wallet}>Portfolio</PageLabel>
@@ -595,6 +602,7 @@ export default function PortfolioScreen() {
         </EmptyState>
       )}
     </main>
+    </PullToRefresh>
   );
 }
 
