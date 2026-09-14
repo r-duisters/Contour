@@ -258,12 +258,17 @@ apps/web/src/             The Next server app.
                           then the ranked table — ten rows, sortable, ten more per
                           tap out of the fifty the board carries — then the day's
                           winners and losers
-    markets/[index]/        One exchange: its figures from the index's own chart
-                          metadata, where it sits in its 52-week range, and its
-                          major members. Membership is a fixed list — Yahoo's
-                          components module needs a crumb session it may refuse,
-                          and a page whose members can vanish is worse — and the
-                          page says so. A crypto card links to the asset page
+    markets/[index]/        Routing only; the screen is `packages/ui/src/screens/
+                          IndexScreen.tsx`, which the device renders too at
+                          `/markets/index?slug=` — the same query-parameter
+                          trick the asset page uses, because a static export
+                          has no dynamic segment. It shows one exchange: its
+                          figures from the index's own chart metadata, where it
+                          sits in its 52-week range, and its major members.
+                          Membership is a fixed list — Yahoo's components
+                          module needs a crumb session it may refuse, and a
+                          page whose members can vanish is worse — and the page
+                          says so. A crypto card links to the asset page
                           instead; a coin is not an exchange
     chart/page.tsx          Live candlestick chart with indicator overlay. Takes
                           ?symbol=, which a crypto holding's sparkline links to.
