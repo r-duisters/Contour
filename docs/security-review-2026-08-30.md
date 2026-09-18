@@ -77,6 +77,16 @@ The blob is what would have reached Google Drive, and it carried more than the
 database: the WebView's Local Storage holds the app's price and valuation
 cache.
 
+**Re-confirmed against the release build**, 2026-09-18, because the first pass
+ran on a debug APK and the rules are manifest attributes a release build
+processes differently — `lintVitalRelease` had already refused one version of
+this file, so "it held for debug" was not transitive. Signed release APK
+installed on the API 36 emulator, setup walked through until
+`databases/contourSQLite.db` existed at the same 45,056 B, then
+`bmgr fullbackup`: `_full` empty, and `PFTBT: Error -1002 backing up
+app.contour.standalone` / `Transport rejected backup … skipping`. H1 is closed
+on the artefact people actually install, not only on a bench build.
+
 **Original fix, for the record:** `android:allowBackup="false"`, or a
 `dataExtractionRules` that excludes the database. The first is more honest about the product's claim; it
 also means a phone-to-phone migration must go through the app's own export,
@@ -100,6 +110,34 @@ distribute or to build an update path on.
 
 **Fix:** a release build with a real keystore before the APK is offered to
 anyone. This matters more once the public repository lands.
+
+**Closed in the build system on 2026-08-30 and in the artefact on 2026-09-18**,
+and the eleven weeks between those two dates are the finding worth keeping.
+`android/app/build.gradle` grew a release signing config, and that was recorded
+as the fix — but `apps/web/src/app/api/app/download/route.ts` named
+`outputs/apk/debug/app-debug.apk` in a `const`, and nobody changed it. So
+"Settings → the Android build" went on serving a debug-signed,
+`debuggable=true` APK for as long as the fix was believed to be in place. A
+signed `app-release.apk` had been sitting in the build output since 2026-09-14,
+unserved.
+
+Verified on the emulator, 2026-09-18:
+
+| build | signer | `debuggable` |
+|---|---|---|
+| `app-release.apk` | `CN=Contour, O=Contour, C=NL` | absent from the manifest |
+| `app-debug.apk` | `CN=Android Debug, O=Android, C=US` | `true` |
+
+**Issue #21 is the same bug from the other end, and it reproduced on the way
+in.** Installing the release APK over the already-installed debug one failed
+with `INSTALL_FAILED_UPDATE_INCOMPATIBLE: Existing package … signatures do not
+match newer version`. There is no upgrade path from a debug install to a signed
+one: anybody who installed through that link has to uninstall first, losing the
+device database with it, so tell them to export before they do.
+
+The route now picks the signed build whenever one exists and marks the debug
+build as such when it falls back — `apk.ts` holds the choice and states why
+recency deliberately does not decide it.
 
 ### M1 · Fetching prices discloses the portfolio, by construction
 
@@ -161,6 +199,45 @@ which produces a copy of the file somewhere the device lock does not reach.
 **Fix:** fix H1 and H2 first — they are cheaper and they remove the paths that
 make this matter. Then reconsider encryption on its own merits.
 
+**Reconsidered on 2026-09-18, and still deferred.** H1 and H2 are now both
+closed on the shipped artefact, which was the precondition. What remained was
+the question this note always deferred: on a locked, non-rooted phone running a
+non-debuggable build, what does SQLCipher add over the device lock?
+
+The threat worth designing against is somebody holding the handset. Against
+that, key custody decides everything, and there are only three answers:
+
+- **A Keystore key the app can fetch unattended** protects a file copied off a
+  powered-off device and almost nothing else. In particular it does *not*
+  answer `run-as`, because `run-as` is a shell running as the app and can ask
+  the Keystore for the same key. On a non-debuggable build `run-as` is already
+  gone, so this option's remaining value is close to nil.
+- **A Keystore key gated on user authentication**
+  (`setUserAuthenticationRequired`, released by the prompt `BiometricLock`
+  already raises) is the only option that genuinely improves on the device
+  lock, because it makes the data unreadable without a person. It is also the
+  only one that turns L1 from a UI gate into a data gate. It is not small: the
+  database cannot open until the person authenticates, which reorders the cold
+  start `docs/android-launch.md` measured, and it needs an answer for a
+  re-enrolled biometric invalidating the key.
+- **A passphrase** is strongest and costs a second secret, a recovery story,
+  and a prompt on every cold start. For a self-hosted tracker that is a high
+  price for a threat the device lock mostly covers.
+
+So the next move, if this is picked up, is the second option and the launch
+sequence is the hard part — not the cipher, which is already in the APK.
+
+Two things to carry into that work:
+
+- **Encrypting SQLite would not encrypt everything.** The background runner has
+  no access to the database and reads `CapacitorKV` instead, which
+  `device-alerts.tsx` fills with the expanded alert rules — and those name the
+  held tickers. The WebView's Local Storage holds the price and valuation
+  cache, as H1's blob showed. A design that encrypts the database and calls the
+  device data encrypted would be the same overclaim M1 records.
+- **It does not need to block on this.** Nothing above is a reason to stop
+  shipping; it is a reason not to describe the database as protected.
+
 ### L1 · The biometric lock does not protect the data
 
 `BiometricLock` is an overlay over a page that has already rendered. It stops a
@@ -211,3 +288,13 @@ completeness rather than as something to fix now.
    values stay, tickers go. The README makes no such claim and needs nothing.
 4. Revisit database encryption (M2) once 1 and 2 have removed the paths that
    make it urgent.
+
+**As of 2026-09-18 all four are done**, 4 having been answered with a reasoned
+"not yet" rather than an implementation — see M2 for what the next move would
+be and why it is a launch-sequence problem rather than a cipher problem.
+
+What 2 taught, and it generalises past this document: a fix recorded against
+the build system is not a fix until something serves it. H2 read as closed for
+eleven weeks while every phone that followed the download link got the
+vulnerable build. Where a finding's fix and its delivery live in different
+files, the delivery is the one to verify.

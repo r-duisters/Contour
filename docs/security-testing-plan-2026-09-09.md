@@ -88,11 +88,14 @@ holding a backup of it.
   (`adb shell bmgr backupnow`, and the D2D/cloud path where the emulator image
   allows it), then inspect what the transport received. The property under test:
   the SQLite database and its `-wal`/`-shm` companions are absent, and the
-  opt-in directory is the only thing present. **This is H1's actual fix, and it
-  is currently asserted by a comment.** If it holds, it becomes a guard test
-  against the rules files; if it does not, the manifest comment is wrong in the
-  most expensive possible way — it argued against the safer option
-  (`allowBackup="false"`) on the strength of it.
+  opt-in directory is the only thing present. **This is H1's actual fix.**
+
+  **Done — and this item was wrong when written.** It said the fix was
+  "asserted by a comment"; the review already carried a controlled pair from
+  2026-08-30 (rules removed → a 4.45 MB blob with the database in it; rules in
+  place → no blob). The gap that did exist was narrower: that pass ran on a
+  debug APK. Re-run against the signed release build on 2026-09-18 — `_full`
+  empty, `PFTBT: Transport rejected backup … skipping`. Recorded under H1.
 - **What a non-root adb can read.** `adb backup`, `run-as`, and the debug-build
   path that a release build should close. Confirm the release APK is genuinely
   `debuggable=false` (H2's fix) by trying, not by reading the Gradle file.
@@ -109,11 +112,26 @@ holding a backup of it.
   signer off what arrives. **This is the one item here that is already a
   suspected live finding rather than a hypothesis** — a fix probably belongs
   ahead of the rest of the plan.
+
+  **Confirmed and fixed, 2026-09-18.** It was exactly this. The route served
+  `CN=Android Debug`, `debuggable=true`, while a signed `app-release.apk` had
+  been in the build output since 2026-09-14. Issue #21 reproduced on the same
+  emulator run: the release APK would not install over the debug one
+  (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`), which confirms the two are one bug.
+  The route now prefers the signed build and marks a debug fallback; the choice
+  is pure and tested in `apps/web/src/app/api/app/download/apk.test.ts`.
 - **The database at rest is plaintext, and how far that goes.** M2 is a known
   deferral, not a finding to re-discover. What is worth establishing is the
   blast radius: pull the file off a device with the screen lock on and see
   exactly what a person who has the handset ends up with. That figure is what
   should decide M2, and right now it is a guess.
+
+  **Still worth doing, but no longer what decides M2.** Once the download route
+  stopped serving a debuggable build (above), `run-as` closed, and the decision
+  turned on key custody rather than on blast radius — the reasoning is written
+  out under M2 in the review, and the answer is that only a key gated on user
+  authentication beats the device lock. The measurement is now a way to say how
+  much the remaining exposure is worth, not the thing the decision waits on.
 - **The biometric lock is a UI gate, not a data gate** (L1, known). Test that
   it cannot be walked around *within the app* — process death and restore, back
   navigation from a notification tap, the recents screen. The notification-tap

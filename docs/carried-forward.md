@@ -34,6 +34,8 @@ be standing.
 | Which endpoints are deliberately never converted, and why | `CLAUDE.md`, and the header comment in `settings/page.tsx` |
 | Seven design-audit findings, all resolved | `docs/design-audit-2026-08-23.md` |
 | A possible light mode, and what it would actually cost | GitHub issue #12 |
+| Database encryption (M2) is deferred on purpose, and the next move is a Keystore key gated on user authentication — a cold-start problem, not a cipher problem, since SQLCipher is already in the APK | `docs/security-review-2026-08-30.md`, M2, "Reconsidered on 2026-09-18" |
+| Anyone who installed the Android build before 2026-09-18 has a debug-signed APK that the signed one cannot upgrade over (issue #21). They must export, uninstall, reinstall — there is no migration that avoids it | same file, H2 |
 
 The allowlist entries are the best of these: the guard fails if a fifth `/api`
 literal appears, and each existing one carries a written reason, so the debt is
