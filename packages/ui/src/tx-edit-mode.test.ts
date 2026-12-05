@@ -31,7 +31,7 @@ describe("TxForm edit mode, as written", () => {
   });
 
   it("binds the disabled state to figurePatchFrom returning null", () => {
-    expect(src).toMatch(/const saveBlocked = editing && \(saving \|\| !original \|\| !onSave \|\| figurePatchFrom\(formFields\(\), original\) === null\);/);
+    expect(src).toMatch(/const saveBlocked = editing && \(saving \|\| deleting \|\| !original \|\| !onSave \|\| figurePatchFrom\(formFields\(\), original\) === null\);/);
   });
 
   const submit = src.slice(src.indexOf("function submit()"), src.indexOf("function formFields()"));
@@ -104,7 +104,7 @@ describe("TxForm edit mode, as written", () => {
 
   it("awaits onSave, disables Save while it runs, and shows a rejection", () => {
     expect(editBranch).toMatch(/await onSave\(patch\)/);
-    expect(editBranch).toMatch(/inFlight\.current\) return/);
+    expect(editBranch).toMatch(/ inFlight\.current \|\| deleteInFlight\.current\) return/);
     // Armed before the await, released in the finally: a guard that is only
     // consulted is not a guard, and one never released kills Save after a success.
     const armed = editBranch.indexOf("inFlight.current = true;");
@@ -144,5 +144,107 @@ describe("what the Save button is bound to", () => {
   it("is null if the mode is forced against the row's kind", () => {
     const f = { ...txFieldsFrom(row, when), mode: "cash" as const, quantity: "3" };
     expect(figurePatchFrom(f, row)).toBeNull();
+  });
+});
+
+describe("TxForm's delete zone, as written", () => {
+  const zoneStart = src.indexOf("const deleteZone =");
+  const zone = src.slice(zoneStart, src.indexOf("// Never in edit mode: \"Use X\""));
+  const tap = src.slice(src.indexOf("async function tapDelete()"), src.indexOf("function formFields()"));
+
+  it("finds the zone and the handler, so an empty slice cannot pass the rest", () => {
+    expect(zoneStart).toBeGreaterThan(-1);
+    expect(zone.length).toBeGreaterThan(200);
+    expect(tap).toContain("await onDelete()");
+  });
+
+  it("is drawn only in edit mode, with an onDelete and the row it would destroy", () => {
+    expect(zone).toMatch(/const deleteZone = editing && onDelete && original && \(/);
+    expect(src).toMatch(/onDelete\?: \(\) => void \| Promise<void>;/);
+  });
+
+  it("is a rule, the heading, the line, then the red button, in that order", () => {
+    const rule = zone.indexOf("border-t border-neutral-800");
+    const head = zone.indexOf("Delete this transaction");
+    const line = zone.indexOf("This cannot be undone.");
+    const btn = zone.indexOf("<button");
+    expect(rule).toBeGreaterThan(-1);
+    expect(rule).toBeLessThan(head);
+    expect(head).toBeLessThan(line);
+    expect(line).toBeLessThan(btn);
+    expect(zone).toMatch(/text-red-500/);
+    expect(zone).toMatch(/"Delete…"/);
+  });
+
+  it("renders the zone below the error line in both layouts, exactly twice", () => {
+    expect(src.match(/\{errorLine\}\n\s*\{deleteZone\}/g)?.length).toBe(2);
+    expect(src.match(/\{deleteZone\}/g)?.length).toBe(2);
+  });
+
+  it("first tap arms and stops; it cannot reach onDelete", () => {
+    const arm = tap.slice(tap.indexOf("if (!armed) {"), tap.indexOf("// Inert until"));
+    expect(arm).toContain("setArmed(true);");
+    expect(arm).toContain("armedAt.current = Date.now();");
+    expect(arm).toContain("return;");
+    expect(arm).not.toContain("onDelete");
+  });
+
+  it("the armed button names the stored row's quantity and symbol", () => {
+    expect(zone).toMatch(/armedLabel\(formatQuantity\(original\.quantity\), original\.symbol\)/);
+  });
+
+  it("the second tap is gated on the 400ms clock check before anything is sent", () => {
+    const gate = tap.indexOf("if (!mayConfirm(armedAt.current, Date.now())) return;");
+    expect(gate).toBeGreaterThan(-1);
+    expect(gate).toBeLessThan(tap.indexOf("deleteInFlight.current = true;"));
+    expect(gate).toBeLessThan(tap.indexOf("await onDelete()"));
+  });
+
+  it("explains the 400ms in a comment, since it looks arbitrary", () => {
+    const notes = readFileSync(new URL("./delete-confirm.ts", import.meta.url), "utf8");
+    expect(notes).toMatch(/double-tap/);
+    expect(src).toMatch(/double-tap's second half/);
+  });
+
+  it("arms the in-flight ref synchronously, before any await", () => {
+    const armed = tap.indexOf("deleteInFlight.current = true;");
+    expect(armed).toBeGreaterThan(-1);
+    expect(armed).toBeLessThan(tap.indexOf("await onDelete()"));
+    expect(tap.slice(0, armed)).not.toMatch(/await/);
+    expect(tap).toMatch(/if \(!onDelete \|\| deleteInFlight\.current\) return;/);
+  });
+
+  it("clears the ref and the armed state in finally, so a rejection leaves a live button", () => {
+    const fin = tap.slice(tap.indexOf("finally {"));
+    expect(fin).toContain("deleteInFlight.current = false;");
+    expect(fin).toContain("setArmed(false);");
+    expect(fin).toContain("setDeleting(false);");
+  });
+
+  it("shows a rejection in the form's error line", () => {
+    expect(tap).toMatch(/catch \(e\) \{\s*setSaveError\(/);
+    expect(src).toMatch(/const shownError = saveError \?\? error;/);
+  });
+
+  it("disables the button while a request runs", () => {
+    expect(zone).toMatch(/disabled=\{deleting \|\| saving\}/);
+  });
+
+  it("stops Save from firing while a delete runs, and the reverse", () => {
+    expect(src).toMatch(/inFlight\.current \|\| deleteInFlight\.current\) return;/);
+    expect(src).toMatch(/saveBlocked = editing && \(saving \|\| deleting/);
+  });
+
+  it("reverts after 5 seconds, and clears its timer on unmount or re-arm", () => {
+    const eff = src.slice(src.indexOf("// \"Tap again\" goes back to rest"), src.indexOf("// Filled after mount"));
+    expect(eff).toContain("setTimeout(");
+    expect(eff).toContain("CONFIRM_REVERT_MS");
+    expect(eff).toMatch(/return \(\) => clearTimeout\(t\);/);
+    expect(eff).toMatch(/\[armed\]/);
+  });
+
+  it("makes no request of its own: no fetch, no /api/ literal", () => {
+    expect(src).not.toMatch(/\bfetch\(/);
+    expect(src).not.toContain("/api/");
   });
 });

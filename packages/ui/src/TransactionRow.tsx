@@ -1,7 +1,7 @@
 "use client";
 
-import { ArrowDownLeft, ArrowUpRight, Pencil, Trash2 } from "lucide-react";
-import { deleteButton, iconButton } from "./icon-button";
+import { ArrowDownLeft, ArrowUpRight, Pencil } from "lucide-react";
+import { iconButton } from "./icon-button";
 import { money, quantity } from "@/lib/display";
 
 /**
@@ -38,7 +38,6 @@ export type TransactionRowProps = {
   realized: number | null;
   /** Shown only where the list mixes assets. */
   ticker?: string;
-  onDelete?: () => void;
   /** Open the row for correcting. Offered on every row, cash and income included. */
   onEdit?: () => void;
 };
@@ -53,7 +52,7 @@ const VERB: Record<string, string> = {
 };
 
 export default function TransactionRow({
-  side, quantity: qty, price, fee, time, positionAfter, realized, ticker, onDelete, onEdit,
+  side, quantity: qty, price, fee, time, positionAfter, realized, ticker, onEdit,
 }: TransactionRowProps) {
   const incoming = side === "buy" || side === "transfer_in" || side === "income";
   const Icon = incoming ? ArrowDownLeft : ArrowUpRight;
@@ -118,7 +117,10 @@ export default function TransactionRow({
       </span>
 
       {/* Every row, whatever it is: if a row's figures can be stored, they can
-          be corrected. Not gated on side or asset kind. */}
+          be corrected. Not gated on side or asset kind.
+          The only control on the row, on purpose. Deleting lives inside the
+          edit form behind a two-tap confirmation: a destroy button beside
+          the one a person means to press, under a thumb, was the hazard. */}
       {onEdit && (
         <button
           onClick={onEdit}
@@ -127,17 +129,6 @@ export default function TransactionRow({
         >
           <span className="sr-only">Edit</span>
           <Pencil size={16} aria-hidden />
-        </button>
-      )}
-
-      {onDelete && (
-        <button
-          onClick={onDelete}
-          aria-label="Delete transaction"
-          className={`${deleteButton("sm")} md:opacity-0 md:group-hover:opacity-100`}
-        >
-          <span className="sr-only">Delete</span>
-          <Trash2 size={16} aria-hidden />
         </button>
       )}
     </li>

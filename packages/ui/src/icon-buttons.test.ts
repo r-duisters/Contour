@@ -148,63 +148,57 @@ describe("icon-only buttons are the standard circle", () => {
     expect(spelling.match(/w-9 h-9/g)?.length).toBe(1);
   });
 
-  describe("a transaction row's edit and delete", () => {
+  describe("a transaction row's pencil, and no trash", () => {
     const row = readFileSync(join(REPO, "packages/ui/src/TransactionRow.tsx"), "utf8");
     const all = buttons(row);
     const edit = all.find((b) => b.includes("onEdit")) ?? "";
-    const del = all.find((b) => b.includes("onDelete")) ?? "";
 
-    it("finds both buttons, so an empty slice cannot pass the rest", () => {
-      expect(all.length).toBe(2);
+    it("finds the pencil, so an empty slice cannot pass the rest", () => {
+      expect(all.length).toBe(1);
       expect(edit).toContain("<button");
-      expect(del).toContain("<button");
-      expect(edit).not.toBe(del);
+      expect(edit).toContain("onClick={onEdit}");
+    });
+
+    it("has no delete affordance of any kind: deleting lives in the edit form", () => {
+      // The thing a future change is most likely to undo, so it is a
+      // requirement in its own right. Each pattern is a separate way back.
+      expect(row).not.toMatch(/onDelete/);
+      expect(row).not.toMatch(/deleteButton/);
+      expect(row).not.toMatch(/Trash2?\b/);
+      expect(row).not.toMatch(/Delete transaction/);
+      expect(row).not.toMatch(/>\s*Delete\s*</);
+      expect(all.every((b) => !/delete/i.test(b))).toBe(true);
     });
 
     it("draws no bare glyph: no hand-written svg in the row", () => {
       expect(row).not.toMatch(/<svg\b/);
-      expect(del).not.toMatch(/<svg\b/);
     });
 
-    it("builds the pencil from iconButton and the trash from deleteButton", () => {
+    it("builds the pencil from iconButton, not the destructive tone", () => {
       expect(edit).toMatch(/iconButton\("sm"\)/);
       expect(edit).not.toMatch(/deleteButton\(/);
-      expect(del).toMatch(/deleteButton\("sm"\)/);
-      expect(del).not.toMatch(/iconButton\(/);
     });
 
-    it("keeps an aria-label and an sr-only word on each", () => {
+    it("keeps an aria-label and an sr-only word on the pencil", () => {
       expect(edit).toContain('aria-label="Edit transaction"');
       expect(edit).toMatch(/<span className="sr-only">Edit<\/span>/);
-      expect(del).toContain('aria-label="Delete transaction"');
-      expect(del).toMatch(/<span className="sr-only">Delete<\/span>/);
     });
 
     it("hands the tap straight to the caller, with no logic between", () => {
-      expect(del).toContain("onClick={onDelete}");
       expect(edit).toContain("onClick={onEdit}");
     });
 
-    it("reveals both on hover only at md and up, and never hides them on a phone", () => {
-      for (const b of [edit, del]) {
-        expect(b).toContain("md:opacity-0");
-        expect(b).toContain("md:group-hover:opacity-100");
-        expect(b.replace(/md:[\w:-]+/g, "")).not.toMatch(/(?<![\w-])(?:opacity-0|hidden)(?![\w-])/);
-      }
+    it("reveals the pencil on hover only at md and up, and never hides it on a phone", () => {
+      expect(edit).toContain("md:opacity-0");
+      expect(edit).toContain("md:group-hover:opacity-100");
+      expect(edit.replace(/md:[\w:-]+/g, "")).not.toMatch(/(?<![\w-])(?:opacity-0|hidden)(?![\w-])/);
     });
 
     it("offers the pencil on every row: gated on onEdit alone, never on side or kind", () => {
       expect(row).toMatch(/\{onEdit && \(/);
       const gate = row.slice(row.indexOf("{onEdit &&"), row.indexOf("onClick={onEdit}"));
+      expect(gate).toContain("onEdit");  // an empty slice would pass vacuously
       expect(gate).not.toMatch(/side|assetType|income|cash/);
-    });
-
-    it("puts the pencil before the trash", () => {
-      const e = row.indexOf('aria-label="Edit transaction"');
-      const d = row.indexOf('aria-label="Delete transaction"');
-      expect(e).toBeGreaterThan(-1);
-      expect(d).toBeGreaterThan(-1);
-      expect(e).toBeLessThan(d);
     });
   });
 });

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Plus } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import SymbolPicker from "@/components/SymbolPicker";
 import { useDataClient } from "@/data/client/context";
 import {
@@ -16,6 +16,7 @@ import { priceDigits, priceFieldValue } from "@/lib/price-format";
 import Button from "./Button";
 import { field } from "./field";
 import { quantity as formatQuantity } from "@/lib/display";
+import { CONFIRM_REVERT_MS, armedLabel, mayConfirm } from "./delete-confirm";
 
 export type { NewTx } from "./tx-fields";
 
@@ -63,7 +64,7 @@ function fmtQuote(n: number): string {
  * a euro deposit against Ethereum.
  */
 export default function TxForm({
-  onSubmit, error, lockedSymbol, livePrice, assetType = "crypto", initial, original, onSave,
+  onSubmit, error, lockedSymbol, livePrice, assetType = "crypto", initial, original, onSave, onDelete,
 }: {
   /**
    * The add path only. In edit mode this is never called: the form hands the
@@ -100,6 +101,13 @@ export default function TxForm({
    * `assetType` prop.
    */
   original?: TransactionDto;
+  /**
+   * Edit mode only: delete the row. The form owns the confirmation (two taps,
+   * the second inert for the first 400ms) and awaits this, so a rejection is
+   * shown in the form, which stays open. Without it, or without `original`,
+   * no delete zone is drawn. The screen closes the form on success.
+   */
+  onDelete?: () => void | Promise<void>;
 }) {
   const editing = initial !== undefined;
   // An edit takes the kind from the row itself, so no screen can get it wrong.
@@ -108,6 +116,12 @@ export default function TxForm({
   const [saving, setSaving] = useState(false);
   const inFlight = useRef(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  // Delete's own guard, separate from Save's: the two buttons are independent
+  // requests, but each must be unable to fire twice.
+  const [armed, setArmed] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const deleteInFlight = useRef(false);
+  const armedAt = useRef<number | null>(null);
   const client = useDataClient();
   const [symbol, setSymbol] = useState(initial?.symbol ?? lockedSymbol ?? "BTC");
   const [side, setSide] = useState<NewTx["side"]>(initial?.side ?? "buy");
@@ -144,6 +158,14 @@ export default function TxForm({
 
   useEffect(() => { if (lockedSymbol) setSymbol(lockedSymbol); }, [lockedSymbol]);
 
+  // "Tap again" goes back to rest on its own. The cleanup is what stops a
+  // revert firing after the sheet has closed, and a re-arm from stacking two.
+  useEffect(() => {
+    if (!armed) return;
+    const t = setTimeout(() => { armedAt.current = null; setArmed(false); }, CONFIRM_REVERT_MS);
+    return () => clearTimeout(t);
+  }, [armed]);
+
   // Filled after mount: a timestamp rendered on the server would not match the
   // client's, and it must be the phone's local time, not UTC.
   useEffect(() => {
@@ -159,7 +181,7 @@ export default function TxForm({
       // An edit keeps what was typed: the screen closes the form on success,
       // and blanking it here would show an empty form over a row that exists.
       const patch = original ? figurePatchFrom(formFields(), original) : null;
-      if (!patch || !onSave || inFlight.current) return;
+      if (!patch || !onSave || inFlight.current || deleteInFlight.current) return;
       inFlight.current = true;
       setSaving(true);
       setSaveError(null);
@@ -180,6 +202,32 @@ export default function TxForm({
     if (!tx) return;
     onSubmit(tx);
     setQuantity(""); setPrice(""); setFee(""); setAmount(""); setTyped([]); setSourceSymbol(""); setWhen(localNow());
+  }
+
+  async function tapDelete() {
+    if (!onDelete || deleteInFlight.current) return;
+    if (!armed) {
+      armedAt.current = Date.now();
+      setSaveError(null);
+      setArmed(true);
+      return;
+    }
+    // Inert until the delay has passed: a double-tap's second half lands here.
+    // Checked against the clock rather than state, so it cannot be late.
+    if (!mayConfirm(armedAt.current, Date.now())) return;
+    deleteInFlight.current = true;
+    setDeleting(true);
+    try {
+      await onDelete();
+    } catch (e) {
+      setSaveError(e instanceof Error && e.message ? e.message : "Could not delete.");
+    } finally {
+      // Back to rest on failure too: a retry takes two deliberate taps again.
+      deleteInFlight.current = false;
+      armedAt.current = null;
+      setArmed(false);
+      setDeleting(false);
+    }
   }
 
   function formFields(): TxFields {
@@ -248,7 +296,7 @@ export default function TxForm({
     record(f, set, e.target.value);
   // Save is reachable only while something the patch can carry has changed.
   // With no `original` there is nothing to judge against, so it stays off.
-  const saveBlocked = editing && (saving || !original || !onSave || figurePatchFrom(formFields(), original) === null);
+  const saveBlocked = editing && (saving || deleting || !original || !onSave || figurePatchFrom(formFields(), original) === null);
   const addButton = editing
     ? <Button onClick={submit} disabled={saveBlocked}>Save</Button>
     : <Button onClick={submit}><Plus size={14} aria-hidden />Add</Button>;
@@ -310,6 +358,26 @@ export default function TxForm({
   );
   const shownError = saveError ?? error;
   const errorLine = shownError && <p className="text-xs text-red-500 mt-2">{shownError}</p>;
+  // A destructive zone, edit mode only, below the fields and a rule. It names
+  // the row it would destroy, from the stored row and not the typed fields:
+  // a half-corrected quantity is not what gets deleted.
+  const deleteZone = editing && onDelete && original && (
+    <div className="mt-6 pt-4 border-t border-neutral-800">
+      <h3 className="text-sm font-medium">Delete this transaction</h3>
+      <p className="text-[11px] text-neutral-500 mt-0.5">This cannot be undone.</p>
+      <button
+        type="button"
+        onClick={tapDelete}
+        disabled={deleting || saving}
+        className={`mt-3 w-full min-h-11 px-3 rounded border text-sm inline-flex items-center justify-center gap-1.5 disabled:opacity-50 ${
+          armed ? "border-red-500 bg-red-950/40 text-red-400" : "border-red-900 text-red-500"
+        }`}
+      >
+        <Trash2 size={14} aria-hidden />
+        {armed ? armedLabel(formatQuantity(original.quantity), original.symbol) : "Delete…"}
+      </button>
+    </div>
+  );
   // Never in edit mode: "Use X" would write today's price over a historical one.
   const showLive = !editing && livePrice != null && livePrice > 0;
 
@@ -377,6 +445,7 @@ export default function TxForm({
         )}
         <div className="mt-3">{addButton}</div>
         {errorLine}
+        {deleteZone}
       </div>
     );
   }
@@ -419,6 +488,7 @@ export default function TxForm({
         {addButton}
       </div>
       {errorLine}
+      {deleteZone}
     </div>
   );
 }
