@@ -278,8 +278,15 @@ Kept so a reader of an old note does not chase them.
   back to the dated series when the spot lookup fails
   (`packages/data/src/services/pricing.ts`, shared with `displayContextAt`),
   which is also what makes the owner's "it must work offline" hold for the
-  whole screen rather than the rows alone. `displayUsd` is 0, and `valuation`
-  relabels itself USD, only when neither source has anything.
+  whole screen rather than the rows alone. `displayUsd` is 0 only when neither
+  source has anything — a cold install opened before the phone has network, or
+  a session offline for longer than `rateOn`'s lookback. In that state
+  `valuation` relabels itself USD, and `displayTransactions` now does the same,
+  **per row**: a trade settled in the display currency took the native branch
+  and is exact, as is a row whose own day is still in the held series, so only
+  a row that genuinely fell through to `toDisplay` forces the label. One of
+  each means no single sign is right, and the unconverted row wins — it is the
+  one that would otherwise be read as money it is not.
 
   **What remains, offline:** `rateOn`'s lookback is five days
   (`packages/core/src/fx.ts`). A trade dated today, read on a device whose
@@ -293,6 +300,23 @@ Kept so a reader of an old note does not chase them.
   job, not a mis-scaling. An *imported* cash row carries a USD-per-unit price
   and converts correctly. No balance depends on either, since cash balances
   come from the valuation's separate `CashRow` path.
+
+  **Two things ruled acceptable rather than fixed, so they are visible rather
+  than silent.** First, a *successful* dated fallback can store `until` in the
+  future: `displayContext` asks for `Date.now() + DAY_MS`, and `refreshRates`
+  persists `wantedTo`, so `coversRates` then answers for about twenty-four
+  hours without refreshing and `ledgerRates` can miss a rate published in
+  between. Bounded at a day's staleness, and `rateOn` walks back regardless.
+  `displayContextAt` never did this, and the asymmetry is not an oversight: its
+  `at` is a past date, so `at + DAY_MS` is still in the past. Reachable at all
+  because a failed spot lookup caches `null` for an hour, so the fallback runs
+  repeatedly inside that hour. Second, `AssetScreen.tsx` (`:147`/`:220`) and
+  `PortfolioScreen.tsx` (`:161`/`:191`) still carry the two-`setDisplayCurrency`
+  shape the ledger shed — a render-time call from the cache and an effect-time
+  call from the valuation, the first clobbering the second on the next render,
+  which matters when the valuation failed and the cache was written under a
+  different display currency. Only `LedgerScreen` is pinned to a single call
+  (`screens/ledger-currency.test.ts`). The cheapest win left in this area.
 
   **The held-rates coverage check tests the wrong edge.** `coversRates` and the
   stale fallback in `packages/data/src/sources/fx.ts` both compare against

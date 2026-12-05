@@ -1,5 +1,6 @@
 import { toDisplayTxs } from "@/core/display-tx";
 import type { DisplayCurrency } from "@/core/currencies";
+import { rateOn } from "@/core/fx";
 import type { Net } from "../ports/net";
 import type { Store } from "../ports/store";
 import { getPortfolio } from "./portfolios";
@@ -44,7 +45,16 @@ export type DisplayTransaction = {
   sourceSymbol: string | null;
 };
 
-export type DisplayLedger = { currency: DisplayCurrency; transactions: DisplayTransaction[] };
+export type DisplayLedger = {
+  /**
+   * What the figures are actually in, which is the display currency except
+   * when nothing could be converted — see the relabelling at the end of
+   * `displayTransactions`. Never a sign to put in front of a number that is
+   * in something else.
+   */
+  currency: DisplayCurrency;
+  transactions: DisplayTransaction[];
+};
 
 export async function displayTransactions(
   store: Store,
@@ -52,7 +62,7 @@ export async function displayTransactions(
   id: string,
 ): Promise<DisplayLedger> {
   const portfolio = await getPortfolio(store, id);
-  const { currency, toDisplay } = await displayContext(store, net);
+  const { currency, toDisplay, displayUsd } = await displayContext(store, net);
   const rows = portfolio.transactions;
   const rates = await ledgerRates(net, currency, rows);
   const converted = toDisplayTxs(rows, currency, toDisplay, rates);
@@ -82,5 +92,34 @@ export async function displayTransactions(
   // The Store hands rows back oldest first; the ledger reads newest first,
   // which is what `getPortfolio` documents.
   transactions.sort((a, b) => b.time - a.time);
-  return { currency, transactions };
+
+  /*
+   * The same relabelling `valuation` does, and for the same reason: a figure
+   * that was not converted must not be reported under a currency it is not in.
+   * On a cold install with no network — or offline past `rateOn`'s five-day
+   * lookback — neither the spot rate nor the dated series answers, `toDisplay`
+   * falls back to 1, and a stored row is still the dollar figure it was
+   * written as. Reporting "EUR" there is the bug this branch exists to remove,
+   * drawn the other way round: the ledger's sign over the valuation's figures.
+   *
+   * It is not simply `displayUsd > 0 ? currency : "USD"`, because two kinds of
+   * row are exact with no live rate at all. A trade *settled* in the display
+   * currency takes `toDisplayTxs`'s native branch and consults no rate; and a
+   * row whose own day is in the dated series converts at that day's rate even
+   * when today's is missing (which is reachable — the held series can stop
+   * more than five days back, see `docs/carried-forward.md`). Relabelling
+   * either to USD would be its own lie, so the question asked is per row, and
+   * only a row that genuinely fell through to `toDisplay` forces the label.
+   *
+   * This mirrors the two decisions `toDisplayTxs` makes about each row —
+   * `native`, and `rateOn(rates, time) ?? toDisplay`. The duplication is the
+   * cost of a single currency on the response; keep the two in step, or a
+   * reader is told the wrong thing about figures that are right.
+   */
+  const inDisplayCurrency = (row: (typeof rows)[number]): boolean =>
+    (row.nativeCurrency === currency && row.nativePrice !== null) ||
+    displayUsd > 0 ||
+    (rates !== null && rateOn(rates, Number(row.time)) !== null);
+
+  return { currency: rows.every(inDisplayCurrency) ? currency : "USD", transactions };
 }

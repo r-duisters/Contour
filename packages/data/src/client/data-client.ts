@@ -272,7 +272,9 @@ export interface DataClient {
 
   /**
    * The ledger as a person reads it: every `price` and `fee` already in the
-   * display currency, newest first. Draw this, never `getPortfolio`'s rows,
+   * currency it names, newest first — the display currency, except on a device
+   * with no rate at all, where it reports the "USD" the figures are still in
+   * rather than a sign they do not deserve. Draw this, never `getPortfolio`'s rows,
    * where a figure is stored in USD and merely labelled with a currency.
    * `getPortfolio` is the stored truth, and no screen calls it any more: the
    * exports a person can reach today are `PortfolioManager`'s three
