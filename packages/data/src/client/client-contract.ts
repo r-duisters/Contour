@@ -358,6 +358,27 @@ export function runDataClientContract(
       });
     });
 
+    it("refuses a patch it cannot convert, as RequestFailedError and never NotFoundError", async () => {
+      // A EUR row with no EUR/USD rate to be had. Both implementations are
+      // seeded with no rate source, so the conversion is impossible. The row
+      // exists, so this must not arrive as a missing record: a screen would
+      // tell someone their transaction is gone because a feed was down.
+      const client = makeClient();
+      const added = await client.addTransaction(PORTFOLIO_ID, {
+        ...FIXTURE.newTransaction,
+        nativeCurrency: "EUR", nativePrice: 2000, nativeFee: 10,
+      });
+      const failure = await client.updateTransaction(added.id, { nativePrice: 2100 }).then(
+        () => null,
+        (e: unknown) => e,
+      );
+      expect(failure).toBeInstanceOf(RequestFailedError);
+      expect(failure).not.toBeInstanceOf(NotFoundError);
+      expect((failure as RequestFailedError).message).toBeTruthy();
+      // Left exactly as it was.
+      expect((await client.getTransaction(added.id)).nativePrice).toBe(2000);
+    });
+
     it("deletes a transaction", async () => {
       await expect(makeClient().deleteTransaction(TRANSACTION_ID)).resolves.toBeUndefined();
     });

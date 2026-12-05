@@ -182,6 +182,10 @@ function seededNet(): FakeNetInstance {
       if (method(init) === "DELETE") return id === GONE_TRANSACTION_ID ? serverError : { ok: true };
       const row = txRows.get(id);
       if (!row) return notFound;
+      if (method(init) === "PATCH" && row.nativeCurrency !== null) {
+        // What the route answers when it has no rate to convert with.
+        return respondWith(503, { error: `no ${String(row.nativeCurrency)}/USD rate` });
+      }
       if (method(init) === "PATCH") {
         // The route converts at the row's rate; a row with no native currency
         // was USD, a rate of one, which is the only case the contract uses.

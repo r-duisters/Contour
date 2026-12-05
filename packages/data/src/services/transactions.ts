@@ -119,8 +119,7 @@ export async function updateTransaction(
 ): Promise<Transaction> {
   checkPatch(patch);
 
-  const row = await store.transactions.get(id);
-  if (!row) throw new NotFoundError(`no transaction ${id}`);
+  const row = await getTransaction(store, id);
 
   // Only keys the caller actually sent, so an absent figure keeps what is
   // stored rather than being written as undefined and defaulted somewhere.
