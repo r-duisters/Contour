@@ -1,12 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, BookText } from "lucide-react";
 import PageLabel from "@/components/PageLabel";
 import { useDataClient } from "@/data/client/context";
 import EmptyState from "@/components/EmptyState";
 import TransactionRow from "@/components/TransactionRow";
+import Sheet from "@/components/Sheet";
+import TxForm from "@/components/TxForm";
+import { datetimeLocalFrom, txFieldsFrom } from "@/components/tx-fields";
+import type { TransactionDto } from "@/data/client/data-client";
 import { annotateLedger, type TxSide } from "@/lib/portfolio";
 import type { DisplayCurrency } from "@/lib/currencies";
 import { money, quantity, setDisplayCurrency } from "@/lib/display";
@@ -138,18 +142,49 @@ export default function LedgerScreen() {
     return () => { cancelled = true; };
   }, [client, remember]);
 
+  // The accounting rows above the list move with every correction: a figure
+  // fixed on a row that leaves "Cost basis" and "Fees paid" as they were would
+  // be a screen that disagrees with itself. Each falls back on what is on
+  // screen, as the first load does.
   const reloadTxs = useCallback(async () => {
     if (!portfolioId) return;
-    const detail = await client.getDisplayTransactions(portfolioId).catch(() => null);
+    const [detail, val, ins] = await Promise.all([
+      client.getDisplayTransactions(portfolioId).catch(() => null),
+      client.getValuation(portfolioId).catch(() => null),
+      client.getInsights(portfolioId).catch(() => null),
+    ]);
     if (detail) setTxs(detail.transactions as LedgerTx[]);
-  }, [client, portfolioId]);
+    if (val) {
+      setTotals(val.totals);
+      setCashRows(val.holdings.filter((h) => h.assetType === "cash"));
+      remember(portfolioId, val);
+    }
+    if (ins) setByYear(ins.byYear);
+  }, [client, portfolioId, remember]);
 
-  const deleteTx = useCallback(async (id: string) => {
-    // Same as the asset page: the delete's own answer is never read, because
-    // the reload is what tells a person whether the row is gone.
-    await client.deleteTransaction(id).catch(() => {});
-    await reloadTxs();
-  }, [client, reloadTxs]);
+  // The row being corrected. `editId` opens the sheet at once; `editRow` is
+  // the stored row once `getTransaction` answers. `editSeq` makes a late answer
+  // for a row the person has already left, or swapped for another, a no-op.
+  const [editId, setEditId] = useState<string | null>(null);
+  const [editRow, setEditRow] = useState<TransactionDto | null>(null);
+  const [editLoadError, setEditLoadError] = useState<string | null>(null);
+  const editSeq = useRef(0);
+  const openEdit = useCallback(async (id: string) => {
+    const seq = ++editSeq.current;
+    setEditId(id); setEditRow(null); setEditLoadError(null);
+    try {
+      const row = await client.getTransaction(id);
+      if (seq === editSeq.current) setEditRow(row);
+    } catch (e) {
+      if (seq === editSeq.current) {
+        setEditLoadError(e instanceof Error && e.message ? e.message : "Could not open this transaction.");
+      }
+    }
+  }, [client]);
+  const closeEdit = useCallback(() => {
+    editSeq.current++;
+    setEditId(null); setEditRow(null); setEditLoadError(null);
+  }, []);
 
   /**
    * Every transaction, newest first, each knowing what it left behind.
@@ -243,7 +278,7 @@ export default function LedgerScreen() {
                       time={tx.time}
                       positionAfter={tx.positionAfter}
                       realized={tx.realized}
-                      onDelete={() => deleteTx(tx.id)}
+                      onEdit={() => openEdit(tx.id)}
                     />
                   ))}
                 </ul>
@@ -378,6 +413,47 @@ export default function LedgerScreen() {
           )}
         </>
       )}
+
+      {/*
+        Editing a row. The form is keyed by the row's id, and that is not
+        decoration: `TxForm` reads `initial` once per mount, so without the key
+        a second pencil would re-use the first row's seeded values and Save
+        would write them onto the second row. It is rendered from `editRow`,
+        the stored row `getTransaction` returned, not from the display row the
+        list drew, whose price is already converted.
+
+        Save and delete both close the sheet on success. Left open against a
+        stale `original`, the patch would still differ from it, Save would
+        re-enable, and a second tap would send a second PATCH. Neither catches:
+        a refusal (a missing exchange rate is the real one) throws into the
+        form, which shows it and stays open.
+      */}
+      <Sheet open={editId !== null} onClose={closeEdit} title="Edit transaction">
+        <div className="p-3">
+          {editRow ? (
+            <TxForm
+              key={editRow.id}
+              initial={txFieldsFrom(editRow, datetimeLocalFrom(editRow.time))}
+              original={editRow}
+              error={null}
+              onSave={async (patch) => {
+                await client.updateTransaction(editRow.id, patch);
+                closeEdit();
+                await reloadTxs();
+              }}
+              onDelete={async () => {
+                await client.deleteTransaction(editRow.id);
+                closeEdit();
+                await reloadTxs();
+              }}
+            />
+          ) : editLoadError ? (
+            <p className="text-xs text-red-500">{editLoadError}</p>
+          ) : (
+            <p className="text-xs text-neutral-500">Loading…</p>
+          )}
+        </div>
+      </Sheet>
     </main>
   );
 }

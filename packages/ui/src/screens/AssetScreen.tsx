@@ -13,7 +13,7 @@ import {
 import Sheet from "@/components/Sheet";
 import { assetOf, pricingPair } from "@/core/symbols";
 import { chartTheme, directionColors, roseOverPeriod } from "@/components/chart-theme";
-import { ArrowDown, ArrowLeft, ArrowUp, Bell, ChevronDown, ChevronLeft, ChevronRight, Plus, Trash2, TrendingDown, TrendingUp, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Bell, ChevronDown, ChevronLeft, ChevronRight, Plus, TrendingDown, TrendingUp, X } from "lucide-react";
 import CoinIcon from "@/components/CoinIcon";
 import { useDataClient } from "@/data/client/context";
 import {
@@ -35,6 +35,8 @@ import StaleNote from "@/components/StaleNote";
 import { usePrivacy } from "@/components/usePrivacy";
 import { useChartReadout } from "@/components/useChartReadout";
 import TxForm, { type NewTx } from "@/components/TxForm";
+import { datetimeLocalFrom, txFieldsFrom } from "@/components/tx-fields";
+import type { TransactionDto } from "@/data/client/data-client";
 import AssetInfoPanel from "@/components/AssetInfoPanel";
 import RangePicker from "@/components/RangePicker";
 import { RANGE_KEYS, changeWindowLabel, type RangeKey } from "@/lib/ranges";
@@ -282,12 +284,29 @@ export default function AssetScreen({
   // as a while.
   useRefreshOnForeground(reload);
 
-  async function deleteTx(id: string) {
-    // The delete's own answer has never been read here: the reload below is
-    // what tells the user whether the row is gone.
-    await client.deleteTransaction(id).catch(() => {});
-    await reload();
-  }
+  // The row being corrected. `editId` opens the sheet at once; `editRow` is
+  // the stored row once `getTransaction` answers. `editSeq` makes a late answer
+  // for a row the person has already left, or swapped for another, a no-op.
+  const [editId, setEditId] = useState<string | null>(null);
+  const [editRow, setEditRow] = useState<TransactionDto | null>(null);
+  const [editLoadError, setEditLoadError] = useState<string | null>(null);
+  const editSeq = useRef(0);
+  const openEdit = useCallback(async (id: string) => {
+    const seq = ++editSeq.current;
+    setEditId(id); setEditRow(null); setEditLoadError(null);
+    try {
+      const row = await client.getTransaction(id);
+      if (seq === editSeq.current) setEditRow(row);
+    } catch (e) {
+      if (seq === editSeq.current) {
+        setEditLoadError(e instanceof Error && e.message ? e.message : "Could not open this transaction.");
+      }
+    }
+  }, [client]);
+  const closeEdit = useCallback(() => {
+    editSeq.current++;
+    setEditId(null); setEditRow(null); setEditLoadError(null);
+  }, []);
 
   async function addTransaction(tx: NewTx) {
     setFormError(null);
@@ -426,6 +445,47 @@ export default function AssetScreen({
               the same asset, differing by the exchange rate. */}
           <TxForm onSubmit={addTransaction} error={formError} lockedSymbol={symbol}
                   assetType={resolvedType} livePrice={nativeClose?.value ?? null} />
+        </div>
+      </Sheet>
+
+      {/*
+        Editing a row. The form is keyed by the row's id, and that is not
+        decoration: `TxForm` reads `initial` once per mount, so without the key
+        a second pencil would re-use the first row's seeded values and Save
+        would write them onto the second row. It is rendered from `editRow`,
+        the stored row `getTransaction` returned, not from the display row the
+        list drew, whose price is already converted.
+
+        Save and delete both close the sheet on success. Left open against a
+        stale `original`, the patch would still differ from it, Save would
+        re-enable, and a second tap would send a second PATCH. Neither catches:
+        a refusal (a missing exchange rate is the real one) throws into the
+        form, which shows it and stays open.
+      */}
+      <Sheet open={editId !== null} onClose={closeEdit} title="Edit transaction">
+        <div className="p-3">
+          {editRow ? (
+            <TxForm
+              key={editRow.id}
+              initial={txFieldsFrom(editRow, datetimeLocalFrom(editRow.time))}
+              original={editRow}
+              error={null}
+              onSave={async (patch) => {
+                await client.updateTransaction(editRow.id, patch);
+                closeEdit();
+                await reload();
+              }}
+              onDelete={async () => {
+                await client.deleteTransaction(editRow.id);
+                closeEdit();
+                await reload();
+              }}
+            />
+          ) : editLoadError ? (
+            <p className="text-xs text-red-500">{editLoadError}</p>
+          ) : (
+            <p className="text-xs text-neutral-500">Loading…</p>
+          )}
         </div>
       </Sheet>
 
@@ -656,7 +716,7 @@ export default function AssetScreen({
                   You hold none of this. Add a transaction with + at the top to
                   start tracking it here.
                 </EmptyState>
-              : <TransactionTable txs={txs} onDelete={deleteTx} />}
+              : <TransactionTable txs={txs} onEdit={openEdit} />}
           </section>
         </>
       )}
@@ -909,7 +969,7 @@ function PriceChart({
  */
 const PER_PAGE = 10;
 
-function TransactionTable({ txs, onDelete }: { txs: Tx[]; onDelete: (id: string) => void }) {
+function TransactionTable({ txs, onEdit }: { txs: Tx[]; onEdit: (id: string) => void }) {
   const [newestFirst, setNewestFirst] = useState(true);
   const [page, setPage] = useState(0);
 
@@ -968,7 +1028,7 @@ function TransactionTable({ txs, onDelete }: { txs: Tx[]; onDelete: (id: string)
             time={tx.time}
             positionAfter={tx.positionAfter}
             realized={tx.realized}
-            onDelete={() => onDelete(tx.id)}
+            onEdit={() => onEdit(tx.id)}
           />
         ))}
       </ul>

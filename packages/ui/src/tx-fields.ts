@@ -364,3 +364,15 @@ export function figurePatchFrom(f: TxFields, original: TransactionDto): TxFigure
   }
   return Object.keys(patch).length ? patch : null;
 }
+
+/**
+ * A `datetime-local` value for a stored time, in the device's own timezone.
+ * The edit form shows the date read-only, so this is only ever drawn, never
+ * saved; it exists so a screen need not own a second copy of the format
+ * `TxForm` already uses for "now".
+ */
+export function datetimeLocalFrom(ms: number): string {
+  const d = new Date(ms);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}

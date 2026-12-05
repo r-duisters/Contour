@@ -119,8 +119,11 @@ describe("TxForm edit mode, as written", () => {
     expect(src).toMatch(/const shownError = saveError \?\? error;/);
   });
 
-  it("keys by id is the screen's job and is only a comment here", () => {
-    expect(src).toMatch(/MUST key the form by the row's id/);
+  it.each(["LedgerScreen", "AssetScreen"])("%s keys the edit form by the row's id", (name) => {
+    const screen = readFileSync(new URL(`./screens/${name}.tsx`, import.meta.url), "utf8");
+    // `initial` is read once per mount: an unkeyed form re-used for a second
+    // row would save the first row's seeded figures onto it.
+    expect(screen).toMatch(/<TxForm\s+key=\{[^}]*\bid\}/);
   });
 });
 
