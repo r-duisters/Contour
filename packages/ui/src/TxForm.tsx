@@ -5,7 +5,7 @@ import { Plus } from "lucide-react";
 import SymbolPicker from "@/components/SymbolPicker";
 import { useDataClient } from "@/data/client/context";
 import {
-  priceCurrency, resolveTrade, summaryLines, toNewTx,
+  derivedField, priceCurrency, resolveTrade, summaryLines, toNewTx,
   type NewTx, type TradeField, type TxMode,
 } from "./tx-fields";
 import Segmented from "./Segmented";
@@ -106,11 +106,18 @@ export default function TxForm({
     if (when === "") setWhen(localNow());
   }, [when]);
 
+  // Amount, the fee checkbox and the summary are for a buy or a sell. A
+  // transfer spends nothing, and its price is a cost basis, not a payment.
+  const rich = mode === "trade" && (side === "buy" || side === "sell");
+
   function submit() {
     const tx = toNewTx({
       mode, symbol, side, quantity, price, fee, when,
       currency: mode === "cash" ? cashCurrency : currency,
-      sourceSymbol, amount, feeIncluded, typed,
+      sourceSymbol,
+      // Only a buy or a sell offers the amount; a stale one must not leak
+      // into a transfer after the side is switched.
+      amount: rich ? amount : "", feeIncluded, typed: rich ? typed : [],
     });
     if (!tx) return;
     onSubmit(tx);
@@ -138,62 +145,146 @@ export default function TxForm({
 
   // Any two of quantity, price and amount give the third. The summary and
   // `submit()` read the same computation, so what is previewed is what is stored.
-  const resolved = isCash ? null : resolveTrade(
+  const resolved = rich ? resolveTrade(
     { quantity, price, amount, fee, feeIncluded, typed }, side,
-  );
-  const derived = resolved?.derived;
-  // The third figure is shown, dimmed; editing it makes it typed. The
-  // dedupe-then-append keeps one entry per field, so a field edited repeatedly
-  // cannot crowd the other typed one out of the order.
+  ) : null;
+  // The derived slot is known from the edit order alone, so it is dimmed even
+  // when its value cannot be computed yet; then it is blanked rather than left
+  // showing a figure nobody typed.
+  const derived = rich ? derivedField(typed) : null;
   const shown = (f: TradeField, raw: string, fmt: (n: number) => string) =>
-    resolved && derived === f ? fmt(resolved[f]) : raw;
+    derived !== f ? raw : resolved ? fmt(resolved[f]) : "";
   const dim = (f: TradeField) => (derived === f ? " text-neutral-500" : "");
+  // Dedupe-then-append keeps one entry per field, so a field edited repeatedly
+  // cannot crowd the other typed one out of the order.
   const edit = (f: TradeField, set: (v: string) => void) => (e: { target: { value: string } }) => {
     set(e.target.value);
     setTyped((t) => [...t.filter((x) => x !== f), f]);
   };
+  const addButton = <Button onClick={submit}><Plus size={14} aria-hidden />Add</Button>;
+  const symbolControl = isCash ? (
+    <select className={input} aria-label="Currency" value={cashCurrency}
+            onChange={(e) => setCashCurrency(e.target.value)}>
+      {DISPLAY_CURRENCIES.map((c) => (
+        <option key={c} value={c}>{c} — {CURRENCY_NAMES[c]}</option>
+      ))}
+    </select>
+  ) : lockedSymbol ? (
+    <span className={`${input} font-mono text-neutral-400`}>{lockedSymbol}</span>
+  ) : (
+    <SymbolPicker className={`${input} uppercase w-28`} value={symbol} onChange={setSymbol} />
+  );
+  const sideSelect = (
+    <select className={input} value={side} onChange={(e) => setSide(e.target.value as NewTx["side"])}>
+      {isCash ? (
+        <>
+          <option value="transfer_in">Deposit</option>
+          <option value="transfer_out">Withdrawal</option>
+          <option value="income">Income</option>
+        </>
+      ) : (
+        <>
+          <option value="buy">Buy</option>
+          <option value="sell">Sell</option>
+          <option value="transfer_in">Transfer in</option>
+          <option value="transfer_out">Transfer out</option>
+        </>
+      )}
+    </select>
+  );
+  const quoteSelect = !isCash && assetType === "crypto" && quotes.length > 0 && (
+    <select className={input} aria-label="Price currency"
+            value={currency} onChange={(e) => setQuote(e.target.value)}>
+      {quotes.map((q) => <option key={q} value={q}>{q}</option>)}
+    </select>
+  );
+  const whenInput = (
+    <input className={input} type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
+  );
+  const modePicker = !lockedSymbol && (
+    <Segmented
+      className="mb-3"
+      value={mode}
+      onChange={switchMode}
+      options={[{ key: "trade", label: "Trade" }, { key: "cash", label: "Cash" }] as const}
+    />
+  );
+  const errorLine = error && <p className="text-xs text-red-500 mt-2">{error}</p>;
+
+  if (rich) {
+    // A deliberate layout rather than one wrapping row: the figure a person has
+    // in front of them (what left the bank) first and full width, then the two
+    // figures worked out from it, then the fee. Each row is a grid so a phone
+    // never wraps it.
+    return (
+      <div className="mb-4">
+        {modePicker}
+        <div className="flex gap-2 flex-wrap items-center mb-2">
+          {symbolControl}{sideSelect}{quoteSelect}{whenInput}
+        </div>
+        <div className="grid gap-2">
+          <input className={`${input} w-full${dim("amount")}`} aria-label={`Amount (${currency})`}
+                 value={shown("amount", amount, amountFieldValue)}
+                 onChange={edit("amount", setAmount)}
+                 placeholder={`Amount (${currency})`} inputMode="decimal" />
+          <div className="grid grid-cols-2 gap-2">
+            <input className={`${input} min-w-0${dim("quantity")}`} aria-label="Quantity"
+                   value={shown("quantity", quantity, quantityFieldValue)}
+                   onChange={edit("quantity", setQuantity)}
+                   placeholder="Quantity" inputMode="decimal" />
+            <input className={`${input} min-w-0${dim("price")}`} aria-label={pricePlaceholder}
+                   value={shown("price", price, priceFieldValue)}
+                   onChange={edit("price", setPrice)}
+                   placeholder={pricePlaceholder} inputMode="decimal" />
+          </div>
+          {/* Deliberately not `money()`: it formats in the display currency and
+              would print a USDT price with a euro sign. 11px is BRAND.md's floor. */}
+          {livePrice != null && livePrice > 0 && (
+            <button type="button" onClick={() => setPrice(priceFieldValue(livePrice))}
+                    className="justify-self-start text-[11px] text-neutral-400 underline underline-offset-2">
+              Use {fmtQuote(livePrice)}
+            </button>
+          )}
+          <div className="grid grid-cols-2 gap-2 items-center">
+            <input className={`${input} min-w-0`} value={fee} onChange={(e) => setFee(e.target.value)}
+                   placeholder="Fee" aria-label="Fee" inputMode="decimal" />
+            <label className="flex items-center gap-2 text-[11px] text-neutral-400">
+              <input type="checkbox" checked={feeIncluded}
+                     onChange={(e) => setFeeIncluded(e.target.checked)} />
+              Amount includes the fee
+            </label>
+          </div>
+        </div>
+        {resolved && (
+          // Deliberately not `money()`, and so not masked by privacy mode.
+          // `money()` formats in the display currency, and these figures are in
+          // the quote currency the picker names; it is spelled out beside them.
+          // The summary only adds up numbers just typed into the unmasked
+          // fields above it, so masking the total would hide nothing.
+          <div className="mt-3 text-[11px] text-neutral-500 tabular-nums">
+            <p>
+              {formatQuantity(resolved.quantity)} {(lockedSymbol ?? symbol).toUpperCase()} at{" "}
+              {fmtQuote(resolved.price)} {currency}
+            </p>
+            {summaryLines(resolved, side).map((l) => (
+              <p key={l.label} className={l.label.startsWith("Total") ? "text-neutral-300" : undefined}>
+                {l.label} {fmtQuote(l.value)} {currency}
+              </p>
+            ))}
+          </div>
+        )}
+        <div className="mt-3">{addButton}</div>
+        {errorLine}
+      </div>
+    );
+  }
+
   return (
     <div className="mb-4">
-      {!lockedSymbol && (
-        <Segmented
-          className="mb-3"
-          value={mode}
-          onChange={switchMode}
-          options={[{ key: "trade", label: "Trade" }, { key: "cash", label: "Cash" }] as const}
-        />
-      )}
+      {modePicker}
       <div className="flex gap-2 flex-wrap items-center">
-        {isCash ? (
-          <select className={input} aria-label="Currency" value={cashCurrency}
-                  onChange={(e) => setCashCurrency(e.target.value)}>
-            {DISPLAY_CURRENCIES.map((c) => (
-              <option key={c} value={c}>{c} — {CURRENCY_NAMES[c]}</option>
-            ))}
-          </select>
-        ) : lockedSymbol ? (
-          <span className={`${input} font-mono text-neutral-400`}>{lockedSymbol}</span>
-        ) : (
-          <SymbolPicker className={`${input} uppercase w-28`} value={symbol} onChange={setSymbol} />
-        )}
-        <select className={input} value={side} onChange={(e) => setSide(e.target.value as NewTx["side"])}>
-          {isCash ? (
-            <>
-              <option value="transfer_in">Deposit</option>
-              <option value="transfer_out">Withdrawal</option>
-              <option value="income">Income</option>
-            </>
-          ) : (
-            <>
-              <option value="buy">Buy</option>
-              <option value="sell">Sell</option>
-              <option value="transfer_in">Transfer in</option>
-              <option value="transfer_out">Transfer out</option>
-            </>
-          )}
-        </select>
-        <input className={`${input} w-32${isCash ? "" : dim("quantity")}`}
-               value={isCash ? quantity : shown("quantity", quantity, quantityFieldValue)}
-               onChange={isCash ? (e) => setQuantity(e.target.value) : edit("quantity", setQuantity)}
+        {symbolControl}{sideSelect}
+        <input className={`${input} w-32`} value={quantity} onChange={(e) => setQuantity(e.target.value)}
                placeholder={isCash ? "Amount" : "Quantity"} inputMode="decimal" />
         {/* Only for income, and optional: bank interest is paid by nothing. */}
         {isCash && side === "income" && (
@@ -204,74 +295,27 @@ export default function TxForm({
                         value={sourceSymbol} onChange={setSourceSymbol}
                         placeholder="Paid by (optional)" />
         )}
-        {!isCash && assetType === "crypto" && quotes.length > 0 && (
-          <select className={input} aria-label="Price currency"
-                  value={currency} onChange={(e) => setQuote(e.target.value)}>
-            {quotes.map((q) => <option key={q} value={q}>{q}</option>)}
-          </select>
-        )}
+        {quoteSelect}
         {/* No price and no fee in cash mode: one euro is worth one euro, and
             a price box beside an amount box invites typing the amount twice. */}
         {!isCash && (
-          <input className={`${input} w-32${dim("price")}`}
-                 value={shown("price", price, priceFieldValue)}
-                 onChange={edit("price", setPrice)}
+          <input className={`${input} w-32`} value={price} onChange={(e) => setPrice(e.target.value)}
                  placeholder={pricePlaceholder} inputMode="decimal" />
         )}
-        {!isCash && (
-          <input className={`${input} w-32${dim("amount")}`} aria-label={`Amount (${currency})`}
-                 value={shown("amount", amount, amountFieldValue)}
-                 onChange={edit("amount", setAmount)}
-                 placeholder={`Amount (${currency})`} inputMode="decimal" />
-        )}
-        {/* Deliberately not `money()`: that formats in the *display* currency
-            and would print a USDT price as "€2.489,64" for anyone reading in
-            euros. The figure here is in the field's own currency, which the
-            placeholder beside it already names. 11px is BRAND.md's floor. */}
         {!isCash && livePrice != null && livePrice > 0 && (
-          <button
-            type="button"
-            onClick={() => setPrice(priceFieldValue(livePrice))}
-            className="text-[11px] text-neutral-400 underline underline-offset-2"
-          >
-            Use {livePrice.toLocaleString("en-US", {
-              maximumFractionDigits: priceDigits(livePrice),
-            })}
+          <button type="button" onClick={() => setPrice(priceFieldValue(livePrice))}
+                  className="text-[11px] text-neutral-400 underline underline-offset-2">
+            Use {fmtQuote(livePrice)}
           </button>
         )}
         {!isCash && (
           <input className={`${input} w-24`} value={fee} onChange={(e) => setFee(e.target.value)}
                  placeholder="Fee" inputMode="decimal" />
         )}
-        <input className={input} type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
-        <Button onClick={submit}><Plus size={14} aria-hidden />Add</Button>
+        {whenInput}
+        {addButton}
       </div>
-      {!isCash && (
-        <label className="mt-2 flex items-center gap-2 text-[11px] text-neutral-400">
-          <input type="checkbox" checked={feeIncluded}
-                 onChange={(e) => setFeeIncluded(e.target.checked)} />
-          Amount includes the fee
-        </label>
-      )}
-      {resolved && (
-        // Deliberately not `money()`, and so not masked by privacy mode. `money()`
-        // formats in the display currency, and these figures are in the quote
-        // currency the picker names; the currency is spelled out beside them.
-        // The summary only adds up numbers just typed into the unmasked fields
-        // above it, so masking the total would hide nothing.
-        <div className="mt-2 text-[11px] text-neutral-500 tabular-nums">
-          <p>
-            {formatQuantity(resolved.quantity)} {(lockedSymbol ?? symbol).toUpperCase()} at{" "}
-            {fmtQuote(resolved.price)} {currency}
-          </p>
-          {summaryLines(resolved, side).map((l) => (
-            <p key={l.label} className={l.label.startsWith("Total") ? "text-neutral-300" : undefined}>
-              {l.label} {fmtQuote(l.value)} {currency}
-            </p>
-          ))}
-        </div>
-      )}
-      {error && <p className="text-xs text-red-500 mt-2">{error}</p>}
+      {errorLine}
     </div>
   );
 }

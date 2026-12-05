@@ -121,6 +121,16 @@ function keptFields(typed: TradeField[]): TradeField[] | null {
 }
 
 /**
+ * The field that is the derived one for an edit order, or null while fewer than
+ * two have been typed. Independent of whether the figures resolve: a slot that
+ * is derived must look derived even when its value cannot be computed.
+ */
+export function derivedField(typed: TradeField[]): TradeField | null {
+  const kept = keptFields(typed);
+  return kept ? (["quantity", "price", "amount"] as const).find((k) => !kept.includes(k))! : null;
+}
+
+/**
  * Any two of amount, quantity and price give the third. Nobody buys
  * "0.06169212 BTC": they spend 2500 euros and are told what they got.
  *

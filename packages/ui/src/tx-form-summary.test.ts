@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveTrade, summaryLines, type TradeInput } from "./tx-fields";
+import { derivedField, resolveTrade, summaryLines, type TradeInput } from "./tx-fields";
 
 const input: TradeInput = {
   quantity: "", price: "40000", amount: "2499.95", fee: "36.95",
@@ -26,5 +26,16 @@ describe("summaryLines", () => {
   it("leaves the fee line out when there is none", () => {
     const r = resolveTrade({ ...input, fee: "", feeIncluded: false }, "buy")!;
     expect(summaryLines(r, "buy").map((l) => l.label)).toEqual(["Amount", "Total cost"]);
+  });
+});
+
+describe("derivedField", () => {
+  it("is the field not among the last two typed, whatever the repeats", () => {
+    expect(derivedField(["price", "amount"])).toBe("quantity");
+    expect(derivedField(["quantity", "price", "quantity"])).toBe("amount");
+  });
+  it("is null until two different fields have been typed", () => {
+    expect(derivedField([])).toBeNull();
+    expect(derivedField(["price", "price"])).toBeNull();
   });
 });
