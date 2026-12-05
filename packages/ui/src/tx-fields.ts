@@ -167,6 +167,26 @@ export function resolveTrade(input: TradeInput, side: NewTx["side"]): ResolvedTr
 }
 
 /**
+ * The lines under the form that let a person check a trade before adding it:
+ * what the trade came to, the fee, and what actually left (or arrived in) the
+ * account. Pure, and in this file, so the wording is tested without a DOM and
+ * the figures are the ones `resolveTrade` hands to `toNewTx`.
+ *
+ * A buy's fee is added to its cost and a sell's is taken from its proceeds,
+ * which is the only reason the total's label depends on the side. No fee, no
+ * fee line: a row of zero says nothing.
+ */
+export function summaryLines(
+  resolved: ResolvedTrade,
+  side: NewTx["side"],
+): { label: string; value: number }[] {
+  const lines = [{ label: "Amount", value: resolved.net }];
+  if (resolved.fee > 0) lines.push({ label: "Fee", value: resolved.fee });
+  lines.push({ label: side === "sell" ? "Total proceeds" : "Total cost", value: resolved.total });
+  return lines;
+}
+
+/**
  * The transaction a filled-in form describes, or null if it does not describe
  * one yet.
  *

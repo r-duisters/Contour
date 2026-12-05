@@ -4,12 +4,16 @@ import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 import SymbolPicker from "@/components/SymbolPicker";
 import { useDataClient } from "@/data/client/context";
-import { priceCurrency, toNewTx, type NewTx, type TxMode } from "./tx-fields";
+import {
+  priceCurrency, resolveTrade, summaryLines, toNewTx,
+  type NewTx, type TradeField, type TxMode,
+} from "./tx-fields";
 import Segmented from "./Segmented";
 import { DISPLAY_CURRENCIES, CURRENCY_NAMES } from "@/core/currencies";
 import { priceDigits, priceFieldValue } from "@/lib/price-format";
 import Button from "./Button";
 import { field } from "./field";
+import { quantity as formatQuantity } from "@/lib/display";
 
 export type { NewTx } from "./tx-fields";
 
@@ -18,6 +22,21 @@ function localNow(): string {
   const d = new Date();
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/** A resolved quantity as a form value: eight places at most, never padded. */
+function quantityFieldValue(n: number): string {
+  return n.toFixed(8).replace(/\.?0+$/, "");
+}
+
+/** A resolved amount as a form value: cents, never padded. */
+function amountFieldValue(n: number): string {
+  return String(Number(n.toFixed(2)));
+}
+
+/** A figure in the quote currency, which is not the display currency. */
+function fmtQuote(n: number): string {
+  return n.toLocaleString("en-US", { maximumFractionDigits: priceDigits(n) });
 }
 
 /**
@@ -52,6 +71,13 @@ export default function TxForm({
   const [quantity, setQuantity] = useState("");
   const [price, setPrice] = useState("");
   const [fee, setFee] = useState("");
+  // What was spent or received. Checked by default: the figure a person quotes,
+  // and the one an exchange confirms and a statement shows, is what left the bank.
+  const [amount, setAmount] = useState("");
+  const [feeIncluded, setFeeIncluded] = useState(true);
+  // Edit order, oldest first, at most one entry per field. The two most recent
+  // are what was typed; the other is derived (see `resolveTrade`).
+  const [typed, setTyped] = useState<TradeField[]>([]);
   const [when, setWhen] = useState("");
   const [quote, setQuote] = useState<string | null>(null);
   const [quotes, setQuotes] = useState<string[]>([]);
@@ -84,11 +110,11 @@ export default function TxForm({
     const tx = toNewTx({
       mode, symbol, side, quantity, price, fee, when,
       currency: mode === "cash" ? cashCurrency : currency,
-      sourceSymbol,
+      sourceSymbol, amount, feeIncluded, typed,
     });
     if (!tx) return;
     onSubmit(tx);
-    setQuantity(""); setPrice(""); setFee(""); setSourceSymbol(""); setWhen(localNow());
+    setQuantity(""); setPrice(""); setFee(""); setAmount(""); setTyped([]); setSourceSymbol(""); setWhen(localNow());
   }
 
   /**
@@ -109,6 +135,23 @@ export default function TxForm({
   const currency = priceCurrency(lockedSymbol ?? symbol, assetType, quote);
   const isCash = mode === "cash";
   const pricePlaceholder = `Price (${currency})`;
+
+  // Any two of quantity, price and amount give the third. The summary and
+  // `submit()` read the same computation, so what is previewed is what is stored.
+  const resolved = isCash ? null : resolveTrade(
+    { quantity, price, amount, fee, feeIncluded, typed }, side,
+  );
+  const derived = resolved?.derived;
+  // The third figure is shown, dimmed; editing it makes it typed. The
+  // dedupe-then-append keeps one entry per field, so a field edited repeatedly
+  // cannot crowd the other typed one out of the order.
+  const shown = (f: TradeField, raw: string, fmt: (n: number) => string) =>
+    resolved && derived === f ? fmt(resolved[f]) : raw;
+  const dim = (f: TradeField) => (derived === f ? " text-neutral-500" : "");
+  const edit = (f: TradeField, set: (v: string) => void) => (e: { target: { value: string } }) => {
+    set(e.target.value);
+    setTyped((t) => [...t.filter((x) => x !== f), f]);
+  };
   return (
     <div className="mb-4">
       {!lockedSymbol && (
@@ -148,7 +191,9 @@ export default function TxForm({
             </>
           )}
         </select>
-        <input className={`${input} w-32`} value={quantity} onChange={(e) => setQuantity(e.target.value)}
+        <input className={`${input} w-32${isCash ? "" : dim("quantity")}`}
+               value={isCash ? quantity : shown("quantity", quantity, quantityFieldValue)}
+               onChange={isCash ? (e) => setQuantity(e.target.value) : edit("quantity", setQuantity)}
                placeholder={isCash ? "Amount" : "Quantity"} inputMode="decimal" />
         {/* Only for income, and optional: bank interest is paid by nothing. */}
         {isCash && side === "income" && (
@@ -168,8 +213,16 @@ export default function TxForm({
         {/* No price and no fee in cash mode: one euro is worth one euro, and
             a price box beside an amount box invites typing the amount twice. */}
         {!isCash && (
-          <input className={`${input} w-32`} value={price} onChange={(e) => setPrice(e.target.value)}
+          <input className={`${input} w-32${dim("price")}`}
+                 value={shown("price", price, priceFieldValue)}
+                 onChange={edit("price", setPrice)}
                  placeholder={pricePlaceholder} inputMode="decimal" />
+        )}
+        {!isCash && (
+          <input className={`${input} w-32${dim("amount")}`} aria-label={`Amount (${currency})`}
+                 value={shown("amount", amount, amountFieldValue)}
+                 onChange={edit("amount", setAmount)}
+                 placeholder={`Amount (${currency})`} inputMode="decimal" />
         )}
         {/* Deliberately not `money()`: that formats in the *display* currency
             and would print a USDT price as "€2.489,64" for anyone reading in
@@ -193,6 +246,31 @@ export default function TxForm({
         <input className={input} type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
         <Button onClick={submit}><Plus size={14} aria-hidden />Add</Button>
       </div>
+      {!isCash && (
+        <label className="mt-2 flex items-center gap-2 text-[11px] text-neutral-400">
+          <input type="checkbox" checked={feeIncluded}
+                 onChange={(e) => setFeeIncluded(e.target.checked)} />
+          Amount includes the fee
+        </label>
+      )}
+      {resolved && (
+        // Deliberately not `money()`, and so not masked by privacy mode. `money()`
+        // formats in the display currency, and these figures are in the quote
+        // currency the picker names; the currency is spelled out beside them.
+        // The summary only adds up numbers just typed into the unmasked fields
+        // above it, so masking the total would hide nothing.
+        <div className="mt-2 text-[11px] text-neutral-500 tabular-nums">
+          <p>
+            {formatQuantity(resolved.quantity)} {(lockedSymbol ?? symbol).toUpperCase()} at{" "}
+            {fmtQuote(resolved.price)} {currency}
+          </p>
+          {summaryLines(resolved, side).map((l) => (
+            <p key={l.label} className={l.label.startsWith("Total") ? "text-neutral-300" : undefined}>
+              {l.label} {fmtQuote(l.value)} {currency}
+            </p>
+          ))}
+        </div>
+      )}
       {error && <p className="text-xs text-red-500 mt-2">{error}</p>}
     </div>
   );
