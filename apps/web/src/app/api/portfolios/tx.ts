@@ -25,27 +25,31 @@ export const TxInput = z.object({
 });
 
 /**
- * The body of a PATCH, which is not a partial `TxInput`.
+ * The body of a PATCH: the three figures an edit may change, and nothing else.
  *
- * `.partial()` makes every key optional and leaves its default in place, so
- * `TxInput.partial().parse({ price: 5 })` returns `{ price: 5, fee: 0 }`. A
- * body that never mentioned the fee arrived carrying one, and the update
- * wrote that zero over whatever was stored — editing a price silently erased
- * the fee, and with it part of the cost basis.
- *
- * Overriding `fee` here strips the default, so absent means absent. The
- * default itself is right where it is: a created row needs a number, and
- * `TxInput` is still what POST parses.
+ * It is strict because it used to be `TxInput.partial()`, and `.partial()`
+ * keeps defaults: a PATCH that only changed a price arrived carrying `fee: 0`,
+ * and the update wrote that zero over the stored fee, silently erasing part of
+ * a cost basis. Here every key is optional with no default, so absent means
+ * absent, and an identity field (symbol, side, asset type, time) is a 400 at
+ * the door rather than something the service has to catch. The figures are in
+ * the row's own currency; the service converts them.
  */
-export const TxPatch = TxInput.partial().extend({
-  fee: z.number().nonnegative().optional(),
-});
+export const TxPatch = z
+  .object({
+    quantity: z.number().positive(),
+    nativePrice: z.number().nonnegative(),
+    nativeFee: z.number().nonnegative(),
+  })
+  .partial()
+  .strict();
 
 export function serializeTx(tx: Transaction) {
   return {
     id: tx.id,
     portfolioId: tx.portfolioId,
     symbol: tx.symbol,
+    assetType: tx.assetType,
     side: tx.side,
     quantity: tx.quantity,
     price: tx.price,
@@ -54,6 +58,7 @@ export function serializeTx(tx: Transaction) {
     note: tx.note,
     nativeCurrency: tx.nativeCurrency,
     nativePrice: tx.nativePrice,
+    nativeFee: tx.nativeFee,
     sourceSymbol: tx.sourceSymbol,
   };
 }
