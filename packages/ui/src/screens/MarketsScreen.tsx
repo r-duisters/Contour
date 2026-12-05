@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import PullToRefresh from "../PullToRefresh";
+import { useRefreshOnForeground } from "../useRefreshOnForeground";
 import Link from "next/link";
 import { ArrowUpDown, ChevronDown, TrendingUp } from "lucide-react";
 import PageLabel from "@/components/PageLabel";
@@ -82,18 +84,50 @@ export default function MarketsScreen() {
   const [sortKey, setSortKey] = useState<SortKey>("marketCap");
   /** How many ranked rows are on screen. Ten more per tap. */
   const [shown, setShown] = useState(PAGE);
+  /** Which board request may still write. See `loadBoard`. */
+  const request = useRef(0);
 
-  useEffect(() => {
-    let live = true;
+  /**
+   * The board, fetched so it can be asked for again.
+   *
+   * It was an effect body, which the mount could run and nothing else could.
+   * A pull and a return to the foreground both need to re-ask, and neither is
+   * a dependency change — so the request moved out here and the effect became
+   * a call to it.
+   */
+  const loadBoard = useCallback(async () => {
+    // A counter rather than the effect's old `live` flag, because there are
+    // now three ways to start one of these — a category switch, a pull and a
+    // return to the foreground — and two can overlap without either being
+    // cancelled. Only the newest request may write.
+    const mine = ++request.current;
     // The previous category's board stays on screen while the next one is in
     // flight. Blanking to a spinner on every toggle makes a switch that takes
     // 400ms feel like a page load. For the same reason the failure notice is
     // cleared when the next board *arrives*, not when its request starts.
-    client.getMarkets(category)
-      .then((b) => { if (live) { setBoard(b); setFailed(false); } })
-      .catch(() => { if (live) setFailed(true); });
-    return () => { live = false; };
+    //
+    // Every write sits inside a promise callback rather than in this
+    // function's own body, and awaiting the chain is what lets a caller know
+    // when it finished. Written out in the body instead — even after the
+    // await — `react-hooks/set-state-in-effect` counts it as a synchronous
+    // setState in the effect that calls this, because it cannot see that the
+    // await has already deferred it. This is the shape the screen had before
+    // the request moved out of the effect, and it keeps the rule satisfied
+    // without a suppression.
+    await client.getMarkets(category)
+      .then((b) => {
+        if (mine !== request.current) return;
+        setBoard(b);
+        setFailed(false);
+      })
+      .catch(() => {
+        if (mine !== request.current) return;
+        setFailed(true);
+      });
   }, [client, category]);
+
+  useEffect(() => { loadBoard(); }, [loadBoard]);
+  useRefreshOnForeground(loadBoard);
 
   // Which symbols the owner already holds, so a row can say so. Best-effort:
   // a failure here costs a marker, not the page.
@@ -115,6 +149,7 @@ export default function MarketsScreen() {
   const ranked = board ? sortRows(board.largest, sortKey) : [];
 
   return (
+    <PullToRefresh onRefresh={loadBoard}>
     <main className="min-h-screen md:min-h-[calc(100vh-3.5rem)] px-4 py-5 md:p-8 max-w-5xl mx-auto">
       <div className="flex items-center justify-between gap-3 mb-3">
         <PageLabel icon={TrendingUp}>Markets</PageLabel>
@@ -220,6 +255,7 @@ export default function MarketsScreen() {
         </>
       )}
     </main>
+    </PullToRefresh>
   );
 }
 

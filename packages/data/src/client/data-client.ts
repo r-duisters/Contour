@@ -1,5 +1,6 @@
 import type { AssetInfo } from "@/core/asset-info";
 import type { RangeKey } from "@/core/ranges";
+import type { DisplayCurrency } from "@/core/currencies";
 import type { ColumnMapping as ImportColumnMapping, FormatId as ImportFormatId } from "@/core/import-formats";
 import type { AssetHit } from "../sources/search";
 import type { Settings, SettingsPatch, Side } from "../ports/store";
@@ -194,14 +195,17 @@ export type { AssetHit } from "../sources/search";
  * browser's push service. Neither exists inside an APK, so `LocalClient` can
  * never do it. Phase 3 first kept the method required and reasoned that an
  * implementation which cannot honour it should throw `RequestFailedError`.
- * Writing the second implementation showed why that is wrong.
+ * Writing the second implementation showed why that is wrong. (That was a
+ * test-only stand-in, `stub-client.test.ts`, since deleted: `LocalClient`
+ * replaced it, and `client-contract.ts` now runs from `http-client.test.ts`
+ * and `apps/mobile/src/lib/local-client.test.ts`.)
  *
  * `client-contract.ts` is the only thing keeping two implementations honest,
  * and it has exactly one way to check a method: call it and look at what comes
  * back. A required method that an implementation is permitted to fail cannot be
  * checked at all — the suite either demands a success, which forces the second
- * implementation to *pretend* it has a capability it does not (the stub in
- * `stub-client.test.ts` would resolve `void` while owning no notifier), or it
+ * implementation to *pretend* it has a capability it does not (that stub
+ * would have resolved `void` while owning no notifier), or it
  * accepts a throw, at which point the assertion passes for an implementation
  * that is simply broken. The contract stops being a contract for that method.
  *
@@ -266,6 +270,22 @@ export interface DataClient {
 
   /* ---------------------------------------------------------- transactions */
 
+  /**
+   * The ledger as a person reads it: every `price` and `fee` already in the
+   * currency it names, newest first — the display currency, except on a device
+   * with no rate at all, where it reports the "USD" the figures are still in
+   * rather than a sign they do not deserve. Draw this, never `getPortfolio`'s rows,
+   * where a figure is stored in USD and merely labelled with a currency.
+   * `getPortfolio` is the stored truth, and no screen calls it any more: the
+   * exports a person can reach today are `PortfolioManager`'s three
+   * `/api/.../export` anchors, which go to the routes directly. It is kept on
+   * the interface, and contract-covered, because a device-capable save-file
+   * path has to read the rows from somewhere that is not an anchor — but it
+   * has no caller to point at, and its rows must not be drawn as money.
+   *
+   * @throws NotFoundError when no portfolio has that id.
+   */
+  getDisplayTransactions(portfolioId: string): Promise<DisplayLedgerDto>;
   /** @throws NotFoundError when no portfolio has that id. */
   addTransaction(portfolioId: string, tx: NewTransactionInput): Promise<TransactionDto>;
   /**
@@ -457,6 +477,35 @@ export type PortfolioDetail = {
   name: string;
   createdAt: string;
   transactions: TransactionDto[];
+};
+
+/**
+ * A portfolio's transactions with every money figure converted to `currency`.
+ *
+ * There is deliberately no `nativePrice` or `nativeCurrency`. A native figure
+ * sitting on a display row is an invitation to use it, which is how a EUR 2,500
+ * buy came to display as EUR 2,661.76. The conversion is done once, behind the
+ * seam, and a screen has nothing else to reach for.
+ */
+export type DisplayLedgerDto = {
+  currency: DisplayCurrency;
+  transactions: DisplayTransactionDto[];
+};
+
+export type DisplayTransactionDto = {
+  id: string;
+  symbol: string;
+  assetType: "crypto" | "equity" | "cash";
+  side: Side;
+  quantity: number;
+  /** In the ledger's `currency`. */
+  price: number;
+  /** In the ledger's `currency`. */
+  fee: number;
+  /** ms since epoch. */
+  time: number;
+  /** The security an `income` row is attributed to; null for every other side. */
+  sourceSymbol: string | null;
 };
 
 export type TransactionDto = {

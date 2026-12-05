@@ -76,11 +76,12 @@ const PORTABLE_PACKAGES = ["packages/core/src", "packages/ui/src", "packages/dat
  * device — but it is a portability failure: a native WebView request is subject
  * to CORS, which is why `Net` exists at all (spec §4.2).
  *
- * `packages/core` joined with no exemption once its transport moved out: what
- * was portable went to `packages/data/src/sources/`, and the one piece that
- * could not — Yahoo's cookie-and-crumb handshake, which `Net` has no response
- * headers to express — went to `apps/web/src/lib/equity-info.ts`, outside every
- * package this guard covers. Core is now pure.
+ * `packages/core` joined with no exemption once its transport moved out: all
+ * of it went to `packages/data/src/sources/`. Yahoo's cookie-and-crumb
+ * handshake was briefly the exception, exiled to `apps/web/src/lib` as
+ * something `Net` could not express — until `NetResponse.header()` could, and
+ * the portable copy in `sources/asset-info.ts` became the only one. Core is
+ * now pure.
  *
  * `packages/ui` joined in Phase 3, once `SymbolPicker`, `AssetInfoPanel` and
  * `PortfolioManager` — the last three direct callers — started taking a

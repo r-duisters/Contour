@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { priceCurrency, toNewTx } from "./tx-fields";
+import { priceCurrency, resolveTrade, toNewTx, type TradeInput } from "./tx-fields";
 
 describe("priceCurrency", () => {
   it("is the chosen quote for a coin", () => {
@@ -100,5 +100,211 @@ describe("cash and income", () => {
     expect(before).toMatchObject({
       symbol: "ETH", assetType: "crypto", price: 2000, nativePrice: 2000, sourceSymbol: null,
     });
+  });
+});
+
+describe("resolveTrade", () => {
+  const base: TradeInput = {
+    quantity: "", price: "", amount: "", fee: "", feeIncluded: false,
+    typed: ["quantity", "price", "amount"],
+  };
+
+  it("derives the quantity from an amount that includes the fee", () => {
+    // 2500 paid, 50 of it fee: 2450 bought the coins, at 50000 each.
+    const r = resolveTrade({ ...base, amount: "2500", price: "50000", fee: "50", feeIncluded: true }, "buy")!;
+    expect(r.quantity).toBeCloseTo(0.049, 10);
+    expect(r.net).toBeCloseTo(2450, 8);
+    expect(r.total).toBeCloseTo(2500, 8);
+    expect(r.amount).toBe(2500);
+    expect(r.derived).toBe("quantity");
+  });
+
+  it("derives the quantity from an amount that excludes the fee", () => {
+    const r = resolveTrade({ ...base, amount: "2500", price: "50000", fee: "50" }, "buy")!;
+    expect(r.quantity).toBeCloseTo(0.05, 10);
+    expect(r.net).toBeCloseTo(2500, 8);
+    expect(r.total).toBeCloseTo(2550, 8);
+  });
+
+  it("derives the unit price from an amount and a quantity", () => {
+    const r = resolveTrade({
+      ...base, amount: "2500", quantity: "0.05", fee: "50", feeIncluded: true,
+      typed: ["price", "amount", "quantity"],
+    }, "buy")!;
+    expect(r.price).toBeCloseTo(49000, 6);
+    expect(r.derived).toBe("price");
+  });
+
+  it("derives the amount from a quantity and a price, fee included", () => {
+    // Roy's trade: 0.06169212 x 39924 = 2462.99619888, plus 36.95 fee.
+    const r = resolveTrade({
+      ...base, quantity: "0.06169212", price: "39924", fee: "36.95", feeIncluded: true,
+      typed: ["amount", "quantity", "price"],
+    }, "buy")!;
+    expect(r.net).toBeCloseTo(2462.99619888, 8);
+    expect(r.amount).toBeCloseTo(2499.94619888, 8);
+    expect(r.total).toBeCloseTo(2499.94619888, 8);
+    expect(r.derived).toBe("amount");
+  });
+
+  it("adds the fee on top when the amount excludes it", () => {
+    // The amount is what was typed; the total is what it cost.
+    const r = resolveTrade({
+      ...base, quantity: "0.06169212", price: "39924", fee: "36.95", feeIncluded: false,
+      typed: ["amount", "quantity", "price"],
+    }, "buy")!;
+    expect(r.amount).toBeCloseTo(2462.99619888, 8);
+    expect(r.total).toBeCloseTo(2499.94619888, 8);
+  });
+
+  it("subtracts a sell's fee from what it made", () => {
+    const r = resolveTrade({
+      ...base, quantity: "2", price: "1000", fee: "10", typed: ["amount", "quantity", "price"],
+    }, "sell")!;
+    expect(r.net).toBe(2000);
+    expect(r.total).toBe(1990);
+  });
+
+  it("reads a sell's included amount as the proceeds after the fee", () => {
+    const r = resolveTrade({
+      ...base, amount: "1990", price: "1000", fee: "10", feeIncluded: true,
+    }, "sell")!;
+    expect(r.quantity).toBeCloseTo(2, 10);
+    expect(r.total).toBeCloseTo(1990, 8);
+  });
+
+  it("makes the total equal the amount whenever the fee is included, buy or sell", () => {
+    for (const side of ["buy", "sell"] as const) {
+      for (const typed of [
+        ["quantity", "price", "amount"], ["price", "amount", "quantity"], ["amount", "quantity", "price"],
+      ] as TradeInput["typed"][]) {
+        const r = resolveTrade({
+          ...base, quantity: "2", price: "1000", amount: "2010", fee: "10", feeIncluded: true, typed,
+        }, side)!;
+        expect(r.total).toBeCloseTo(r.amount, 8);
+      }
+    }
+  });
+
+  it("resolves to nothing when the fee is larger than an amount that includes it", () => {
+    expect(resolveTrade({ ...base, amount: "20", price: "39924", fee: "36.95", feeIncluded: true }, "buy")).toBeNull();
+    // Equal leaves nothing to have bought anything with.
+    expect(resolveTrade({ ...base, amount: "36.95", price: "39924", fee: "36.95", feeIncluded: true }, "buy")).toBeNull();
+  });
+
+  it("resolves to nothing on a zero or empty divisor", () => {
+    expect(resolveTrade({ ...base, amount: "2500", price: "0" }, "buy")).toBeNull();
+    expect(resolveTrade({
+      ...base, amount: "2500", quantity: "0", typed: ["price", "amount", "quantity"],
+    }, "buy")).toBeNull();
+    expect(resolveTrade({ ...base, amount: "2500", price: "" }, "buy")).toBeNull();
+  });
+
+  it("resolves to nothing on non-numeric, negative or non-finite input", () => {
+    expect(resolveTrade({ ...base, amount: "abc", price: "10" }, "buy")).toBeNull();
+    expect(resolveTrade({ ...base, amount: "100", price: "-10" }, "buy")).toBeNull();
+    expect(resolveTrade({ ...base, amount: "100", price: "10", fee: "-1" }, "buy")).toBeNull();
+    expect(resolveTrade({ ...base, amount: "Infinity", price: "10" }, "buy")).toBeNull();
+    expect(resolveTrade({ ...base, quantity: "1e999", price: "10", typed: ["amount", "quantity", "price"] }, "buy")).toBeNull();
+  });
+
+  it("derives the field edited longest ago", () => {
+    // Same three values, three orders, three different derived fields.
+    const v = { ...base, quantity: "1", price: "10", amount: "40" };
+    const a = resolveTrade({ ...v, typed: ["quantity", "price", "amount"] }, "buy")!;
+    expect(a.derived).toBe("quantity");
+    expect(a.quantity).toBe(4);
+    const b = resolveTrade({ ...v, typed: ["price", "amount", "quantity"] }, "buy")!;
+    expect(b.derived).toBe("price");
+    expect(b.price).toBe(40);
+    const c = resolveTrade({ ...v, typed: ["amount", "quantity", "price"] }, "buy")!;
+    expect(c.derived).toBe("amount");
+    expect(c.amount).toBe(10);
+  });
+
+  it("counts a re-edited field from its latest edit, not its first", () => {
+    // Quantity was typed first and again last, so price is the oldest edit.
+    const v = { ...base, quantity: "1", price: "10", amount: "40" };
+    const r = resolveTrade({ ...v, typed: ["quantity", "price", "amount", "quantity"] }, "buy")!;
+    expect(r.derived).toBe("price");
+    expect(r.quantity).toBe(1);
+    expect(r.price).toBe(40);
+    const r2 = resolveTrade({ ...v, typed: ["amount", "price", "amount", "price", "quantity"] }, "buy")!;
+    expect(r2.derived).toBe("amount");
+    expect(r2.amount).toBe(10);
+    // The same field twice is one field, not two.
+    expect(resolveTrade({ ...v, typed: ["price", "price"] }, "buy")).toBeNull();
+  });
+
+  it("resolves to nothing on a negative quantity or a non-positive amount", () => {
+    expect(resolveTrade({ ...base, quantity: "-1", price: "10", typed: ["amount", "quantity", "price"] }, "buy")).toBeNull();
+    expect(resolveTrade({ ...base, amount: "-100", price: "10" }, "buy")).toBeNull();
+    expect(resolveTrade({ ...base, amount: "0", price: "10" }, "buy")).toBeNull();
+  });
+
+  it("resolves to nothing when a sell's fee swallows what it made", () => {
+    const v = { ...base, quantity: "1", price: "10", feeIncluded: true, typed: ["amount", "quantity", "price"] as TradeInput["typed"] };
+    expect(resolveTrade({ ...v, fee: "10" }, "sell")).toBeNull();
+    expect(resolveTrade({ ...v, fee: "20" }, "sell")).toBeNull();
+    expect(resolveTrade({ ...v, fee: "4" }, "sell")!.amount).toBe(6);
+  });
+
+  it("derives the missing one when only two have been typed", () => {
+    const r = resolveTrade({ ...base, amount: "100", price: "10", typed: ["amount", "price"] }, "buy")!;
+    expect(r.derived).toBe("quantity");
+    expect(r.quantity).toBe(10);
+    expect(resolveTrade({ ...base, amount: "100", typed: ["amount"] }, "buy")).toBeNull();
+  });
+});
+
+describe("toNewTx with an amount", () => {
+  const f = {
+    mode: "trade" as const, sourceSymbol: "", symbol: "btc", side: "buy" as const,
+    quantity: "", price: "50000", amount: "2500", fee: "50", feeIncluded: true,
+    typed: ["quantity", "price", "amount"] as ("quantity" | "price" | "amount")[],
+    when: "2024-03-01T12:00", currency: "EUR",
+  };
+
+  it("stores the quantity the summary showed", () => {
+    const tx = toNewTx(f)!;
+    const r = resolveTrade({ ...f, typed: f.typed }, "buy")!;
+    expect(tx.quantity).toBe(r.quantity);
+    expect(tx.quantity).toBeCloseTo(0.049, 10);
+    expect(tx.nativePrice).toBe(50000);
+    expect(tx.price).toBe(tx.nativePrice);
+    expect(tx.fee).toBe(50);
+    expect(tx.nativeFee).toBe(50);
+  });
+
+  it("stores the price it derived, still unconverted", () => {
+    const tx = toNewTx({ ...f, price: "", quantity: "0.05", typed: ["price", "amount", "quantity"] })!;
+    expect(tx.price).toBeCloseTo(49000, 6);
+    expect(tx.nativePrice).toBe(tx.price);
+  });
+
+  it("is null when the amount cannot be resolved", () => {
+    expect(toNewTx({ ...f, amount: "20" })).toBeNull();
+  });
+
+  it("honours a typed quantity and price when all three are filled and nothing says what was typed last", () => {
+    // 3000 / 50000 would be 0.06; the quantity typed is 2. The two fields that
+    // have always existed win, and the amount is ignored.
+    const tx = toNewTx({ ...f, quantity: "2", price: "50000", amount: "3000", typed: undefined })!;
+    expect(tx.quantity).toBe(2);
+    expect(tx.price).toBe(50000);
+  });
+
+  it("takes quantity and price literally when the edit order names fewer than two fields", () => {
+    // An edit form may initialise `typed` empty; a stored row must stay saveable.
+    for (const typed of [[], ["amount"], ["amount", "amount"]] as ("quantity" | "price" | "amount")[][]) {
+      const tx = toNewTx({ ...f, quantity: "2", price: "50000", amount: "3000", typed })!;
+      expect(tx.quantity).toBe(2);
+      expect(tx.price).toBe(50000);
+    }
+  });
+
+  it("ignores an empty amount, so quantity and price are taken as typed", () => {
+    const tx = toNewTx({ ...f, amount: "", quantity: "2", price: "2000" })!;
+    expect(tx).toMatchObject({ quantity: 2, price: 2000 });
   });
 });

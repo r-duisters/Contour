@@ -539,9 +539,26 @@ body text. Format through `lib/display` and it happens automatically.
 
 ## Motion
 
-Almost none, deliberately. `animate-pulse` on loading skeletons and
-`transition-opacity` on hover-revealed controls is the whole vocabulary. No
-page transitions, no entrance animations, no number tickers.
+Almost none, deliberately. `animate-pulse` on loading skeletons,
+`transition-opacity` on hover-revealed controls, and the pull-to-refresh
+gesture below is the whole vocabulary. No page transitions, no entrance
+animations, no number tickers.
+
+**Pull-to-refresh is the one gesture that moves content**, added 2026-09-14
+and deliberately an exception rather than a precedent. It earns it by being
+the only motion here a person is *driving*: the content tracks their finger, so
+the movement is feedback about their own hand rather than decoration the app
+chose. The rules that keep it from becoming a general licence:
+
+- It follows a touch. Nothing animates on its own.
+- One transition only — the spring home, 260ms — and it exists because a
+  finger that has let go still needs the content returned.
+- Under `prefers-reduced-motion` the content does not move at all. The
+  indicator and the refresh are unchanged, so the feature is whole without it.
+
+`packages/ui/src/pull-to-refresh.ts` holds the thresholds and the reasoning.
+A second gesture wanting the same exemption needs its own argument, not this
+one.
 
 Hover-only affordances must be `md:`-gated. There is no hover on the phone,
 which is the primary target.
@@ -573,7 +590,13 @@ Things previously removed from this app. Do not reintroduce them.
 - A second navigation list duplicating the tab bar.
 - The indicator advertised on the money screen.
 - Provider or protocol names in user-facing copy.
-- A spinner where a cached value could be shown.
+- A spinner *instead of* content — where a cached value could be shown. The
+  rule is about spinners standing in for data, which is why the three screens
+  that cache a valuation show yesterday's figures rather than a wait. It does
+  not forbid one reporting an action a person just took over content that
+  never left the screen: pull-to-refresh spins while the figures it will
+  replace are still readable behind it. Narrowed 2026-09-14, when the gesture
+  landed; the original wording would have banned it by accident.
 - Money formatted inline instead of through `lib/display` — it defeats
   privacy mode.
 - A percentage whose baseline makes it meaningless (all-time return against a

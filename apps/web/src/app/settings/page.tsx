@@ -414,6 +414,21 @@ export default function SettingsPage() {
                 Only needed when the shell itself changes — icons, permissions, the lock
                 screen. Everything else updates the moment this server does.
               </p>
+              {/*
+                This link served a debug-signed build until 2026-09-18, and
+                Android refuses to install a properly signed APK over one of
+                those — it reports only "app not installed", which reads as a
+                broken download rather than as the signing-key collision it is
+                (issue #21, and H2 in docs/security-review-2026-08-30.md).
+                Uninstalling takes the device database with it, so the export
+                has to come first. Said here because the phone cannot say it:
+                by the time Android refuses, this page is not on screen.
+              */}
+              <p className="text-xs text-neutral-500 mt-1 max-w-prose">
+                Installed before September 2026? Export your portfolio first, then
+                uninstall the old app before installing this one — Android will not
+                replace it in place, and uninstalling erases what is on the phone.
+              </p>
             </div>
           }
         />

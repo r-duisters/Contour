@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, Download, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, Download, FlaskConical, Plus, Trash2 } from "lucide-react";
 import { useDataClient } from "@/data/client/context";
 import { useSaveFile } from "./save-file";
 import type { ExportFormat } from "@/data/client/data-client";
 import type { ImportReport } from "@/data/services/transfer";
 import type { Finding } from "@/core/ledger-audit";
+import { SAMPLE_PORTFOLIO_CSV, SAMPLE_PORTFOLIO_NAME } from "@/core/sample-portfolio";
 import { forgetPortfolio } from "@/lib/valuation-cache";
 import { KEYS } from "@/lib/storage-keys";
 import { field } from "./field";
@@ -123,6 +124,39 @@ export default function PortfolioManager() {
       // refused or unreachable write leaves the screen silent: the name stays
       // in the box and nothing says why nothing happened.
       setMsg(`Could not create the portfolio: ${(e as Error).message}`);
+    }
+  }
+
+  /**
+   * A ledger to look at, for somebody who has not got one here yet.
+   *
+   * It goes in through `importCsv` like any other file, which is deliberate:
+   * the button demonstrates the importer rather than working around it, and
+   * cannot drift from the format the app claims to read.
+   *
+   * **Its own portfolio, and the same one every time.** A sample must never
+   * land among real transactions, so this never imports into the selection;
+   * and it reuses the portfolio it made before rather than making a second,
+   * because the importer's duplicate check then makes a second tap a no-op
+   * instead of a mess.
+   */
+  async function loadSample() {
+    setBusy(true);
+    try {
+      const existing = portfolios.find((p) => p.name === SAMPLE_PORTFOLIO_NAME);
+      const target = existing ?? (await client.createPortfolio(SAMPLE_PORTFOLIO_NAME));
+      const report = await client.importCsv(target.id, SAMPLE_PORTFOLIO_CSV, { format: "delta" });
+      await load();
+      setSelectedId(target.id);
+      setMsg(
+        report.imported > 0
+          ? `Added ${report.imported} invented transactions to "${SAMPLE_PORTFOLIO_NAME}".`
+          : `"${SAMPLE_PORTFOLIO_NAME}" already has the sample in it. Nothing was changed.`,
+      );
+    } catch (e) {
+      setMsg(`Could not load the sample: ${(e as Error).message}`);
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -305,6 +339,19 @@ export default function PortfolioManager() {
           </div>
         </div>
       )}
+
+      {/* Outside the selection gate on purpose: the person most likely to want
+          this is the one who has nothing here yet, and therefore nothing
+          selected. */}
+      <div>
+        <SubHeading className="mb-2">Look around first</SubHeading>
+        <ActionRow
+          icon={FlaskConical}
+          label="Load a sample portfolio"
+          detail="Invented transactions in a portfolio of their own, so every screen has something to show without you entering anything. Delete it whenever you like."
+          onClick={() => void loadSample()}
+        />
+      </div>
 
       {selectedId && (
         <>

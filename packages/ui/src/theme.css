@@ -44,6 +44,12 @@ body {
   /* layout.tsx loads Geist and exposes it here; the previous Arial fallback
      won over it, so two fonts were downloaded and neither was used. */
   font-family: var(--font-geist-sans), system-ui, sans-serif;
+  /* The browser's own pull-to-refresh must not fire, or `PullToRefresh` never
+     gets the gesture: mobile Chrome reloads the whole page on an overscroll at
+     the top, which on the web build throws away the app's state to do what the
+     component does without touching it. `contain` keeps the overscroll local
+     and leaves the rest of the scrolling alone. */
+  overscroll-behavior-y: contain;
 }
 
 /* One consistent keyboard-focus indicator for the whole app. Two spots drew

@@ -185,9 +185,9 @@ describe("an equity's description", () => {
   });
 
   it("keeps the one-line fallback when it does not", async () => {
-    // A browser cannot read `Set-Cookie` by rule, so this is the web build's
-    // normal path through this module — and it must stay a sentence rather
-    // than becoming nothing.
+    // Yahoo answering without a cookie, or a runtime where `Set-Cookie` is
+    // unreadable — either way the session never forms, and the About must
+    // stay a sentence rather than becoming nothing.
     const net = FakeNet({
       "fc.yahoo.com": respondWithHeaders("", {}),
       "query1.finance.yahoo.com/v8/finance/chart": CHART,
@@ -195,5 +195,176 @@ describe("an equity's description", () => {
     });
     const info = await assetInfo(net, "UBI.PA", "equity");
     expect(info.about).toBe("Ubisoft Entertainment SA, listed on Paris.");
+  });
+});
+
+
+/**
+ * The full company profile, previously the web server's private richness.
+ *
+ * `apps/web/src/lib/equity-info.ts` fetched four quoteSummary modules — the
+ * ratios, the dividend, the analyst consensus, the sector — while this module
+ * fetched one, so a share on the phone was a thinner answer than the same
+ * share on the desktop. Same handshake, same endpoint; the only difference was
+ * which implementation a build happened to reach. These pin the union: the
+ * quoteSummary figures and the chart facts together, on every build.
+ */
+describe("an equity's full profile", () => {
+  const FULL = {
+    quoteSummary: { result: [{
+      assetProfile: {
+        longBusinessSummary: "ASML Holding N.V. provides lithography solutions.",
+        sector: "Technology",
+        industry: "Semiconductor Equipment & Materials",
+        country: "Netherlands",
+      },
+      summaryDetail: {
+        marketCap: { raw: 250_000_000_000, fmt: "250B" },
+        trailingPE: { fmt: "30.12" },
+        forwardPE: { fmt: "28.40" },
+        dividendYield: { fmt: "1.02%" },
+        fiftyTwoWeekLow: { fmt: "520.00" },
+        fiftyTwoWeekHigh: { fmt: "1,020.00" },
+      },
+      defaultKeyStatistics: { beta: { fmt: "1.24" } },
+      financialData: {
+        recommendationKey: "buy",
+        targetMeanPrice: { fmt: "900.50" },
+        numberOfAnalystOpinions: { raw: 32 },
+        profitMargins: { fmt: "28.50%" },
+        revenueGrowth: { fmt: "12.30%" },
+      },
+    }] },
+  };
+
+  const sessionNet = (profile: unknown) => FakeNet({
+    "fc.yahoo.com": respondWithHeaders("", { "set-cookie": "A3=token; Path=/; Secure" }),
+    "v1/test/getcrumb": respondWithHeaders("abc123", {}),
+    "v10/finance/quoteSummary": profile,
+    "query1.finance.yahoo.com/v8/finance/chart": CHART,
+    "feeds.finance.yahoo.com": respondWith(200, "<rss></rss>"),
+  });
+
+  it("reads the ratios, the sector and the analyst view when the session forms", async () => {
+    const info = await assetInfo(sessionNet(FULL), "ASML.AS", "equity");
+
+    const labels = info.stats.map((s) => s.label);
+    for (const label of [
+      "Market cap", "P/E (trailing)", "Forward P/E", "Dividend yield", "Beta",
+      "Profit margin", "Revenue growth",
+      "Exchange", "52-week range", "Day range", "Volume",
+    ]) expect(labels).toContain(label);
+
+    expect(info.tags).toEqual(["Technology", "Semiconductor Equipment & Materials", "Netherlands"]);
+    expect(info.sentiment).toEqual({
+      label: "Analyst consensus",
+      value: "buy",
+      detail: "mean target 900.50 · 32 analysts",
+      score: 0.5,
+    });
+  });
+
+  it("keeps one 52-week range, the chart's, which carries the currency", async () => {
+    // summaryDetail offers the same range; two rows saying almost the same
+    // thing is how a stat list stops being read.
+    const info = await assetInfo(sessionNet(FULL), "ASML.AS", "equity");
+    const ranges = info.stats.filter((s) => s.label === "52-week range");
+    expect(ranges).toHaveLength(1);
+    expect(ranges[0]!.value).toContain("EUR");
+  });
+
+  it("seeds the cookie before asking for the crumb", async () => {
+    // The order is the handshake: a crumb requested without the cookie is
+    // refused, and the session silently never forms.
+    const net = sessionNet(FULL);
+    await assetInfo(net, "ASML.AS", "equity");
+    const seed = net.calls.findIndex((c) => c.url.includes("fc.yahoo.com"));
+    const crumb = net.calls.findIndex((c) => c.url.includes("getcrumb"));
+    expect(seed).toBeGreaterThanOrEqual(0);
+    expect(crumb).toBeGreaterThan(seed);
+  });
+
+  it("sends back a clean cookie, not the comma out of its own expiry date", async () => {
+    // Yahoo's real cookie, verbatim in shape: the `Expires` comma is the one
+    // this used to split on, sending `A3=…; 9 Sep 2027 09:13:12 GMT` as the
+    // Cookie header. Yahoo tolerated the junk segment, which is the only
+    // reason the page worked.
+    const net = FakeNet({
+      "fc.yahoo.com": respondWithHeaders("", {
+        "set-cookie":
+          "A3=d=AQABxyz&S=AQAAA; Expires=Thu, 9 Sep 2027 09:13:12 GMT; " +
+          "Max-Age=31557600; Domain=.yahoo.com; Path=/; SameSite=None; Secure; HttpOnly",
+      }),
+      "v1/test/getcrumb": respondWithHeaders("abc123", {}),
+      "v10/finance/quoteSummary": FULL,
+      "query1.finance.yahoo.com/v8/finance/chart": CHART,
+      "feeds.finance.yahoo.com": respondWith(200, "<rss></rss>"),
+    });
+    await assetInfo(net, "ASML.AS", "equity");
+
+    const crumbCall = net.calls.find((c) => c.url.includes("getcrumb"))!;
+    const sent = new Headers(crumbCall.init?.headers).get("cookie");
+    expect(sent).toBe("A3=d=AQABxyz&S=AQAAA");
+  });
+
+  it("asks the way a browser asks, which is what Yahoo answers", async () => {
+    // The server implementation this replaced sent Referer, Origin,
+    // Accept-Language and the sec-fetch pair on both handshake calls, and it
+    // demonstrably worked. Yahoo's crumb endpoints are picky about them and
+    // the failure is silent — no session, cached for an hour, every share on
+    // the one-line fallback with nothing anywhere saying why.
+    const net = sessionNet(FULL);
+    await assetInfo(net, "ASML.AS", "equity");
+    for (const part of ["getcrumb", "quoteSummary"]) {
+      const sent = new Headers(net.calls.find((c) => c.url.includes(part))!.init?.headers);
+      expect(sent.get("referer")).toBe("https://finance.yahoo.com/");
+      expect(sent.get("origin")).toBe("https://finance.yahoo.com");
+    }
+  });
+
+  it("rejects an error page posing as a crumb", async () => {
+    // A crumb is a short token. When Yahoo answers the crumb request with an
+    // HTML error page, treating it as a session is how a confusing 401 happens
+    // one request later — the guard is that the page falls back instead.
+    const net = FakeNet({
+      "fc.yahoo.com": respondWithHeaders("", { "set-cookie": "A3=token; Path=/" }),
+      "v1/test/getcrumb": respondWithHeaders("<html><body>Too many requests</body></html>", {}),
+      "query1.finance.yahoo.com/v8/finance/chart": CHART,
+      "feeds.finance.yahoo.com": respondWith(200, "<rss></rss>"),
+    });
+    const info = await assetInfo(net, "UBI.PA", "equity");
+    expect(info.about).toBe("Ubisoft Entertainment SA, listed on Paris.");
+    expect(net.calls.some((c) => c.url.includes("quoteSummary"))).toBe(false);
+  });
+
+  it("keeps the profile when the chart endpoint is the thing that fails", async () => {
+    // The two are different endpoints and fail independently: `v8/chart` is
+    // the rate-limited one. Fetching them in sequence meant a 429 there threw
+    // before quoteSummary was ever asked, so a page that could have shown the
+    // company, its ratios and the analyst view showed nothing at all — a
+    // regression the web build did not have, since the module this replaced
+    // fetched its profile without consulting a chart.
+    const net = FakeNet({
+      "fc.yahoo.com": respondWithHeaders("", { "set-cookie": "A3=token; Path=/" }),
+      "v1/test/getcrumb": respondWithHeaders("abc123", {}),
+      "v10/finance/quoteSummary": FULL,
+      "query1.finance.yahoo.com/v8/finance/chart": respondWith(429, "rate limited"),
+      "feeds.finance.yahoo.com": respondWith(200, "<rss></rss>"),
+    });
+    const info = await assetInfo(net, "ASML.AS", "equity");
+    expect(info.about).toContain("ASML Holding N.V.");
+    expect(info.stats.map((s) => s.label)).toContain("Market cap");
+    expect(info.sentiment?.label).toBe("Analyst consensus");
+  });
+
+  it("falls back to the range position when the analysts are silent", async () => {
+    const profileOnly = {
+      quoteSummary: { result: [{ assetProfile: {
+        longBusinessSummary: "ASML Holding N.V. provides lithography solutions.",
+      } }] },
+    };
+    const info = await assetInfo(sessionNet(profileOnly), "ASML.AS", "equity");
+    expect(info.about).toBe("ASML Holding N.V. provides lithography solutions.");
+    expect(info.sentiment?.label).toBe("52-week position");
   });
 });

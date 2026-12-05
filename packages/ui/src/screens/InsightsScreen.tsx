@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import PullToRefresh from "../PullToRefresh";
+import { useRefreshOnForeground } from "../useRefreshOnForeground";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 
@@ -82,6 +84,8 @@ export default function InsightsScreen() {
     bench: { t: number; v: number }[] | null;
   }>({ you: null, bench: null });
   usePrivacy(); // re-render when amounts are hidden or shown
+  /** Bumped by `reload`, to re-run the effects that have no callback. */
+  const [refreshNonce, setRefreshNonce] = useState(0);
 
   useEffect(() => {
     client.listPortfolios()
@@ -89,27 +93,39 @@ export default function InsightsScreen() {
       .catch(() => {});
   }, [client]);
 
-  useEffect(() => {
+  /**
+   * The figures, fetched so they can be asked for again.
+   *
+   * Extracted from the effect below for the reason `MarketsScreen` extracted
+   * its board: a pull and a return to the foreground both need to re-ask, and
+   * neither is a dependency change.
+   */
+  const loadFigures = useCallback(async () => {
     if (!portfolioId) return;
     // Two chains, not a Promise.all: the trade statistics come from the
     // transaction log alone and land long before the priced valuation does.
-    client.getValuation(portfolioId)
-      .then((d) => {
-        setDisplayCurrency(d.currency);
-        setCur(d.currency);
-        setHoldings(d.holdings);
-        setFx(d.totals.fx ?? null);
-      })
-      .catch(() => setHoldings([]));
-    client.getInsights(portfolioId)
-      .then((d) => {
-        setStats(d.stats);
-        setRealised(d.realisedByYear ?? []);
-        setTrips(d.trips ?? null);
-        setIncome(d.income ?? []);
-      })
-      .catch(() => {});
+    // Awaited together only so the caller knows when to stop spinning.
+    await Promise.allSettled([
+      client.getValuation(portfolioId)
+        .then((d) => {
+          setDisplayCurrency(d.currency);
+          setCur(d.currency);
+          setHoldings(d.holdings);
+          setFx(d.totals.fx ?? null);
+        })
+        .catch(() => setHoldings([])),
+      client.getInsights(portfolioId)
+        .then((d) => {
+          setStats(d.stats);
+          setRealised(d.realisedByYear ?? []);
+          setTrips(d.trips ?? null);
+          setIncome(d.income ?? []);
+        })
+        .catch(() => {}),
+    ]);
   }, [client, portfolioId]);
+
+  useEffect(() => { loadFigures(); }, [loadFigures]);
 
   // One row per period: our two return measures beside the benchmark's.
   const loadRows = useCallback(async () => {
@@ -149,6 +165,21 @@ export default function InsightsScreen() {
 
   useEffect(() => { loadRows(); }, [loadRows]);
 
+  /**
+   * Everything on this screen, re-asked.
+   *
+   * The comparison chart has no callback to call — its effect keys on the
+   * range and the benchmark, neither of which a refresh changes — so a nonce
+   * is what re-runs it. The awaited half is the figures and the table, which
+   * are what a person is actually watching while the spinner is up.
+   */
+  const reload = useCallback(async () => {
+    setRefreshNonce((n) => n + 1);
+    await Promise.allSettled([loadFigures(), loadRows()]);
+  }, [loadFigures, loadRows]);
+
+  useRefreshOnForeground(reload);
+
   // The picture behind the table: one period, drawn.
   useEffect(() => {
     if (!portfolioId) return;
@@ -184,7 +215,7 @@ export default function InsightsScreen() {
       }
     })();
     return () => { cancelled = true; };
-  }, [client, portfolioId, chartRange, benchKey, chartMode]);
+  }, [client, portfolioId, chartRange, benchKey, chartMode, refreshNonce]);
 
   // The positions where the exchange rate mattered most, either way.
   const byCurrency = (holdings ?? [])
@@ -211,6 +242,7 @@ export default function InsightsScreen() {
   const losers = [...contrib].reverse().filter((c) => c.total < 0).slice(0, 5);
 
   return (
+    <PullToRefresh onRefresh={reload}>
     <main className="min-h-screen md:min-h-[calc(100vh-3.5rem)] px-3 py-4 md:p-8 max-w-5xl mx-auto">
       <div className="flex items-center gap-2 mb-4 md:mb-6">
         <PageLabel icon={BarChart3}>Insights</PageLabel>
@@ -516,6 +548,7 @@ export default function InsightsScreen() {
         </>
       )}
     </main>
+    </PullToRefresh>
   );
 }
 

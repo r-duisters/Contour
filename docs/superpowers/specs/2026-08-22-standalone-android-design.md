@@ -268,6 +268,20 @@ proves a `Net` implementation can do it. The Phase 3 or 4 task that adds the
 cookie jar should port `equity-info.ts` behind it, and that port is what turns
 the argument into evidence.
 
+> **Superseded 2026-09-09 — the gap closed the other way, and no jar was
+> built.** After this was written, `NetResponse.header(name)` was added for
+> `Content-Disposition` (to put `exportFile` on `DataClient`), and it turned
+> out to express the handshake too: `sources/asset-info.ts` reads `Set-Cookie`
+> off the seed response through it and performs the full cookie-and-crumb
+> exchange portably. The paragraph above rejected a *general* header map that
+> only Node could honestly keep; a single-header reader that answers `null`
+> where the platform hides the header is a different contract, and both real
+> builds run their sources where it is readable — Node on the server, the
+> native stack on the device. `equity-info.ts` is deleted: the equity half of
+> `/api/asset/[symbol]` goes through the service, both builds fetch the same
+> four quoteSummary modules, and the cookie jar is not needed. The ETF
+> screeners this also unblocks are follow-up work, not part of this change.
+
 ### 4.3 `services`
 
 One function per operation, each taking its dependencies explicitly:

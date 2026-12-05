@@ -202,10 +202,18 @@ describe("every link the device app can draw", () => {
     expect(dead).toEqual([]);
   });
 
-  it("resolves what the routing seam builds, or declines to build one", () => {
-    // Null is the honest answer where a build has no such page, and the
-    // screens draw nothing rather than a link into a restart.
-    expect(DEVICE_ROUTING.indexHref("aex")).toBeNull();
-    expect(resolves(routes, DEVICE_ROUTING.assetHref("BTC", "crypto"))).toBe(true);
+  it("resolves what the routing seam builds", () => {
+    // `indexHref` answered null here for as long as the device had no index
+    // page, which was honest but not a limit: a static export cannot serve
+    // `/markets/[slug]`, and it never had to — the asset page solved the same
+    // problem years earlier by putting the varying part in the query, and this
+    // now does the same. A build that can draw the card can open it.
+    for (const href of [
+      DEVICE_ROUTING.assetHref("BTC", "crypto"),
+      DEVICE_ROUTING.indexHref("aex"),
+    ]) {
+      expect(href).not.toBeNull();
+      expect(resolves(routes, href!)).toBe(true);
+    }
   });
 });

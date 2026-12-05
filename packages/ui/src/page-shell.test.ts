@@ -60,7 +60,11 @@ describe("the shared page column", () => {
     // the mark, and moving from a list to the thing it lists shifts the whole
     // page sideways. Asset was 4xl and the other two 3xl.
     ["packages/ui/src/screens/AssetScreen.tsx", "one asset"],
-    ["apps/web/src/app/markets/[index]/page.tsx", "one exchange"],
+    // Was `apps/web/src/app/markets/[index]/page.tsx` until the screen moved
+    // into `packages/ui` so the device could render it too. The assertion is
+    // the same one and now covers both apps, since both render this file and
+    // neither route wrapper carries a shell of its own.
+    ["packages/ui/src/screens/IndexScreen.tsx", "one exchange"],
     ["apps/web/src/app/more/page.tsx", "portfolio data"],
   ])("%s keeps the 5xl shell", (file) => {
     expect(shellWidth(read(file)), `${file} does not use max-w-5xl for its page shell`)

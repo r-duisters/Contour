@@ -10,6 +10,7 @@ import type { SettingsPatch, Store, Transaction } from "@/data/ports/store";
 import { fetchQuotesFor } from "@/data/sources/binance";
 import * as portfolios from "@/data/services/portfolios";
 import * as settingsService from "@/data/services/settings";
+import * as ledger from "@/data/services/ledger";
 import * as transactions from "@/data/services/transactions";
 import { assetInfo, searchAssets, symbols } from "@/data/services/lookup";
 import { benchmark, changes, history, series } from "@/data/services/series";
@@ -32,6 +33,7 @@ import type {
   RestoreResult,
   SettingsDto,
   TransactionDto,
+  DisplayLedgerDto,
 } from "@/data/client/data-client";
 
 /**
@@ -163,6 +165,10 @@ export function LocalClient(store: Store, net: Net): DataClient {
     },
 
     /* ---------------------------------------------------------- transactions */
+
+    async getDisplayTransactions(portfolioId: string): Promise<DisplayLedgerDto> {
+      return attempt(() => ledger.displayTransactions(store, net, portfolioId));
+    },
 
     async addTransaction(portfolioId: string, tx: NewTransactionInput): Promise<TransactionDto> {
       return attempt(async () => {

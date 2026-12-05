@@ -67,9 +67,14 @@ export const DEVICE_ROUTING: Routing = {
   // There is no alerts screen in this build, and nothing to configure that
   // would give it one: alerts need a server, and this app is the one with no
   // server behind it.
-  // No dynamic segments in a static export. The card still draws its figures;
-  // it simply is not a link, which `MarketsScreen` already handles.
-  indexHref: () => null,
+  //
+  // This answered null until 2026-09-14, on the grounds that a static export
+  // has no dynamic segments. True, and not a limit: the slug goes in the query
+  // exactly as the symbol does above, and the screen behind it was portable
+  // all along — it was simply filed under `apps/web`. Until then the card drew
+  // its figures and could not be opened, which reads as a broken card rather
+  // than as a build without a page.
+  indexHref: (slug) => withQuery("/markets/index", { slug }),
   chartHref: () => null,
 };
 

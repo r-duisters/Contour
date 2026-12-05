@@ -52,6 +52,29 @@ async function settingsPart(store: Store): Promise<{
 }
 
 /**
+ * `currency` per one USD on `at`, from the dated ECB series, or null when no
+ * rate can be had.
+ *
+ * Shared by both contexts below rather than written twice, because the two
+ * disagreeing is precisely the fault this exists to prevent. The ten-day
+ * margin is `rateOn`'s weekend lookback; a failure is null rather than a
+ * throw, since neither caller has anywhere to report one.
+ */
+async function datedToDisplay(
+  net: Net,
+  currency: DisplayCurrency,
+  at: number,
+): Promise<number | null> {
+  if (currency === "USD") return 1;
+  try {
+    const rates = await fetchEcbRates(net, "USD", currency, at - 10 * DAY_MS, at + DAY_MS);
+    return rateOn(rates, at);
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Every route that called this preamble picked `currency` from settings and
  * used it — unconditionally — to decide which stored transactions were
  * already priced in the display currency (`toDisplayTxs`'s native-currency
@@ -60,11 +83,35 @@ async function settingsPart(store: Store): Promise<{
  * relabelling is response-shaping specific to each route, not part of this
  * shared preamble, so `currency` here stays the raw pick from settings even
  * when `displayUsd` is 0 — exactly what the routes being converted already do.
+ *
+ * **The dated series is the fallback when the spot lookup fails**, and that is
+ * what makes the screen hold together with no signal. The two rate sources
+ * keep their answers for different lengths of time: the spot rate for an hour
+ * (`fetchLatestUsdPer`), the dated series for thirty days, served from what is
+ * already held when the feed cannot be reached. Without this fallback, an hour
+ * into an offline session the valuation had no rate and reported USD figures
+ * while `ledgerRates` — which asks the dated series — still converted every
+ * ledger row to euros. One module-level `setDisplayCurrency` draws the sign for
+ * both, so whichever answer won, half the screen wore the wrong currency's
+ * symbol. Converting through the same series instead means both halves move
+ * together, and the figures are in the currency the person asked for rather
+ * than dollars labelled as euros.
+ *
+ * `displayUsd` stays 0 only when *neither* source has anything — the residual
+ * case the relabelling in `valuation` still exists for.
  */
 export async function displayContext(store: Store, net: Net): Promise<DisplayContext> {
   const { currency, equityProvider, equityApiKey, privateCoinPrices } = await settingsPart(store);
-  const displayUsd = (await fetchLatestUsdPer(net, currency)) ?? 0;
-  const toDisplay = displayUsd > 0 ? 1 / displayUsd : 1;
+  let displayUsd = (await fetchLatestUsdPer(net, currency)) ?? 0;
+  let toDisplay = displayUsd > 0 ? 1 / displayUsd : 1;
+
+  if (displayUsd <= 0) {
+    const dated = await datedToDisplay(net, currency, Date.now());
+    if (dated !== null && dated > 0) {
+      toDisplay = dated;
+      displayUsd = 1 / dated;
+    }
+  }
 
   return { currency, toDisplay, displayUsd, equityProvider, equityApiKey, privateCoinPrices };
 }
@@ -95,15 +142,7 @@ export async function displayContextAt(
   at: number,
 ): Promise<DatedDisplayContext> {
   const { currency, equityProvider, equityApiKey } = await settingsPart(store);
-  let toDisplay = 1;
-  if (currency !== "USD") {
-    try {
-      const rates = await fetchEcbRates(net, "USD", currency, at - 10 * DAY_MS, at + DAY_MS);
-      toDisplay = rateOn(rates, at) ?? 1;
-    } catch {
-      toDisplay = 1;
-    }
-  }
+  const toDisplay = (await datedToDisplay(net, currency, at)) ?? 1;
   return { currency, toDisplay, equityProvider, equityApiKey };
 }
 

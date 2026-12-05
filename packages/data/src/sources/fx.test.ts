@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { invalidate } from "@/core/cache";
-import { FakeNet } from "../testing/fake-net";
+import { FakeNet, rejectWith } from "../testing/fake-net";
 import { fetchEcbRates } from "./fx";
 
 /**
@@ -71,5 +71,38 @@ describe("the widening FX store", () => {
     expect(Math.min(...wide.keys())).toBeLessThan(FROM + 7 * DAY);
     await fetchEcbRates(net, "EUR", "USD", FROM, FROM + 400 * DAY);
     expect(net.calls).toHaveLength(2);
+  });
+
+  /** The feed is down: a transport failure, which arrives as a rejected promise. */
+  const offlineNet = () =>
+    FakeNet({ "api.frankfurter.dev": rejectWith(new Error("no signal")) });
+
+  it("serves the rates it already holds when the refresh cannot reach the feed", async () => {
+    const warm = frankfurterNet((day) => (day === "2023-01-04" ? 1.25 : 1.1));
+    const held = await fetchEcbRates(warm, "EUR", "USD", FROM, FROM + 30 * DAY);
+    expect(held.size).toBeGreaterThan(15);
+
+    // Asking up to now makes the entry stale (its `until` is years old), so a
+    // refresh is attempted — and fails. What is held still answers.
+    const offline = offlineNet();
+    const rates = await fetchEcbRates(offline, "EUR", "USD", FROM, Date.now());
+    expect(offline.calls).toHaveLength(1);
+    expect(rates.get(Date.parse("2023-01-04T00:00:00Z"))).toBe(1.25);
+    expect(rates).toEqual(held);
+  });
+
+  it("still rejects when it holds nothing to serve", async () => {
+    await expect(
+      fetchEcbRates(offlineNet(), "EUR", "USD", FROM, Date.now()),
+    ).rejects.toThrow("no signal");
+  });
+
+  it("still rejects when what it holds starts after the days asked for", async () => {
+    // Covered on the right but not the left: serving this would silently answer
+    // a question about early 2023 with rates from late 2023.
+    await fetchEcbRates(frankfurterNet(), "EUR", "USD", FROM + 300 * DAY, FROM + 400 * DAY);
+    await expect(
+      fetchEcbRates(offlineNet(), "EUR", "USD", FROM, FROM + 400 * DAY),
+    ).rejects.toThrow("no signal");
   });
 });

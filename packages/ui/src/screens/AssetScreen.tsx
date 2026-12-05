@@ -1,6 +1,8 @@
 "use client";
 
 import { use, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import PullToRefresh from "../PullToRefresh";
+import { useRefreshOnForeground } from "../useRefreshOnForeground";
 import type { TxSide } from "@/lib/portfolio";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -212,7 +214,7 @@ export default function AssetScreen({
 
       const [val, detail] = await Promise.all([
         client.getValuation(id).catch(() => null),
-        client.getPortfolio(id).catch(() => null),
+        client.getDisplayTransactions(id).catch(() => null),
       ]);
       if (cancelled) return;
       setDisplayCurrency(val?.currency ?? "USD");
@@ -262,7 +264,7 @@ export default function AssetScreen({
   const reload = useCallback(async () => {
     if (!portfolioId) return;
     const [detail, val] = await Promise.all([
-      client.getPortfolio(portfolioId).catch(() => null),
+      client.getDisplayTransactions(portfolioId).catch(() => null),
       client.getValuation(portfolioId).catch(() => null),
     ]);
     setTxs((detail?.transactions ?? []).filter((t) => assetOf(t.symbol) === symbol));
@@ -274,6 +276,11 @@ export default function AssetScreen({
     // refuses to optimise the component when the written list disagrees.
     // They are stable, so naming them costs nothing.
   }, [client, portfolioId, symbol, setTxs, setHolding]);
+
+  // Reopening the app after a while is the other half of "refresh now", and
+  // the half a gesture cannot reach. `refresh-timing.ts` decides what counts
+  // as a while.
+  useRefreshOnForeground(reload);
 
   async function deleteTx(id: string) {
     // The delete's own answer has never been read here: the reload below is
@@ -338,6 +345,7 @@ export default function AssetScreen({
     : changeWindowLabel(range);
 
   return (
+    <PullToRefresh onRefresh={reload}>
     <main className="min-h-screen md:min-h-[calc(100vh-3.5rem)] px-3 py-4 md:p-8 max-w-5xl mx-auto">
       {/*
         This page's top bar. `BRAND.md` gives every screen a label on the left
@@ -653,6 +661,7 @@ export default function AssetScreen({
         </>
       )}
     </main>
+    </PullToRefresh>
   );
 }
 

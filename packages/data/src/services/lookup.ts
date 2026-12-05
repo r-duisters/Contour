@@ -54,17 +54,12 @@ export async function symbols(net: Net): Promise<string[]> {
 /**
  * What is known about an asset beyond its price, read in the right world.
  *
- * `assetType` defaults to crypto because `asset/[symbol]/route.ts` calls this
- * only for coins — the web app has the server-only
- * `apps/web/src/lib/equity-info.ts` for shares, which reaches `quoteSummary`
- * for the profile text and the ratios.
- *
- * A device cannot: that endpoint wants a session cookie read off a response
- * header `Net` has no way to expose (spec §4.2). What it *can* read is the
- * chart's `meta` block — name, exchange, currency, day and 52-week ranges,
- * volume — which needs no crumb. So an equity here is a smaller answer than
- * the desktop's, and a correct one, which it was not while every asset was
- * read as a coin.
+ * Both worlds go through the source now. The equity path performs Yahoo's
+ * cookie-and-crumb handshake through `NetResponse.header()` — the web route's
+ * server-only copy of it is deleted — so a share reads the same on every
+ * build: the quoteSummary profile and ratios where the session forms, and the
+ * chart's `meta` block (which needs no crumb) always. `assetType` defaults to
+ * crypto only because the old route's callers predate the parameter.
  */
 export function assetInfo(
   net: Net, symbol: string, assetType: "crypto" | "equity" = "crypto",

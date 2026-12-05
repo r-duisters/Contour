@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { equityInfo } from "@/lib/equity-info";
-import { assetInfo as cryptoAssetInfo } from "@/data/services/lookup";
+import { assetInfo } from "@/data/services/lookup";
 import { deps } from "@/lib/deps";
 
 export const dynamic = "force-dynamic";
@@ -16,11 +15,11 @@ const Query = z.object({
  * valuation call because none of it is needed to answer "what is it worth",
  * and every source here is someone else's server.
  *
- * `assetType: "equity"` calls the server-only `@/lib/equity-info` — unconverted.
- * Its Yahoo quoteSummary lookup needs a session cookie read off a response
- * header, and `Net` (`@/data/ports/net`) exposes no header reader on either
- * side; that file's comment has the detail. Only `"crypto"`, the default, goes
- * through the injected `Net`.
+ * Both kinds go through the service. The equity half was server-only for a
+ * year of this file's history — Yahoo's quoteSummary handshake needed a
+ * response header the port could not read — and `NetResponse.header()` ended
+ * that; `sources/asset-info.ts` performs the handshake through the injected
+ * `Net` on every build now, and the server-only copy is gone.
  */
 export async function GET(req: NextRequest, ctx: { params: Promise<{ symbol: string }> }) {
   const { symbol: rawSymbol } = await ctx.params;
@@ -32,10 +31,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ symbol: str
   const { symbol, assetType } = parsed.data;
 
   try {
-    const info =
-      assetType === "equity"
-        ? await equityInfo(symbol.toUpperCase())
-        : await cryptoAssetInfo(deps().net, symbol.toUpperCase());
+    const info = await assetInfo(deps().net, symbol.toUpperCase(), assetType);
     return NextResponse.json(info);
   } catch {
     // A background panel is never worth failing the page over.

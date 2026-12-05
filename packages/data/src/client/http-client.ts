@@ -22,6 +22,7 @@ import type {
   RestoreResult,
   SettingsDto,
   TransactionDto,
+  DisplayLedgerDto,
 } from "./data-client";
 
 /**
@@ -159,6 +160,15 @@ export function HttpClient(net: Net, baseUrl = ""): DataClient {
     },
 
     /* ---------------------------------------------------------- transactions */
+
+    async getDisplayTransactions(portfolioId: string): Promise<DisplayLedgerDto> {
+      const d = await send<{ ledger: DisplayLedgerDto }>(
+        "GET",
+        `/api/portfolios/${portfolioId}/transactions`,
+        { subject: portfolio(portfolioId) },
+      );
+      return d.ledger;
+    },
 
     async addTransaction(portfolioId: string, tx: NewTransactionInput): Promise<TransactionDto> {
       const d = await send<{ transaction: TransactionDto }>(

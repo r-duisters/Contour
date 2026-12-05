@@ -28,12 +28,14 @@ be standing.
 
 | Gap | Where it is written |
 |---|---|
-| `Net` cannot do Yahoo's cookie-and-crumb handshake. Remedy decided: cookie-jar semantics, not header reading — `Set-Cookie` is unreadable in browser `fetch`, so a header contract is one only Node could keep | spec §4.2, "Known gap" |
+| ~~`Net` cannot do Yahoo's cookie-and-crumb handshake~~ — resolved 2026-09-09, and not by the decided remedy: `NetResponse.header()` turned out to express it, `sources/asset-info.ts` performs it on every build, and `equity-info.ts` is deleted | spec §4.2, "Known gap", superseded note |
 | `DataClient` has no export method: the filename lives in a `Content-Disposition` header `Net` does not expose, and a device has no anchor to click | `packages/data/src/client/data-client.ts`, "Export is deliberately absent" |
 | Four `/api` URLs live in HTML attributes — `CoinIcon`'s `<img src>` and three export anchors. Each is allowlisted with what Phase 4 must supply | `packages/core/src/boundary.test.ts`, `ALLOWED_API_LITERALS` |
 | Which endpoints are deliberately never converted, and why | `CLAUDE.md`, and the header comment in `settings/page.tsx` |
 | Seven design-audit findings, all resolved | `docs/design-audit-2026-08-23.md` |
 | A possible light mode, and what it would actually cost | GitHub issue #12 |
+| Database encryption (M2) is deferred on purpose, and the next move is a Keystore key gated on user authentication — a cold-start problem, not a cipher problem, since SQLCipher is already in the APK | `docs/security-review-2026-08-30.md`, M2, "Reconsidered on 2026-09-18" |
+| Anyone who installed the Android build before 2026-09-18 has a debug-signed APK that the signed one cannot upgrade over (issue #21). They must export, uninstall, reinstall — there is no migration that avoids it | same file, H2 |
 
 The allowlist entries are the best of these: the guard fails if a fifth `/api`
 literal appears, and each existing one carries a written reason, so the debt is
@@ -103,13 +105,20 @@ Samsung's.
 
 ---
 
-## Still blocked on the Yahoo crumb
+## No longer blocked on the Yahoo crumb
 
-- Yahoo's cookie-and-crumb gap now blocks a third Markets category as well as
-  the equity half of `/api/asset/[symbol]`. The predefined screeners behind
-  Crypto and Stocks need no crumb; every ETF screener does, and answers 401
-  without one. Solving the gap (spec §4.2) unlocks ETFs on Markets for free —
-  the service already takes a category, and the page already switches on one.
+- ~~Yahoo's cookie-and-crumb gap blocks the equity half of
+  `/api/asset/[symbol]` and every ETF screener.~~ **The gap closed 2026-09-09**
+  — see the superseded note under spec §4.2's "Known gap". The equity half now
+  goes through the service on every build, with the full four-module profile
+  the web server used to keep to itself, and `apps/web/src/lib/equity-info.ts`
+  is deleted.
+
+  **ETFs on Markets remain undone, but unblocked**: the screeners answer 401
+  without a crumb, and `yahooSession` in `sources/asset-info.ts` can now
+  supply one. What is left is passing it to the screener URL and adding the
+  third `MarketCategory` — a small task, deliberately split off rather than
+  ridden along on the interface change.
 
 ---
 
@@ -232,6 +241,101 @@ From `docs/strategy/2026-08-22-delta-exit.md` §10. The first blocks the rest.
 ## Resolved since the ledgers were written
 
 Kept so a reader of an old note does not chase them.
+
+- **The ledger drew dollars wearing a euro sign** (2026-12-05). A €2.500 Bitcoin
+  purchase read **€2.661,76** as its total cost. The ledger, the asset page and
+  the portfolio's transaction table all read `getPortfolio`'s rows, which are
+  stored in USD, and `money()` only *labels* a figure with the display
+  currency's symbol — it has never converted one. The asset chart's buy and
+  sell markers shared the error, and worse for being quiet: the price bars
+  under them were already converted, so a marker sat visibly off the line it
+  was meant to mark. Fixed by `getDisplayTransactions` on `DataClient`, over
+  `services/ledger.ts`, which converts each row at the rate on *its own* date;
+  the three screens stopped calling `getPortfolio` for rows. `getPortfolio`
+  still returns rows as stored, which export, backup and round trips need, and
+  must not be drawn as money. Verified in a running app against a throwaway
+  database: a row typed the old way (quantity 0.06169212, price 39924, fee
+  36.95) reads €2.463,00 with a €36,95 fee and a cost basis of €2.499,95, and
+  what the add form's summary promised is what the stored row read back.
+
+  Two things a reader should not mistake for faults. **A cash deposit used to
+  render "—"** where it now shows its amount: a form-made cash row stores
+  `price: 0` and `TransactionRow` guards `value > 0`, but under a display
+  currency matching the row's own it now takes the native branch and gets
+  `price: 1`. Accepted as an improvement. And **two rows for one purchase can
+  differ by a few cents** without either being wrong — the add form takes any
+  two of amount, quantity and price and derives the third, and the owner's
+  three figures (2500 spent, 0.06169212 received, 36.95 fee, "a price of
+  39924") do not agree with each other, because the quoted price is itself
+  rounded. Quantity plus price gives €2.463,00 / €2.499,95; amount plus
+  quantity gives €2.463,05 / €2.500,00 and a price of 39.924,87.
+
+  **The two halves of a screen now convert through one rate.** The valuation
+  resolved its rate from the hourly spot lookup and the ledger's rows from the
+  thirty-day dated series, so an hour into an offline session the tiles were
+  USD figures and the rows beside them were euros — while one module-level
+  `setDisplayCurrency` drew a single sign over both. `displayContext` now falls
+  back to the dated series when the spot lookup fails
+  (`packages/data/src/services/pricing.ts`, shared with `displayContextAt`),
+  which is also what makes the owner's "it must work offline" hold for the
+  whole screen rather than the rows alone. `displayUsd` is 0 only when neither
+  source has anything — a cold install opened before the phone has network, or
+  a session offline for longer than `rateOn`'s lookback. In that state
+  `valuation` relabels itself USD, and `displayTransactions` now does the same,
+  **per row**: a trade settled in the display currency took the native branch
+  and is exact, as is a row whose own day is still in the held series, so only
+  a row that genuinely fell through to `toDisplay` forces the label. One of
+  each means no single sign is right, and the unconverted row wins — it is the
+  one that would otherwise be read as money it is not.
+
+  **What remains, offline:** `rateOn`'s lookback is five days
+  (`packages/core/src/fx.ts`). A trade dated today, read on a device whose
+  cached rates stop more than five days back, finds no dated rate and falls
+  back to `toDisplay`. A trade settled in the display currency is exact
+  regardless — it takes the native branch and consults no rate — which is the
+  case that matters for a hand-typed euro buy. Under a *non*-native display
+  currency a form-made cash row's `price` falls back to zero and the row
+  renders "—" rather than a wrong figure — that is `price: 0` from the form
+  (`tx-fields.ts`) times any rate, and the guard in `TransactionRow` doing its
+  job, not a mis-scaling. An *imported* cash row carries a USD-per-unit price
+  and converts correctly. No balance depends on either, since cash balances
+  come from the valuation's separate `CashRow` path.
+
+  **Two things ruled acceptable rather than fixed, so they are visible rather
+  than silent.** First, a *successful* dated fallback can store `until` in the
+  future: `displayContext` asks for `Date.now() + DAY_MS`, and `refreshRates`
+  persists `wantedTo`, so `coversRates` then answers for about twenty-four
+  hours without refreshing and `ledgerRates` can miss a rate published in
+  between. Bounded at a day's staleness, and `rateOn` walks back regardless.
+  `displayContextAt` never did this, and the asymmetry is not an oversight: its
+  `at` is a past date, so `at + DAY_MS` is still in the past. Reachable at all
+  because a failed spot lookup caches `null` for an hour, so the fallback runs
+  repeatedly inside that hour. Second, `AssetScreen.tsx` (`:147`/`:220`) and
+  `PortfolioScreen.tsx` (`:161`/`:191`) still carry the two-`setDisplayCurrency`
+  shape the ledger shed — a render-time call from the cache and an effect-time
+  call from the valuation, the first clobbering the second on the next render,
+  which matters when the valuation failed and the cache was written under a
+  different display currency. Only `LedgerScreen` is pinned to a single call
+  (`screens/ledger-currency.test.ts`). The cheapest win left in this area.
+
+  **The held-rates coverage check tests the wrong edge.** `coversRates` and the
+  stale fallback in `packages/data/src/sources/fx.ts` both compare against
+  `held.from`, which is the left edge an *earlier caller requested* rather than
+  the earliest rate actually held. A wide request that Frankfurter answered
+  with fewer early days than asked for therefore passes the check while holding
+  nothing for an early trade. It cannot serve a *wrong* rate: `rateOn` walks
+  back at most five days and then returns null, so the row falls through to
+  `toDisplay` unconverted — the case above. Recording the earliest key held,
+  rather than the earliest day wanted, is the fix when it matters.
+
+  **An unvalidated display currency enters at the device's store.**
+  `apps/mobile/src/lib/store/sqlite-store.ts` spreads the raw SQLite row and
+  casts it `as Settings`, where `apps/web/src/lib/store/prisma-store.ts`
+  launders the value through `asDisplayCurrency`. So a string nothing in the
+  app would write — a hand-edited database, a row from an older schema —
+  reaches every screen as a currency. Pre-existing, and the one-line fix is the
+  same call the web store already makes; doing it in both stores is what closes
+  the hole, because the seam above them trusts the port.
 
 - **Alerts fire for equities** (2026-08-29, #19/#20/#21). `/api/cron/evaluate`
   priced everything through Binance, so an alert on `ASML.AS` saved, listed and
