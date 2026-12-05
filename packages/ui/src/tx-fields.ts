@@ -340,22 +340,27 @@ export function txFieldsFrom(tx: TransactionDto, displayWhen: string): TxFields 
  * describe a valid transaction.
  *
  * The figures are read through `toNewTx`, so a quantity derived from an edited
- * amount is the one that is saved. Differences are judged at the precision the
- * form shows, so a seeded eight-place rounding is not mistaken for an edit. A
- * cash or income row can only change its amount: the one key is `quantity`.
+ * amount is the one that is saved. They are compared with what the form was
+ * *seeded* with (`txFieldsFrom`), not with the stored row: the seed is rounded
+ * for display, so comparing with the row would call an untouched row edited,
+ * and a fee-only save would rewrite quantity and price with rounded values.
+ * Comparing with the seed also catches any real change, however small.
+ * (An amount edit derives quantity from the rounded seed price, off by at most
+ * ~1e-7 relative; inherent to the seeded-string design.)
+ *
+ * A cash or income row can only change its amount: the one key is `quantity`.
  */
 export function figurePatchFrom(f: TxFields, original: TransactionDto): TxFigurePatch | null {
+  // toCashTx writes nativePrice 1 and nativeFee 0, which would rewrite a trade.
+  if ((f.mode === "cash") !== (original.assetType === "cash")) return null;
   const next = toNewTx(f);
   if (!next) return null;
+  const seed = txFieldsFrom(original, f.when);
   const patch: TxFigurePatch = {};
-  if (quantityFieldValue(next.quantity) !== quantityFieldValue(original.quantity)) {
-    patch.quantity = next.quantity;
-  }
+  if (next.quantity !== Number(seed.quantity)) patch.quantity = next.quantity;
   if (original.assetType !== "cash") {
-    const price = original.nativePrice ?? original.price;
-    const fee = original.nativeFee ?? original.fee;
-    if (priceFieldValue(next.nativePrice) !== priceFieldValue(price)) patch.nativePrice = next.nativePrice;
-    if (priceFieldValue(next.nativeFee) !== priceFieldValue(fee)) patch.nativeFee = next.nativeFee;
+    if (next.nativePrice !== Number(seed.price)) patch.nativePrice = next.nativePrice;
+    if (next.nativeFee !== Number(seed.fee)) patch.nativeFee = next.nativeFee;
   }
   return Object.keys(patch).length ? patch : null;
 }
