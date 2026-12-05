@@ -140,6 +140,25 @@ export function runStoreContract(name: string, makeStore: () => Promise<Store>):
       expect(counts[empty.id]).toBeUndefined();
     });
 
+    it("reads one transaction by id, with native figures and numeric time", async () => {
+      const p = await store.portfolios.create("Main");
+      const added = await store.transactions.add(p.id, {
+        symbol: "BTC", assetType: "crypto", side: "buy", quantity: 0.5, price: 40000,
+        fee: 10, time: 1764547200000, nativeCurrency: "EUR", nativePrice: 37000,
+        nativeFee: 9, sourceSymbol: null, note: null,
+      });
+      const got = await store.transactions.get(added.id);
+      expect(got).not.toBeNull();
+      expect(got!.nativeCurrency).toBe("EUR");
+      expect(got!.nativeFee).toBe(9);
+      expect(typeof got!.time).toBe("number");
+      expect(got!.time).toBe(1764547200000);
+    });
+
+    it("returns null for an unknown transaction rather than throwing", async () => {
+      expect(await store.transactions.get("nope")).toBeNull();
+    });
+
     it("applies a partial patch and leaves the other fields alone", async () => {
       const p = await store.portfolios.create("Main");
       const added = await store.transactions.add(p.id, tx({ quantity: 1, price: 30_000, note: "keep" }));

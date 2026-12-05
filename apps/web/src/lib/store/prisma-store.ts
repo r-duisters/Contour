@@ -205,6 +205,10 @@ export function PrismaStore(client: PrismaClient = defaultClient): Store {
         });
         return count;
       },
+      async get(id: string): Promise<Transaction | null> {
+        const row = await client.transaction.findUnique({ where: { id } });
+        return row ? toTransaction(row) : null;
+      },
       async update(id: string, patch: TransactionPatch): Promise<Transaction> {
         const row = await client.transaction.update({ where: { id }, data: toUpdateData(patch) });
         return toTransaction(row);

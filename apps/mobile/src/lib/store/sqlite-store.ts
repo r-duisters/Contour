@@ -251,6 +251,10 @@ export function SqliteStore(db: DB): Store {
     },
 
     transactions: {
+      async get(id) {
+        const rows = await db.query<TxRow>(`SELECT ${TX_COLUMNS} FROM "Transaction" WHERE id = ?`, [id]);
+        return rows[0] ? toTransaction(rows[0]) : null;
+      },
       async add(portfolioId, tx) {
         const id = newId("tx");
         await db.run(
