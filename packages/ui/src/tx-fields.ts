@@ -59,7 +59,9 @@ export type TxFields = {
 };
 
 /** The three figures of which any two give the third. */
-export type TradeField = "quantity" | "price" | "amount";
+/** The three figures, named once so every rule over them reads the same list. */
+export const TRADE_FIELDS = ["quantity", "price", "amount"] as const;
+export type TradeField = (typeof TRADE_FIELDS)[number];
 
 export type TradeInput = {
   quantity: string;
@@ -127,7 +129,7 @@ function keptFields(typed: TradeField[]): TradeField[] | null {
  */
 export function derivedField(typed: TradeField[]): TradeField | null {
   const kept = keptFields(typed);
-  return kept ? (["quantity", "price", "amount"] as const).find((k) => !kept.includes(k))! : null;
+  return kept ? TRADE_FIELDS.find((k) => !kept.includes(k))! : null;
 }
 
 /**
@@ -150,9 +152,9 @@ export function resolveTrade(input: TradeInput, side: NewTx["side"]): ResolvedTr
   const fee = input.fee.trim() === "" ? 0 : Number(input.fee);
   if (!Number.isFinite(fee) || fee < 0) return null;
 
-  const kept = keptFields(input.typed);
-  if (!kept) return null;
-  const derived = (["quantity", "price", "amount"] as const).find((k) => !kept.includes(k))!;
+  // One rule for which field is derived: the form dims by the same function.
+  const derived = derivedField(input.typed);
+  if (!derived) return null;
   const sell = side === "sell";
   // The checkbox means "the fee is already accounted for in this figure", and
   // net is recovered by undoing it in whichever direction the money went: a
@@ -190,7 +192,7 @@ export function summaryLines(
   resolved: ResolvedTrade,
   side: NewTx["side"],
 ): { label: string; value: number }[] {
-  const lines = [{ label: "Amount", value: resolved.net }];
+  const lines = [{ label: "Trade value", value: resolved.net }];
   if (resolved.fee > 0) lines.push({ label: "Fee", value: resolved.fee });
   lines.push({ label: side === "sell" ? "Total proceeds" : "Total cost", value: resolved.total });
   return lines;

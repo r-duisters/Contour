@@ -29,10 +29,8 @@ function quantityFieldValue(n: number): string {
   return n.toFixed(8).replace(/\.?0+$/, "");
 }
 
-/** A resolved amount as a form value: cents, never padded. */
-function amountFieldValue(n: number): string {
-  return String(Number(n.toFixed(2)));
-}
+/** A resolved amount as a form value. In a coin's own quote it can be 0.0034, so cents would print 0. */
+const amountFieldValue = priceFieldValue;
 
 /** A figure in the quote currency, which is not the display currency. */
 function fmtQuote(n: number): string {
@@ -132,8 +130,19 @@ export default function TxForm({
    */
   function switchMode(next: TxMode) {
     setMode(next);
-    if (next === "cash" && (side === "buy" || side === "sell")) setSide("transfer_in");
-    if (next === "trade" && side === "income") setSide("buy");
+    if (next === "cash" && (side === "buy" || side === "sell")) changeSide("transfer_in");
+    if (next === "trade" && side === "income") changeSide("buy");
+  }
+
+  /**
+   * The edit order belongs to the buy/sell form. Crossing into or out of it
+   * clears it, so a figure typed on the other form is never hidden behind a
+   * computed one by an order recorded before the switch.
+   */
+  function changeSide(next: NewTx["side"]) {
+    const isRich = (s: NewTx["side"]) => s === "buy" || s === "sell";
+    if (isRich(side) !== isRich(next)) { setAmount(""); setTyped([]); }
+    setSide(next);
   }
 
   const input = field();
@@ -157,10 +166,12 @@ export default function TxForm({
   const dim = (f: TradeField) => (derived === f ? " text-neutral-500" : "");
   // Dedupe-then-append keeps one entry per field, so a field edited repeatedly
   // cannot crowd the other typed one out of the order.
-  const edit = (f: TradeField, set: (v: string) => void) => (e: { target: { value: string } }) => {
-    set(e.target.value);
+  const record = (f: TradeField, set: (v: string) => void, v: string) => {
+    set(v);
     setTyped((t) => [...t.filter((x) => x !== f), f]);
   };
+  const edit = (f: TradeField, set: (v: string) => void) => (e: { target: { value: string } }) =>
+    record(f, set, e.target.value);
   const addButton = <Button onClick={submit}><Plus size={14} aria-hidden />Add</Button>;
   const symbolControl = isCash ? (
     <select className={input} aria-label="Currency" value={cashCurrency}
@@ -175,7 +186,7 @@ export default function TxForm({
     <SymbolPicker className={`${input} uppercase w-28`} value={symbol} onChange={setSymbol} />
   );
   const sideSelect = (
-    <select className={input} value={side} onChange={(e) => setSide(e.target.value as NewTx["side"])}>
+    <select className={input} value={side} onChange={(e) => changeSide(e.target.value as NewTx["side"])}>
       {isCash ? (
         <>
           <option value="transfer_in">Deposit</option>
@@ -240,7 +251,7 @@ export default function TxForm({
           {/* Deliberately not `money()`: it formats in the display currency and
               would print a USDT price with a euro sign. 11px is BRAND.md's floor. */}
           {livePrice != null && livePrice > 0 && (
-            <button type="button" onClick={() => setPrice(priceFieldValue(livePrice))}
+            <button type="button" onClick={() => record("price", setPrice, priceFieldValue(livePrice))}
                     className="justify-self-start text-[11px] text-neutral-400 underline underline-offset-2">
               Use {fmtQuote(livePrice)}
             </button>
@@ -248,8 +259,8 @@ export default function TxForm({
           <div className="grid grid-cols-2 gap-2 items-center">
             <input className={`${input} min-w-0`} value={fee} onChange={(e) => setFee(e.target.value)}
                    placeholder="Fee" aria-label="Fee" inputMode="decimal" />
-            <label className="flex items-center gap-2 text-[11px] text-neutral-400">
-              <input type="checkbox" checked={feeIncluded}
+            <label className="flex min-h-11 items-center gap-2 text-[11px] text-neutral-400">
+              <input type="checkbox" className="h-5 w-5 shrink-0" checked={feeIncluded}
                      onChange={(e) => setFeeIncluded(e.target.checked)} />
               Amount includes the fee
             </label>
