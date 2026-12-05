@@ -23,9 +23,12 @@ export const CONFIRM_ARM_DELAY_MS = 400;
 /** How long "Tap again" stays offered before the button goes back to rest. */
 export const CONFIRM_REVERT_MS = 5000;
 
-/** The armed label. It names the row so the second tap confirms *this* one. */
-export function armedLabel(quantityText: string, symbol: string): string {
-  return `Tap again to delete ${quantityText} ${symbol}`;
+/**
+ * The armed label. It names the row so the second tap confirms *this* one. The
+ * date is there because the quantity may be masked by privacy mode.
+ */
+export function armedLabel(quantityText: string, symbol: string, when: string): string {
+  return `Tap again to delete ${quantityText} ${symbol} from ${when}`;
 }
 
 /** Whether a tap at `now` may confirm a button armed at `armedAt`. */

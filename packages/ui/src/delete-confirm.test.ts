@@ -23,6 +23,8 @@ describe("the two-tap delete's timing", () => {
   });
 
   it("names the row in the armed label", () => {
-    expect(armedLabel("0.0617", "BTC")).toBe("Tap again to delete 0.0617 BTC");
+    expect(armedLabel("0.0617", "BTC", "3 Dec 2026")).toBe("Tap again to delete 0.0617 BTC from 3 Dec 2026");
+    // Masked quantity still leaves a specific row.
+    expect(armedLabel("••••", "BTC", "3 Dec 2026")).toContain("3 Dec 2026");
   });
 });

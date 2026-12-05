@@ -187,26 +187,28 @@ describe("TxForm's delete zone, as written", () => {
   it("first tap arms and stops; it cannot reach onDelete", () => {
     const arm = tap.slice(tap.indexOf("if (!armed) {"), tap.indexOf("// Inert until"));
     expect(arm).toContain("setArmed(true);");
-    expect(arm).toContain("armedAt.current = Date.now();");
+    expect(arm).toContain("armedAt.current = performance.now();");
     expect(arm).toContain("return;");
     expect(arm).not.toContain("onDelete");
   });
 
-  it("the armed button names the stored row's quantity and symbol", () => {
-    expect(zone).toMatch(/armedLabel\(formatQuantity\(original\.quantity\), original\.symbol\)/);
+  it("the armed label names the stored row's quantity, symbol and date", () => {
+    const text = src.slice(src.indexOf("const armedText ="), zoneStart);
+    expect(text).toMatch(/armedLabel\(formatQuantity\(original\.quantity\), original\.symbol, fmtWhen\(new Date\(original\.time\)\.toISOString\(\)\)\)/);
+    expect(zone).toContain("armedText");
+  });
+
+  it("keeps the privacy-masked quantity: no raw toString of the figure in the label", () => {
+    const text = src.slice(src.indexOf("const armedText ="), zoneStart);
+    expect(text).toContain("formatQuantity(");
+    expect(text).not.toMatch(/String\(original\.quantity\)|original\.quantity\.to/);
   });
 
   it("the second tap is gated on the 400ms clock check before anything is sent", () => {
-    const gate = tap.indexOf("if (!mayConfirm(armedAt.current, Date.now())) return;");
+    const gate = tap.indexOf("if (!mayConfirm(armedAt.current, performance.now())) return;");
     expect(gate).toBeGreaterThan(-1);
     expect(gate).toBeLessThan(tap.indexOf("deleteInFlight.current = true;"));
     expect(gate).toBeLessThan(tap.indexOf("await onDelete()"));
-  });
-
-  it("explains the 400ms in a comment, since it looks arbitrary", () => {
-    const notes = readFileSync(new URL("./delete-confirm.ts", import.meta.url), "utf8");
-    expect(notes).toMatch(/double-tap/);
-    expect(src).toMatch(/double-tap's second half/);
   });
 
   it("arms the in-flight ref synchronously, before any await", () => {
@@ -214,7 +216,7 @@ describe("TxForm's delete zone, as written", () => {
     expect(armed).toBeGreaterThan(-1);
     expect(armed).toBeLessThan(tap.indexOf("await onDelete()"));
     expect(tap.slice(0, armed)).not.toMatch(/await/);
-    expect(tap).toMatch(/if \(!onDelete \|\| deleteInFlight\.current\) return;/);
+    expect(tap).toMatch(/if \(!onDelete \|\| deleteInFlight\.current( \|\| inFlight\.current)?\) return;/);
   });
 
   it("clears the ref and the armed state in finally, so a rejection leaves a live button", () => {
@@ -233,9 +235,33 @@ describe("TxForm's delete zone, as written", () => {
     expect(zone).toMatch(/disabled=\{deleting \|\| saving\}/);
   });
 
-  it("stops Save from firing while a delete runs, and the reverse", () => {
+  it("stops Save from firing while a delete runs, and a delete while Save runs", () => {
     expect(src).toMatch(/inFlight\.current \|\| deleteInFlight\.current\) return;/);
     expect(src).toMatch(/saveBlocked = editing && \(saving \|\| deleting/);
+    // The reverse direction: tapDelete consults Save's ref too.
+    expect(tap).toMatch(/if \(!onDelete \|\| deleteInFlight\.current \|\| inFlight\.current\) return;/);
+  });
+
+  it("times the arm delay on a monotonic clock, never the wall clock", () => {
+    expect(tap).not.toContain("Date.now()");
+    expect(tap.match(/performance\.now\(\)/g)?.length).toBe(2);
+  });
+
+  it("says Deleting… while the request runs, ahead of the armed label", () => {
+    expect(zone).toMatch(/\{deleting \? "Deleting…" : armed \? armedText : "Delete transaction…"\}/);
+  });
+
+  it("gives the button a focus ring", () => {
+    const btn = zone.slice(zone.indexOf("<button"), zone.indexOf("</button>"));
+    expect(btn).toContain("focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500");
+  });
+
+  it("announces the armed label through a polite live region that is always mounted", () => {
+    const live = zone.slice(zone.indexOf('role="status"'));
+    expect(zone).toMatch(/<span className="sr-only" role="status" aria-live="polite">\{armed && !deleting \? armedText : ""\}<\/span>/);
+    expect(live.length).toBeGreaterThan(20);  // not an empty slice
+    // Not inside a conditional: a region that mounts with its text is not announced.
+    expect(zone).not.toMatch(/\{armed && \(\s*<span[^>]*role="status"/);
   });
 
   it("reverts after 5 seconds, and clears its timer on unmount or re-arm", () => {

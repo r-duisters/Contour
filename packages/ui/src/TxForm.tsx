@@ -205,16 +205,16 @@ export default function TxForm({
   }
 
   async function tapDelete() {
-    if (!onDelete || deleteInFlight.current) return;
+    if (!onDelete || deleteInFlight.current || inFlight.current) return;
     if (!armed) {
-      armedAt.current = Date.now();
+      armedAt.current = performance.now();
       setSaveError(null);
       setArmed(true);
       return;
     }
     // Inert until the delay has passed: a double-tap's second half lands here.
     // Checked against the clock rather than state, so it cannot be late.
-    if (!mayConfirm(armedAt.current, Date.now())) return;
+    if (!mayConfirm(armedAt.current, performance.now())) return;
     deleteInFlight.current = true;
     setDeleting(true);
     try {
@@ -361,6 +361,13 @@ export default function TxForm({
   // A destructive zone, edit mode only, below the fields and a rule. It names
   // the row it would destroy, from the stored row and not the typed fields:
   // a half-corrected quantity is not what gets deleted.
+  // The armed label carries the quantity, which privacy mode masks, and that
+  // is kept: an unmasked figure here would leak what the mode exists to hide.
+  // Masked for privacy, dated so it is still specific: the date is not
+  // sensitive, and it tells five BTC buys apart where "•••• BTC" cannot.
+  const armedText = original
+    ? armedLabel(formatQuantity(original.quantity), original.symbol, fmtWhen(new Date(original.time).toISOString()))
+    : "";
   const deleteZone = editing && onDelete && original && (
     <div className="mt-6 pt-4 border-t border-neutral-800">
       <h3 className="text-sm font-medium">Delete this transaction</h3>
@@ -369,13 +376,17 @@ export default function TxForm({
         type="button"
         onClick={tapDelete}
         disabled={deleting || saving}
-        className={`mt-3 w-full min-h-11 px-3 rounded border text-sm inline-flex items-center justify-center gap-1.5 disabled:opacity-50 ${
+        className={`mt-3 w-full min-h-11 px-3 rounded border text-sm inline-flex items-center justify-center gap-1.5 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500 ${
           armed ? "border-red-500 bg-red-950/40 text-red-400" : "border-red-900 text-red-500"
         }`}
       >
         <Trash2 size={14} aria-hidden />
-        {armed ? armedLabel(formatQuantity(original.quantity), original.symbol) : "Delete transaction…"}
+        {deleting ? "Deleting…" : armed ? armedText : "Delete transaction…"}
       </button>
+      {/* Present before it changes, which is what makes a screen reader say it:
+          the button's own text changing on arming is often not re-announced,
+          and the second tap deletes. */}
+      <span className="sr-only" role="status" aria-live="polite">{armed && !deleting ? armedText : ""}</span>
     </div>
   );
   // Never in edit mode: "Use X" would write today's price over a historical one.
