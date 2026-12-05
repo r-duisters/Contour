@@ -47,6 +47,50 @@ export type TxFields = {
   currency: string | null;
   /** Free text; only read when the side is `income`. */
   sourceSymbol: string;
+  /**
+   * What was spent or received, as typed. Optional, and empty means "not used":
+   * quantity and price are then taken literally, as they always were.
+   */
+  amount?: string;
+  /** Whether `amount` already contains `fee`. */
+  feeIncluded?: boolean;
+  /** Edit order, oldest first; see `resolveTrade`. */
+  typed?: TradeField[];
+};
+
+/** The three figures of which any two give the third. */
+export type TradeField = "quantity" | "price" | "amount";
+
+export type TradeInput = {
+  quantity: string;
+  price: string;
+  amount: string;
+  fee: string;
+  /** Whether `amount` already contains `fee`. */
+  feeIncluded: boolean;
+  /**
+   * Edit order, oldest first. The last two are kept and the other is derived,
+   * so what a person typed last is never overwritten by what they typed first.
+   */
+  typed: TradeField[];
+};
+
+export type ResolvedTrade = {
+  quantity: number;
+  price: number;
+  /**
+   * The Amount field's own value. With the fee included it is `total`; with it
+   * excluded it is `net`, so the box means two things and only `total` carries
+   * one meaning.
+   */
+  amount: number;
+  fee: number;
+  /** Which field this computed, so the form can show it as derived. */
+  derived: TradeField;
+  /** `quantity * price`: the cost before the fee. */
+  net: number;
+  /** What leaves the account for a buy (`net + fee`), or arrives for a sell (`net - fee`). */
+  total: number;
 };
 
 /**
@@ -66,6 +110,49 @@ export function priceCurrency(
 }
 
 /**
+ * Any two of amount, quantity and price give the third. Nobody buys
+ * "0.06169212 BTC": they spend 2500 euros and are told what they got.
+ *
+ * This lives beside `toNewTx` because the cost preview and the stored row must
+ * be the same computation. A preview with its own arithmetic is a second
+ * implementation, and the two drift. Like `toNewTx` it knows no exchange rate;
+ * every figure is in the one currency the price was typed in.
+ *
+ * `net` is the cost before the fee. A buy's amount that includes the fee is
+ * `net + fee`; a sell's that includes it is the proceeds after it, `net - fee`.
+ * Whatever the arithmetic would turn into a zero, negative or non-finite
+ * quantity, price or net — the fee exceeding the amount it is meant to be
+ * inside, a zero divisor — gives null instead of a figure to be stored.
+ */
+export function resolveTrade(input: TradeInput, side: NewTx["side"]): ResolvedTrade | null {
+  const num = (s: string) => (s.trim() === "" ? NaN : Number(s));
+  const fee = input.fee.trim() === "" ? 0 : Number(input.fee);
+  if (!Number.isFinite(fee) || fee < 0) return null;
+
+  const kept = [...new Set(input.typed)].slice(-2);
+  if (kept.length < 2) return null;
+  const derived = (["quantity", "price", "amount"] as const).find((k) => !kept.includes(k))!;
+  const sell = side === "sell";
+  // What the fee does to a figure on the way from net to amount.
+  const feeInAmount = input.feeIncluded ? (sell ? -fee : fee) : 0;
+
+  let quantity = num(input.quantity);
+  let price = num(input.price);
+  let amount = num(input.amount);
+  if (derived === "amount") {
+    amount = quantity * price + feeInAmount;
+  } else {
+    const net = amount - feeInAmount;
+    if (derived === "quantity") quantity = net / price;
+    else price = net / quantity;
+  }
+
+  const net = quantity * price;
+  if (![quantity, price, amount, net].every((n) => Number.isFinite(n) && n > 0)) return null;
+  return { quantity, price, amount, fee, derived, net, total: sell ? net - fee : net + fee };
+}
+
+/**
  * The transaction a filled-in form describes, or null if it does not describe
  * one yet.
  *
@@ -76,13 +163,27 @@ export function priceCurrency(
  */
 export function toNewTx(f: TxFields): NewTx | null {
   if (f.mode === "cash") return toCashTx(f);
-  const quantity = Number(f.quantity);
-  const price = Number(f.price);
+  let quantity = Number(f.quantity);
+  let price = Number(f.price);
   const fee = f.fee === "" ? 0 : Number(f.fee);
   const time = new Date(f.when).getTime();
   if (!f.symbol) return null;
-  if (f.quantity.trim() === "" || !Number.isFinite(quantity) || quantity <= 0) return null;
-  if (f.price.trim() === "" || !Number.isFinite(price) || price < 0) return null;
+  if ((f.amount ?? "").trim() !== "") {
+    // The summary shows these same figures, so they are read off the same
+    // computation rather than re-derived here. Without an edit order, what is
+    // empty is what is missing.
+    const filled = (["quantity", "price", "amount"] as const).filter((k) => (f[k] ?? "").trim() !== "");
+    const r = resolveTrade({
+      quantity: f.quantity, price: f.price, amount: f.amount ?? "", fee: f.fee,
+      feeIncluded: f.feeIncluded ?? false, typed: f.typed ?? filled,
+    }, f.side);
+    if (!r) return null;
+    quantity = r.quantity;
+    price = r.price;
+  } else {
+    if (f.quantity.trim() === "" || !Number.isFinite(quantity) || quantity <= 0) return null;
+    if (f.price.trim() === "" || !Number.isFinite(price) || price < 0) return null;
+  }
   if (!Number.isFinite(fee) || fee < 0) return null;
   if (!Number.isFinite(time)) return null;
   return {
