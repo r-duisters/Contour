@@ -173,6 +173,19 @@ describe("resolveTrade", () => {
     expect(r.total).toBeCloseTo(1990, 8);
   });
 
+  it("makes the total equal the amount whenever the fee is included, buy or sell", () => {
+    for (const side of ["buy", "sell"] as const) {
+      for (const typed of [
+        ["quantity", "price", "amount"], ["price", "amount", "quantity"], ["amount", "quantity", "price"],
+      ] as TradeInput["typed"][]) {
+        const r = resolveTrade({
+          ...base, quantity: "2", price: "1000", amount: "2010", fee: "10", feeIncluded: true, typed,
+        }, side)!;
+        expect(r.total).toBeCloseTo(r.amount, 8);
+      }
+    }
+  });
+
   it("resolves to nothing when the fee is larger than an amount that includes it", () => {
     expect(resolveTrade({ ...base, amount: "20", price: "39924", fee: "36.95", feeIncluded: true }, "buy")).toBeNull();
     // Equal leaves nothing to have bought anything with.
@@ -244,6 +257,14 @@ describe("toNewTx with an amount", () => {
 
   it("is null when the amount cannot be resolved", () => {
     expect(toNewTx({ ...f, amount: "20" })).toBeNull();
+  });
+
+  it("honours a typed quantity and price when all three are filled and nothing says what was typed last", () => {
+    // 3000 / 50000 would be 0.06; the quantity typed is 2. The two fields that
+    // have always existed win, and the amount is ignored.
+    const tx = toNewTx({ ...f, quantity: "2", price: "50000", amount: "3000", typed: undefined })!;
+    expect(tx.quantity).toBe(2);
+    expect(tx.price).toBe(50000);
   });
 
   it("ignores an empty amount, so quantity and price are taken as typed", () => {

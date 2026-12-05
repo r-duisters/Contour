@@ -133,7 +133,10 @@ export function resolveTrade(input: TradeInput, side: NewTx["side"]): ResolvedTr
   if (kept.length < 2) return null;
   const derived = (["quantity", "price", "amount"] as const).find((k) => !kept.includes(k))!;
   const sell = side === "sell";
-  // What the fee does to a figure on the way from net to amount.
+  // The checkbox means "the fee is already accounted for in this figure", and
+  // net is recovered by undoing it in whichever direction the money went: a
+  // buy's amount had the fee added into it, so subtract; a sell's had it taken
+  // out, so add. Hence with the fee included `total === amount` on both sides.
   const feeInAmount = input.feeIncluded ? (sell ? -fee : fee) : 0;
 
   let quantity = num(input.quantity);
@@ -168,14 +171,17 @@ export function toNewTx(f: TxFields): NewTx | null {
   const fee = f.fee === "" ? 0 : Number(f.fee);
   const time = new Date(f.when).getTime();
   if (!f.symbol) return null;
-  if ((f.amount ?? "").trim() !== "") {
+  // The edit order is what says which figure to derive. Without one there is
+  // nothing to derive from, so quantity and price are taken literally and
+  // `amount` is ignored: a stored row loaded into the form carries all three,
+  // and recomputing one of them would quietly alter a trade nobody meant to
+  // change. (Nothing is "derived" on this path; `resolveTrade` is not called.)
+  if ((f.amount ?? "").trim() !== "" && f.typed) {
     // The summary shows these same figures, so they are read off the same
-    // computation rather than re-derived here. Without an edit order, what is
-    // empty is what is missing.
-    const filled = (["quantity", "price", "amount"] as const).filter((k) => (f[k] ?? "").trim() !== "");
+    // computation rather than re-derived here.
     const r = resolveTrade({
       quantity: f.quantity, price: f.price, amount: f.amount ?? "", fee: f.fee,
-      feeIncluded: f.feeIncluded ?? false, typed: f.typed ?? filled,
+      feeIncluded: f.feeIncluded ?? false, typed: f.typed,
     }, f.side);
     if (!r) return null;
     quantity = r.quantity;
