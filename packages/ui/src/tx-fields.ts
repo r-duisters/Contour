@@ -110,6 +110,17 @@ export function priceCurrency(
 }
 
 /**
+ * The two fields a person typed most recently, or null if fewer than two
+ * different ones have been. A field edited again counts from that edit, not its
+ * first: the form pushes on every keystroke, so repeats are normal, and the
+ * set is deduped from the end so the latest occurrence wins.
+ */
+function keptFields(typed: TradeField[]): TradeField[] | null {
+  const kept = [...new Set([...typed].reverse())].slice(0, 2).reverse();
+  return kept.length === 2 ? kept : null;
+}
+
+/**
  * Any two of amount, quantity and price give the third. Nobody buys
  * "0.06169212 BTC": they spend 2500 euros and are told what they got.
  *
@@ -129,8 +140,8 @@ export function resolveTrade(input: TradeInput, side: NewTx["side"]): ResolvedTr
   const fee = input.fee.trim() === "" ? 0 : Number(input.fee);
   if (!Number.isFinite(fee) || fee < 0) return null;
 
-  const kept = [...new Set(input.typed)].slice(-2);
-  if (kept.length < 2) return null;
+  const kept = keptFields(input.typed);
+  if (!kept) return null;
   const derived = (["quantity", "price", "amount"] as const).find((k) => !kept.includes(k))!;
   const sell = side === "sell";
   // The checkbox means "the fee is already accounted for in this figure", and
@@ -176,7 +187,7 @@ export function toNewTx(f: TxFields): NewTx | null {
   // `amount` is ignored: a stored row loaded into the form carries all three,
   // and recomputing one of them would quietly alter a trade nobody meant to
   // change. (Nothing is "derived" on this path; `resolveTrade` is not called.)
-  if ((f.amount ?? "").trim() !== "" && f.typed) {
+  if ((f.amount ?? "").trim() !== "" && f.typed && keptFields(f.typed)) {
     // The summary shows these same figures, so they are read off the same
     // computation rather than re-derived here.
     const r = resolveTrade({

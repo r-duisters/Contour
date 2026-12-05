@@ -222,6 +222,33 @@ describe("resolveTrade", () => {
     expect(c.amount).toBe(10);
   });
 
+  it("counts a re-edited field from its latest edit, not its first", () => {
+    // Quantity was typed first and again last, so price is the oldest edit.
+    const v = { ...base, quantity: "1", price: "10", amount: "40" };
+    const r = resolveTrade({ ...v, typed: ["quantity", "price", "amount", "quantity"] }, "buy")!;
+    expect(r.derived).toBe("price");
+    expect(r.quantity).toBe(1);
+    expect(r.price).toBe(40);
+    const r2 = resolveTrade({ ...v, typed: ["amount", "price", "amount", "price", "quantity"] }, "buy")!;
+    expect(r2.derived).toBe("amount");
+    expect(r2.amount).toBe(10);
+    // The same field twice is one field, not two.
+    expect(resolveTrade({ ...v, typed: ["price", "price"] }, "buy")).toBeNull();
+  });
+
+  it("resolves to nothing on a negative quantity or a non-positive amount", () => {
+    expect(resolveTrade({ ...base, quantity: "-1", price: "10", typed: ["amount", "quantity", "price"] }, "buy")).toBeNull();
+    expect(resolveTrade({ ...base, amount: "-100", price: "10" }, "buy")).toBeNull();
+    expect(resolveTrade({ ...base, amount: "0", price: "10" }, "buy")).toBeNull();
+  });
+
+  it("resolves to nothing when a sell's fee swallows what it made", () => {
+    const v = { ...base, quantity: "1", price: "10", feeIncluded: true, typed: ["amount", "quantity", "price"] as TradeInput["typed"] };
+    expect(resolveTrade({ ...v, fee: "10" }, "sell")).toBeNull();
+    expect(resolveTrade({ ...v, fee: "20" }, "sell")).toBeNull();
+    expect(resolveTrade({ ...v, fee: "4" }, "sell")!.amount).toBe(6);
+  });
+
   it("derives the missing one when only two have been typed", () => {
     const r = resolveTrade({ ...base, amount: "100", price: "10", typed: ["amount", "price"] }, "buy")!;
     expect(r.derived).toBe("quantity");
@@ -265,6 +292,15 @@ describe("toNewTx with an amount", () => {
     const tx = toNewTx({ ...f, quantity: "2", price: "50000", amount: "3000", typed: undefined })!;
     expect(tx.quantity).toBe(2);
     expect(tx.price).toBe(50000);
+  });
+
+  it("takes quantity and price literally when the edit order names fewer than two fields", () => {
+    // An edit form may initialise `typed` empty; a stored row must stay saveable.
+    for (const typed of [[], ["amount"], ["amount", "amount"]] as ("quantity" | "price" | "amount")[][]) {
+      const tx = toNewTx({ ...f, quantity: "2", price: "50000", amount: "3000", typed })!;
+      expect(tx.quantity).toBe(2);
+      expect(tx.price).toBe(50000);
+    }
   });
 
   it("ignores an empty amount, so quantity and price are taken as typed", () => {
