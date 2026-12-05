@@ -164,7 +164,9 @@ export async function updateTransaction(
     // indistinguishable. Asserting `"unreachable"` would tell a screen
     // something this code cannot know.
     throw new RequestFailedError(
-      `no ${merged.nativeCurrency}/USD rate for ${new Date(Number(merged.time)).toISOString().slice(0, 10)}`,
+      `Not saved: there is no ${merged.nativeCurrency}/USD exchange rate for ` +
+        `${new Date(Number(merged.time)).toISOString().slice(0, 10)} to convert this with. ` +
+        "The transaction is unchanged.",
     );
   }
 

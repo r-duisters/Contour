@@ -23,9 +23,10 @@ describe.each(SCREENS)("%s wires the edit form", (name) => {
   const src = read(name);
 
   it("passes onEdit to the row, and no onDelete", () => {
-    expect(src).toMatch(/onEdit=\{\(\) => (openEdit|onEdit)\(tx\.id\)\}/);
+    const row = src.match(/<TransactionRow[\s\S]*?\/>/)?.[0] ?? "";
+    expect(row).toMatch(/onEdit=\{\(\) => (openEdit|onEdit)\(tx\.id\)\}/);
     // The prop no longer exists on TransactionRow; the delete lives in the form.
-    expect(src).not.toMatch(/onDelete=\{\(\) =>/);
+    expect(row).not.toMatch(/onDelete/);
   });
 
   it("fetches the stored row with getTransaction, and nothing else seeds the form", () => {
@@ -55,14 +56,32 @@ describe.each(SCREENS)("%s wires the edit form", (name) => {
     expect(src).toMatch(/editLoadError \? \(\s*<p className="text-xs text-red-500">\{editLoadError\}<\/p>/);
   });
 
-  it("saves through updateTransaction, closes, then reloads", () => {
-    const save = src.match(/onSave=\{async \(patch\) => \{[\s\S]*?\n\s*\}\}/)?.[0] ?? "";
-    expect(save).toMatch(/await client\.updateTransaction\(editRow\.id, patch\);\s*closeEdit\(\);\s*await (reload|reloadTxs)\(\);/);
+  it("saves and deletes through runEdit, on the row the form was keyed by", () => {
+    const form = editForm(src);
+    expect(form).toMatch(/onSave=\{\(patch\) => runEdit\(\(\) => client\.updateTransaction\(editRow\.id, patch\)\)\}/);
+    expect(form).toMatch(/onDelete=\{\(\) => runEdit\(\(\) => client\.deleteTransaction\(editRow\.id\)\)\}/);
   });
 
-  it("deletes through deleteTransaction, closes, then reloads", () => {
-    const del = src.match(/onDelete=\{async \(\) => \{[\s\S]*?\n\s*\}\}/)?.[0] ?? "";
-    expect(del).toMatch(/await client\.deleteTransaction\(editRow\.id\);\s*closeEdit\(\);\s*await (reload|reloadTxs)\(\);/);
+  const run = src.match(/async function runEdit\([\s\S]*?\n  \}\n/)?.[0] ?? "";
+
+  it("runEdit captures the sheet's seq before awaiting", () => {
+    expect(run).toMatch(/const seq = editSeq\.current;\s*try \{\s*await op\(\);/);
+  });
+
+  it("runEdit closes only the sheet it belongs to, then reloads either way", () => {
+    expect(run).toMatch(/if \(seq === editSeq\.current\) closeEdit\(\);\s*await (reload|reloadTxs)\(\);/);
+  });
+
+  it("runEdit rethrows into the form while the sheet is current, and says it on the page once it is not", () => {
+    expect(run).toMatch(/if \(seq === editSeq\.current\) throw e;/);
+    expect(run).toMatch(/setLateError\(`A correction did not save: /);
+    expect(src).toMatch(/\{lateError && <p role="alert"/);
+    expect(src).toMatch(/setLateError\(null\);/);
+  });
+
+  it("says when a refresh failed instead of staying silent", () => {
+    expect(src).toMatch(/setRefreshFailed\(detail === null\);/);
+    expect(src).toMatch(/\{refreshFailed && \(/);
   });
 
   it("lets a refusal reach the form: no swallow on save or delete", () => {
@@ -94,6 +113,35 @@ describe("LedgerScreen, which had no sheet", () => {
     expect(re).toMatch(/getDisplayTransactions/);
     expect(re).toMatch(/getValuation/);
     expect(re).toMatch(/setTotals\(val\.totals\)/);
+  });
+});
+
+describe("AssetScreen's reload", () => {
+  const src = read("AssetScreen");
+  const reload = src.match(/const reload = useCallback\([\s\S]*?\n  \}, \[[^\]]*\]\);/)?.[0] ?? "";
+  it("keeps the table when its own fetch failed", () => {
+    expect(reload).toMatch(/if \(detail\) setTxs\(/);
+    expect(reload).not.toMatch(/detail\?\.transactions \?\? \[\]/);
+  });
+  it("drops the holding when the valuation answers without it", () => {
+    expect(reload).toMatch(/if \(val\) setHolding\(found \?\? null\);/);
+  });
+});
+
+describe("LedgerScreen's reload", () => {
+  it("sets the list before waiting on pricing", () => {
+    const src = read("LedgerScreen");
+    const re = src.match(/const reloadTxs = useCallback\([\s\S]*?\n  \}, \[[^\]]*\]\);/)?.[0] ?? "";
+    expect(re.indexOf("setTxs(detail")).toBeGreaterThan(-1);
+    expect(re.indexOf("setTxs(detail")).toBeLessThan(re.indexOf("await pricing"));
+  });
+});
+
+describe("the refused-conversion sentence", () => {
+  it("says the transaction was not saved", () => {
+    const svc = readFileSync(new URL("../../../data/src/services/transactions.ts", import.meta.url), "utf8");
+    expect(svc).toMatch(/`Not saved: there is no \$\{merged\.nativeCurrency\}\/USD exchange rate for `/);
+    expect(svc).toMatch(/"The transaction is unchanged\."/);
   });
 });
 

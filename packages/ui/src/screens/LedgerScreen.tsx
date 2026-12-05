@@ -142,18 +142,24 @@ export default function LedgerScreen() {
     return () => { cancelled = true; };
   }, [client, remember]);
 
+  const [refreshFailed, setRefreshFailed] = useState(false);
+  const [lateError, setLateError] = useState<string | null>(null);
   // The accounting rows above the list move with every correction: a figure
   // fixed on a row that leaves "Cost basis" and "Fees paid" as they were would
   // be a screen that disagrees with itself. Each falls back on what is on
   // screen, as the first load does.
   const reloadTxs = useCallback(async () => {
     if (!portfolioId) return;
-    const [detail, val, ins] = await Promise.all([
-      client.getDisplayTransactions(portfolioId).catch(() => null),
+    // The list is set the moment it arrives; the valuation can wait on a price
+    // fetch and the rows should not.
+    const pricing = Promise.all([
       client.getValuation(portfolioId).catch(() => null),
       client.getInsights(portfolioId).catch(() => null),
     ]);
+    const detail = await client.getDisplayTransactions(portfolioId).catch(() => null);
+    setRefreshFailed(detail === null);
     if (detail) setTxs(detail.transactions as LedgerTx[]);
+    const [val, ins] = await pricing;
     if (val) {
       setTotals(val.totals);
       setCashRows(val.holdings.filter((h) => h.assetType === "cash"));
@@ -168,10 +174,12 @@ export default function LedgerScreen() {
   const [editId, setEditId] = useState<string | null>(null);
   const [editRow, setEditRow] = useState<TransactionDto | null>(null);
   const [editLoadError, setEditLoadError] = useState<string | null>(null);
+  // A correction that failed after its sheet had already been dismissed. The
+  // form it would have spoken to is gone, so it is said on the page instead.
   const editSeq = useRef(0);
   const openEdit = useCallback(async (id: string) => {
     const seq = ++editSeq.current;
-    setEditId(id); setEditRow(null); setEditLoadError(null);
+    setEditId(id); setEditRow(null); setEditLoadError(null); setLateError(null);
     try {
       const row = await client.getTransaction(id);
       if (seq === editSeq.current) setEditRow(row);
@@ -185,6 +193,23 @@ export default function LedgerScreen() {
     editSeq.current++;
     setEditId(null); setEditRow(null); setEditLoadError(null);
   }, []);
+
+  // Save and delete share one ending. `seq` is the sheet this tap belongs to:
+  // if the person has dismissed it, or opened another row, since, the result
+  // must not close or empty *that* sheet, and a failure has no form to land in.
+  async function runEdit(op: () => Promise<void>) {
+    const seq = editSeq.current;
+    try {
+      await op();
+    } catch (e) {
+      // Still the same sheet: throw into its form, which shows it and stays open.
+      if (seq === editSeq.current) throw e;
+      setLateError(`A correction did not save: ${e instanceof Error && e.message ? e.message : "unknown error"}`);
+      return;
+    }
+    if (seq === editSeq.current) closeEdit();
+    await reloadTxs();
+  }
 
   /**
    * Every transaction, newest first, each knowing what it left behind.
@@ -266,6 +291,12 @@ export default function LedgerScreen() {
                 {/* The same row the asset page draws, with the ticker shown
                     because this list mixes assets and that is the only
                     difference between the two. */}
+                {lateError && <p role="alert" className="text-xs text-red-500 mb-2">{lateError}</p>}
+                {refreshFailed && (
+                  <p className="text-xs text-amber-500 mb-2">
+                    Couldn&rsquo;t refresh. What is listed may be out of date.
+                  </p>
+                )}
                 <ul className="divide-y divide-neutral-800">
                   {ledgerRows.slice(0, shownTxs).map((tx) => (
                     <TransactionRow
@@ -436,16 +467,8 @@ export default function LedgerScreen() {
               initial={txFieldsFrom(editRow, datetimeLocalFrom(editRow.time))}
               original={editRow}
               error={null}
-              onSave={async (patch) => {
-                await client.updateTransaction(editRow.id, patch);
-                closeEdit();
-                await reloadTxs();
-              }}
-              onDelete={async () => {
-                await client.deleteTransaction(editRow.id);
-                closeEdit();
-                await reloadTxs();
-              }}
+              onSave={(patch) => runEdit(() => client.updateTransaction(editRow.id, patch))}
+              onDelete={() => runEdit(() => client.deleteTransaction(editRow.id))}
             />
           ) : editLoadError ? (
             <p className="text-xs text-red-500">{editLoadError}</p>

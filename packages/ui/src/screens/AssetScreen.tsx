@@ -263,17 +263,24 @@ export default function AssetScreen({
     return () => { cancelled = true; };
   }, [client, symbol, range, shownHolding, rangeReady, resolvedType]);
 
+  const [refreshFailed, setRefreshFailed] = useState(false);
+  const [lateError, setLateError] = useState<string | null>(null);
   const reload = useCallback(async () => {
     if (!portfolioId) return;
     const [detail, val] = await Promise.all([
       client.getDisplayTransactions(portfolioId).catch(() => null),
       client.getValuation(portfolioId).catch(() => null),
     ]);
-    setTxs((detail?.transactions ?? []).filter((t) => assetOf(t.symbol) === symbol));
+    // A failed fetch leaves the table as it was. Writing `[]` here drew "no
+    // transactions" over a holding that still has them, and the commonest
+    // cause is the rate feed being down, which is also what refuses an edit.
+    setRefreshFailed(detail === null);
+    if (detail) setTxs(detail.transactions.filter((t) => assetOf(t.symbol) === symbol));
     // The position and its cost move with every trade, so the tiles above the
     // table have to be refetched alongside it.
     const found: Holding | undefined = val?.holdings.find((h) => assetOf(h.symbol) === symbol);
-    if (found) setHolding(found);
+    // Absent means the last transaction is gone, as on first load.
+    if (val) setHolding(found ?? null);
     // The setters are listed because the React Compiler infers them and
     // refuses to optimise the component when the written list disagrees.
     // They are stable, so naming them costs nothing.
@@ -290,10 +297,12 @@ export default function AssetScreen({
   const [editId, setEditId] = useState<string | null>(null);
   const [editRow, setEditRow] = useState<TransactionDto | null>(null);
   const [editLoadError, setEditLoadError] = useState<string | null>(null);
+  // A correction that failed after its sheet had already been dismissed. The
+  // form it would have spoken to is gone, so it is said on the page instead.
   const editSeq = useRef(0);
   const openEdit = useCallback(async (id: string) => {
     const seq = ++editSeq.current;
-    setEditId(id); setEditRow(null); setEditLoadError(null);
+    setEditId(id); setEditRow(null); setEditLoadError(null); setLateError(null);
     try {
       const row = await client.getTransaction(id);
       if (seq === editSeq.current) setEditRow(row);
@@ -307,6 +316,23 @@ export default function AssetScreen({
     editSeq.current++;
     setEditId(null); setEditRow(null); setEditLoadError(null);
   }, []);
+
+  // Save and delete share one ending. `seq` is the sheet this tap belongs to:
+  // if the person has dismissed it, or opened another row, since, the result
+  // must not close or empty *that* sheet, and a failure has no form to land in.
+  async function runEdit(op: () => Promise<void>) {
+    const seq = editSeq.current;
+    try {
+      await op();
+    } catch (e) {
+      // Still the same sheet: throw into its form, which shows it and stays open.
+      if (seq === editSeq.current) throw e;
+      setLateError(`A correction did not save: ${e instanceof Error && e.message ? e.message : "unknown error"}`);
+      return;
+    }
+    if (seq === editSeq.current) closeEdit();
+    await reload();
+  }
 
   async function addTransaction(tx: NewTx) {
     setFormError(null);
@@ -470,16 +496,8 @@ export default function AssetScreen({
               initial={txFieldsFrom(editRow, datetimeLocalFrom(editRow.time))}
               original={editRow}
               error={null}
-              onSave={async (patch) => {
-                await client.updateTransaction(editRow.id, patch);
-                closeEdit();
-                await reload();
-              }}
-              onDelete={async () => {
-                await client.deleteTransaction(editRow.id);
-                closeEdit();
-                await reload();
-              }}
+              onSave={(patch) => runEdit(() => client.updateTransaction(editRow.id, patch))}
+              onDelete={() => runEdit(() => client.deleteTransaction(editRow.id))}
             />
           ) : editLoadError ? (
             <p className="text-xs text-red-500">{editLoadError}</p>
@@ -716,7 +734,15 @@ export default function AssetScreen({
                   You hold none of this. Add a transaction with + at the top to
                   start tracking it here.
                 </EmptyState>
-              : <TransactionTable txs={txs} onEdit={openEdit} />}
+              : <>
+                  {lateError && <p role="alert" className="text-xs text-red-500 mb-2">{lateError}</p>}
+                  {refreshFailed && (
+                    <p className="text-xs text-amber-500 mb-2">
+                      Couldn&rsquo;t refresh. What is listed may be out of date.
+                    </p>
+                  )}
+                  <TransactionTable txs={txs} onEdit={openEdit} />
+                </>}
           </section>
         </>
       )}
