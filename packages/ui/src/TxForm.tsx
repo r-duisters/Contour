@@ -5,7 +5,7 @@ import { Plus } from "lucide-react";
 import SymbolPicker from "@/components/SymbolPicker";
 import { useDataClient } from "@/data/client/context";
 import {
-  derivedField, priceCurrency, resolveTrade, summaryLines, toNewTx,
+  amountFieldValue, derivedField, priceCurrency, quantityFieldValue, resolveTrade, summaryLines, toNewTx,
   type NewTx, type TradeField, type TxMode,
 } from "./tx-fields";
 import Segmented from "./Segmented";
@@ -23,14 +23,6 @@ function localNow(): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
-
-/** A resolved quantity as a form value: eight places at most, never padded. */
-function quantityFieldValue(n: number): string {
-  return n.toFixed(8).replace(/\.?0+$/, "");
-}
-
-/** A resolved amount as a form value. In a coin's own quote it can be 0.0034, so cents would print 0. */
-const amountFieldValue = priceFieldValue;
 
 /** A figure in the quote currency, which is not the display currency. */
 function fmtQuote(n: number): string {

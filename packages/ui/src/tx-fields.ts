@@ -1,4 +1,6 @@
 import { currencyForTicker } from "@/core/equity";
+import { priceFieldValue } from "@/core/price-format";
+import type { TransactionDto, TxFigurePatch } from "@/data/client/data-client";
 
 /**
  * The transaction a form describes. It lives here rather than in `TxForm`
@@ -282,4 +284,78 @@ function toCashTx(f: TxFields): NewTx | null {
     nativeFee: 0,
     sourceSymbol: f.side === "income" && source ? source : null,
   };
+}
+
+/** A resolved quantity as a form value: eight places at most, never padded. */
+export function quantityFieldValue(n: number): string {
+  return n.toFixed(8).replace(/\.?0+$/, "");
+}
+
+/** A resolved amount as a form value. In a coin's own quote it can be 0.0034, so cents would print 0. */
+export const amountFieldValue = priceFieldValue;
+
+/**
+ * A stored row as form state, for editing it.
+ *
+ * A buy or sell seeds `typed` to quantity then price, which makes `amount` the
+ * derived field. That is deliberate and load-bearing: `keptFields` needs two
+ * distinct typed fields, and with none the form takes quantity and price
+ * literally and ignores `amount`, so a person who corrected only the amount
+ * would save the row unchanged. Seeded this way, typing an amount pushes it
+ * onto `typed`, the kept pair becomes price and amount, and the quantity is
+ * recomputed. `amount` itself stays undefined until then, so an untouched row
+ * is still taken literally.
+ *
+ * Every other side, and any row whose price is not positive (a grant carried
+ * in at nothing), seeds `typed` empty: `resolveTrade` refuses a non-positive
+ * figure, and the literal path is the one that can save such a row.
+ *
+ * `displayWhen` is the caller's `datetime-local` rendering of `tx.time`; no
+ * timezone work happens here, and no exchange rate: `nativePrice` is shown as
+ * stored and the USD price is the service's to derive.
+ */
+export function txFieldsFrom(tx: TransactionDto, displayWhen: string): TxFields {
+  const cash = tx.assetType === "cash";
+  const price = tx.nativePrice ?? tx.price;
+  const fee = tx.nativeFee ?? tx.fee;
+  const derivable = !cash && (tx.side === "buy" || tx.side === "sell") && price > 0;
+  return {
+    mode: cash ? "cash" : "trade",
+    symbol: tx.symbol,
+    side: tx.side,
+    quantity: quantityFieldValue(tx.quantity),
+    price: cash ? "" : priceFieldValue(price),
+    fee: cash || fee === 0 ? "" : priceFieldValue(fee),
+    when: displayWhen,
+    currency: cash ? tx.symbol : tx.nativeCurrency,
+    sourceSymbol: tx.sourceSymbol ?? "",
+    typed: derivable ? ["quantity", "price"] : [],
+  };
+}
+
+/**
+ * What changed between the form and the row it was seeded from, as the patch
+ * `updateTransaction` takes: only `quantity`, `nativePrice` and `nativeFee`,
+ * and only those that differ. Null when nothing does, or when the form does not
+ * describe a valid transaction.
+ *
+ * The figures are read through `toNewTx`, so a quantity derived from an edited
+ * amount is the one that is saved. Differences are judged at the precision the
+ * form shows, so a seeded eight-place rounding is not mistaken for an edit. A
+ * cash or income row can only change its amount: the one key is `quantity`.
+ */
+export function figurePatchFrom(f: TxFields, original: TransactionDto): TxFigurePatch | null {
+  const next = toNewTx(f);
+  if (!next) return null;
+  const patch: TxFigurePatch = {};
+  if (quantityFieldValue(next.quantity) !== quantityFieldValue(original.quantity)) {
+    patch.quantity = next.quantity;
+  }
+  if (original.assetType !== "cash") {
+    const price = original.nativePrice ?? original.price;
+    const fee = original.nativeFee ?? original.fee;
+    if (priceFieldValue(next.nativePrice) !== priceFieldValue(price)) patch.nativePrice = next.nativePrice;
+    if (priceFieldValue(next.nativeFee) !== priceFieldValue(fee)) patch.nativeFee = next.nativeFee;
+  }
+  return Object.keys(patch).length ? patch : null;
 }
