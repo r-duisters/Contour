@@ -56,7 +56,22 @@ export async function fetchEcbRates(
       pending = refreshRates(net, key, base, quote, from, to).finally(() => inflightFx.delete(key));
       inflightFx.set(key, pending);
     }
-    await pending;
+    try {
+      await pending;
+    } catch (err) {
+      // A published ECB rate never changes — the premise the 30-day entry above
+      // rests on — so a refresh that cannot reach the feed has lost only the
+      // last few days, never anything already held. Answering from the entry is
+      // therefore correct here, where a stale fallback would be wrong for a live
+      // price: on a phone with no signal it is the difference between a ledger
+      // that reads and one that says "no rate" with nine years of them in
+      // storage. It must still reach back as far as the caller asks, and hold
+      // something; otherwise an early question would be answered with later
+      // rates, or an empty map passed off as an answer, so the failure stands.
+      const stale = peek<HeldRates>(key);
+      if (stale && stale.from <= from && stale.rates.size > 0) return slice(stale);
+      throw err;
+    }
     const after = peek<HeldRates>(key);
     if (after && coversRates(after, from, to)) return slice(after);
   }
