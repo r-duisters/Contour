@@ -42,7 +42,7 @@ Five failure modes the design implies that no single task's happy path exercises
 - Modify: `packages/data/src/testing/memory-store.ts`
 - Modify: `apps/web/src/lib/store/prisma-store.ts`
 - Modify: `apps/mobile/src/lib/store/sqlite-store.ts`
-- Test: `packages/data/src/testing/store-contract.ts` — the shared suite, run from `packages/data/src/testing/store-contract.test.ts` (MemoryStore) and `apps/web/src/lib/store/prisma-store.test.ts` (PrismaStore). Add the cases there, not in a new file.
+- Test: `packages/data/src/testing/store-contract.ts` — the shared suite, run from three places: `packages/data/src/testing/store-contract.test.ts` (MemoryStore), `apps/web/src/lib/store/prisma-store.test.ts` (PrismaStore) and `apps/mobile/src/lib/store/sqlite-store.test.ts` (SqliteStore). Add the cases there, not in a new file — all three stores are then covered.
 
 **Interfaces:**
 - Produces: `transactions.get(id: string): Promise<Transaction | null>` on `Store`. Returns `null` for an unknown id — matching `portfolios.get`, which the contract already pins as "returns null for an unknown portfolio rather than throwing". `time` comes back as `number`, never `BigInt` or `Date`, as the existing contract case requires of every transaction read.
@@ -442,3 +442,41 @@ git commit -m "The ledger and the asset page can correct a figure on a row"
 **One thing it still leaves open:** how "fee included" is inferred from a stored row, if at all. `txFieldsFrom` may open with the box unticked and `amount = quantity × nativePrice`; the quantity and price alone fully describe the row, so this is a convenience, not a correctness question.
 
 **Proportion.** Eight tasks for a design of 247 lines, with the arithmetic (Task 5) carrying the most test detail because it is where the first draft of the design was wrong.
+
+---
+
+## Amendment: Task 7 revised, Task 7b added, Task 8 revised (2026-12-05)
+
+The owner moved the delete off the row and into the edit form, behind a
+two-tap confirmation. See the design doc's "Superseded" section for the
+reasoning and the exact behaviour. Task 7 shipped as originally written
+(commit 4a7fb72) and is partly reversed here rather than rewritten in
+history.
+
+### Task 7b: The trash leaves the row, and becomes a confirmed delete in the form
+
+**Files:**
+- Modify: `packages/ui/src/TransactionRow.tsx` — remove the trash entirely;
+  the `onDelete` prop goes with it. Keep the pencil exactly as Task 7 built it.
+- Modify: `packages/ui/src/TxForm.tsx` — a destructive zone in edit mode only.
+- Test: `packages/ui/src/icon-buttons.test.ts` (amend Task 7's assertions),
+  `packages/ui/src/tx-edit-mode.test.ts` (the zone and its confirmation).
+
+**Interfaces:**
+- Produces: `TransactionRow` loses `onDelete`. `TxForm` gains
+  `onDelete?: () => void | Promise<void>`, rendered only in edit mode.
+- The zone: a rule, the heading "Delete this transaction", the line "This
+  cannot be undone.", then a red Delete button. First tap → "Tap again to
+  delete <quantity> <symbol>", reverting after 5s. **The second tap is
+  inert for the first 400ms.** A rejection shows in the form's error line;
+  the form stays open. The same `inFlight` ref discipline as `onSave`:
+  armed synchronously, cleared in `finally`, so a double-submit cannot
+  send two DELETEs.
+
+### Task 8, revised
+
+Screens pass `onEdit` to `TransactionRow` and **no longer pass `onDelete`**.
+The delete moves to `TxForm`'s `onDelete`, wired to `client.deleteTransaction`
+followed by the screen's existing reload and a sheet close. **The
+`.catch(() => {})` in both `deleteTx` bodies is removed** — a failure is
+surfaced in the sheet rather than swallowed.

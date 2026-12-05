@@ -245,3 +245,56 @@ The device holds a second, unsynced ledger. Editing the same row in both places 
 different transactions with the same id and no way to reconcile them. That is the sync
 question the project direction already names as open: not made worse by this feature, and not
 addressed by it.
+
+---
+
+## Superseded: the delete moves off the row and into the form (2026-12-05, owner's call)
+
+The design above put a pencil and a trash side by side on every transaction
+row, both as `BRAND.md`'s bordered circle. Task 7 built exactly that, and its
+own implementer flagged the consequence: the trash went from a faint
+hand-drawn 14px glyph to a 36px red circle — a far easier target, sitting
+next to the button a person actually means to press, under a thumb on a phone.
+
+Then the thing that settled it. **Deleting a transaction has no confirmation
+today, and never has.** `LedgerScreen.tsx:147` and `AssetScreen.tsx:285` both
+read:
+
+```ts
+await client.deleteTransaction(id).catch(() => {});
+await reload();
+```
+
+One tap destroys a row, and the failure is swallowed — so a delete that does
+not happen looks exactly like one that did, until the reload disagrees. Making
+that button bigger and red was making a one-mis-tap data-loss path easier to
+hit.
+
+**So:**
+
+- `TransactionRow` keeps **only** the pencil. The trash is removed from the
+  row entirely.
+- Deleting happens inside the edit form, in a destructive zone below the
+  fields, separated by a rule: a red **Delete** button under the heading
+  "Delete this transaction" and the line "This cannot be undone."
+- **Confirmation is two taps, no typing** (the owner's choice over typing the
+  ticker or the word `delete`). The first tap turns the button into
+  "Tap again to delete 0.0617 BTC" — naming the row, so the second tap is
+  confirming *this* transaction and not merely confirming. It reverts after
+  five seconds.
+- **The second tap does not arm for 400ms.** This is my addition, not the
+  owner's, and it exists because two taps in one place is precisely what a
+  fat-fingered double-tap produces — the failure mode this whole feature was
+  requested to fix. A double-tap now lands on an unarmed button and does
+  nothing.
+- **The swallowed error goes.** A failed delete is shown in the sheet, which
+  stays open. `.catch(() => {})` was defensible when nothing could report a
+  failure; the sheet can.
+
+**What this costs.** Deleting a row now takes a pencil tap, a scroll, and two
+taps, where it used to take one. That is the point. Deletes are rare and
+irreversible; corrections are common. The old arrangement optimised the rare
+irreversible one.
+
+**What it rules out:** bulk deletion from the ledger. Nobody asked for it, and
+a multi-select on a list of financial records is a larger design than this.
