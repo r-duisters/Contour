@@ -481,3 +481,10 @@ its corresponding source is reachable, and since #53 is blocked, that means
 publishing the offline subset — which `scripts/offline-tree.mjs` confirms
 reaches 0 PineScript-derived files.
 
+- **`inUsd` zeroes a supplied USD `fee` on a row with a null `nativeFee`
+  (`services/transactions.ts:56`) — decided not a bug, 2026-12-05.** No form or
+  importer path produces that shape: `toNewTx` and `toCashTx` always set
+  `nativeFee`, and the Delta importer goes through `services/transfer.ts:211`
+  to `store.transactions.addMany`, bypassing `inUsd`. The only producer is a
+  hand-written POST. The asymmetry — add zeroes it, edit preserves it — is
+  correct in each direction, so no code change; do not re-derive it.

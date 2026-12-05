@@ -320,14 +320,14 @@ export default function AssetScreen({
   // Save and delete share one ending. `seq` is the sheet this tap belongs to:
   // if the person has dismissed it, or opened another row, since, the result
   // must not close or empty *that* sheet, and a failure has no form to land in.
-  async function runEdit(op: () => Promise<void>) {
+  async function runEdit(kind: "correction" | "deletion", op: () => Promise<void>) {
     const seq = editSeq.current;
     try {
       await op();
     } catch (e) {
       // Still the same sheet: throw into its form, which shows it and stays open.
       if (seq === editSeq.current) throw e;
-      setLateError(`A correction did not save: ${e instanceof Error && e.message ? e.message : "unknown error"}`);
+      setLateError(`A ${kind} ${kind === "correction" ? "did not save" : "did not go through"}: ${e instanceof Error && e.message ? e.message : "unknown error"}`);
       return;
     }
     if (seq === editSeq.current) closeEdit();
@@ -496,8 +496,8 @@ export default function AssetScreen({
               initial={txFieldsFrom(editRow, datetimeLocalFrom(editRow.time))}
               original={editRow}
               error={null}
-              onSave={(patch) => runEdit(() => client.updateTransaction(editRow.id, patch))}
-              onDelete={() => runEdit(() => client.deleteTransaction(editRow.id))}
+              onSave={(patch) => runEdit("correction", () => client.updateTransaction(editRow.id, patch))}
+              onDelete={() => runEdit("deletion", () => client.deleteTransaction(editRow.id))}
             />
           ) : editLoadError ? (
             <p className="text-xs text-red-500">{editLoadError}</p>

@@ -174,10 +174,23 @@ export async function updateTransaction(
   // null one means the row never carried that figure natively and its stored
   // USD value is the only record of it — writing a zero there would be the fee
   // erasure `TxFigurePatch` says an absent key must never cause.
+  const price = merged.nativePrice !== null ? merged.nativePrice * rate : null;
+  const fee = merged.nativeFee !== null ? merged.nativeFee * rate : null;
+
+  // `checkPatch` vouches for the inputs, not the product: 1.7e308 is finite and
+  // 1.7e308 * 1.08 is Infinity, which serializes to JSON null and turns every
+  // total that reads it into NaN. Refuse rather than write a figure nobody can
+  // stand behind.
+  if ((price !== null && !Number.isFinite(price)) || (fee !== null && !Number.isFinite(fee))) {
+    throw new RequestFailedError(
+      "Not saved: that figure is too large to convert. The transaction is unchanged.",
+    );
+  }
+
   return store.transactions.update(id, {
     ...figures,
-    ...(merged.nativePrice !== null ? { price: merged.nativePrice * rate } : {}),
-    ...(merged.nativeFee !== null ? { fee: merged.nativeFee * rate } : {}),
+    ...(price !== null ? { price } : {}),
+    ...(fee !== null ? { fee } : {}),
   });
 }
 

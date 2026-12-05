@@ -424,6 +424,15 @@ differences before it was extracted.
   its behaviour: a range picker hides its rarer periods behind "More" on a
   phone, which would turn a page's other half into a setting. Two components,
   one look, and the guard allows exactly those two to spell it.
+- **Change chip** — the tinted percentage beside the portfolio's headline
+  change: `text-[13px] tabular-nums rounded px-1.5 py-0.5`, with
+  `text-green-500 bg-green-500/10` for a gain and `text-red-500 bg-red-500/10`
+  for a loss. It is a *rounded rectangle* (`rounded`, not `rounded-full`) so
+  it never reads as a `Segmented` pill or a `RangePicker` button; "pill" is
+  reserved for those. It is a label, not a control: it takes no tap and is used
+  only for the one percentage that qualifies a headline figure. A holding row's
+  percentage stays plain coloured text, undimmed — `opacity-70` took red-500
+  to about 3.0:1 on `#0a0a0a`, under the 4.5:1 minimum for small text.
 - **`CoinIcon`** — circular asset icon, proxied through `/api/icon` so no
   third party learns the holdings.
 - **`TxForm`** — add a transaction. `lockedSymbol` fixes the asset on a

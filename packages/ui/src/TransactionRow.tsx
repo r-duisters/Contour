@@ -125,7 +125,7 @@ export default function TransactionRow({
         <button
           onClick={onEdit}
           aria-label="Edit transaction"
-          className={`${iconButton("sm")} md:opacity-0 md:group-hover:opacity-100`}
+          className={`${iconButton("sm")} md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100`}
         >
           <span className="sr-only">Edit</span>
           <Pencil size={16} aria-hidden />

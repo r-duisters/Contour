@@ -191,6 +191,8 @@ describe("icon-only buttons are the standard circle", () => {
     it("reveals the pencil on hover only at md and up, and never hides it on a phone", () => {
       expect(edit).toContain("md:opacity-0");
       expect(edit).toContain("md:group-hover:opacity-100");
+      // Keyboard focus must reveal it: it is the only edit affordance on desktop.
+      expect(edit).toContain("md:focus-visible:opacity-100");
       expect(edit.replace(/md:[\w:-]+/g, "")).not.toMatch(/(?<![\w-])(?:opacity-0|hidden)(?![\w-])/);
     });
 

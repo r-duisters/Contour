@@ -138,6 +138,40 @@ describe("updateTransaction", () => {
     expect(stored!.nativePrice).toBe(39000);
   });
 
+  it("asks for the rate on the row's own date, not today's", async () => {
+    // A flat scripted rate cannot tell the row's date from today's, so (as in
+    // addTransaction's test above) this asserts the window that was requested.
+    const { store, row } = await seeded({
+      nativeCurrency: "EUR", nativePrice: 100, nativeFee: 1, price: 108, fee: 1.08,
+    });
+    const net = FakeNet({ "symbol=EURUSDT": klines(1.08) });
+
+    await updateTransaction(store, net, row.id, { nativePrice: 90 });
+
+    const asked = new URL(net.calls.find((c) => c.url.includes("klines"))!.url);
+    const from = Number(asked.searchParams.get("startTime"));
+    const to = Number(asked.searchParams.get("endTime"));
+    expect(from).toBeLessThanOrEqual(TRADE);
+    expect(to).toBeGreaterThanOrEqual(TRADE);
+    expect(to - TRADE).toBeLessThan(7 * DAY_MS);
+  });
+
+  it("refuses a figure whose conversion overflows rather than writing Infinity", async () => {
+    const { store, row } = await seeded({
+      nativeCurrency: "EUR", nativePrice: 100, nativeFee: 1, price: 108, fee: 1.08,
+    });
+    const net = FakeNet({ "symbol=EURUSDT": klines(1.08) });
+
+    await expect(
+      updateTransaction(store, net, row.id, { nativePrice: 1.7e308 }),
+    ).rejects.toBeInstanceOf(RequestFailedError);
+    await expect(
+      updateTransaction(store, net, row.id, { nativeFee: 1.7e308 }),
+    ).rejects.toBeInstanceOf(RequestFailedError);
+
+    expect(await store.transactions.get(row.id)).toEqual(row);
+  });
+
   it("rejects a patch naming an identity field", async () => {
     const { store, row } = await seeded({ nativeCurrency: "EUR", nativePrice: 100, nativeFee: 1 });
     const net = FakeNet({});   // any request at all throws

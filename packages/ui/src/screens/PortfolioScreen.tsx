@@ -535,7 +535,7 @@ export default function PortfolioScreen() {
                                     {periodMoney >= 0 ? "+" : ""}{fmtUsd(periodMoney)}
                                   </span>
                                 )}
-                                <span className={`tabular-nums${periodMoney !== null ? " ml-1 opacity-70" : ""}`}>
+                                <span className={`tabular-nums${periodMoney !== null ? " ml-1" : ""}`}>
                                   {periodChange >= 0 ? "+" : ""}{periodChange.toFixed(1)}%
                                 </span>
                               </span>

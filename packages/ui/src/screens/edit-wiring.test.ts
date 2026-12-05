@@ -58,8 +58,8 @@ describe.each(SCREENS)("%s wires the edit form", (name) => {
 
   it("saves and deletes through runEdit, on the row the form was keyed by", () => {
     const form = editForm(src);
-    expect(form).toMatch(/onSave=\{\(patch\) => runEdit\(\(\) => client\.updateTransaction\(editRow\.id, patch\)\)\}/);
-    expect(form).toMatch(/onDelete=\{\(\) => runEdit\(\(\) => client\.deleteTransaction\(editRow\.id\)\)\}/);
+    expect(form).toMatch(/onSave=\{\(patch\) => runEdit\("correction", \(\) => client\.updateTransaction\(editRow\.id, patch\)\)\}/);
+    expect(form).toMatch(/onDelete=\{\(\) => runEdit\("deletion", \(\) => client\.deleteTransaction\(editRow\.id\)\)\}/);
   });
 
   const run = src.match(/async function runEdit\([\s\S]*?\n  \}\n/)?.[0] ?? "";
@@ -74,7 +74,10 @@ describe.each(SCREENS)("%s wires the edit form", (name) => {
 
   it("runEdit rethrows into the form while the sheet is current, and says it on the page once it is not", () => {
     expect(run).toMatch(/if \(seq === editSeq\.current\) throw e;/);
-    expect(run).toMatch(/setLateError\(`A correction did not save: /);
+    // The sentence names the operation that failed: a delete is not a correction.
+    expect(run).toMatch(/async function runEdit\(kind: "correction" \| "deletion", op/);
+    expect(run).toMatch(/setLateError\(`A \$\{kind\} \$\{kind === "correction" \? "did not save" : "did not go through"\}: /);
+    expect(run).not.toContain("A correction did not save");
     expect(src).toMatch(/\{lateError && <p role="alert"/);
     expect(src).toMatch(/setLateError\(null\);/);
   });
