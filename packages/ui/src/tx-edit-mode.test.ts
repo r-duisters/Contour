@@ -105,6 +105,13 @@ describe("TxForm edit mode, as written", () => {
   it("awaits onSave, disables Save while it runs, and shows a rejection", () => {
     expect(editBranch).toMatch(/await onSave\(patch\)/);
     expect(editBranch).toMatch(/inFlight\.current\) return/);
+    // Armed before the await, released in the finally: a guard that is only
+    // consulted is not a guard, and one never released kills Save after a success.
+    const armed = editBranch.indexOf("inFlight.current = true;");
+    expect(armed).toBeGreaterThan(-1);
+    expect(armed).toBeLessThan(editBranch.indexOf("await onSave(patch)"));
+    const fin = editBranch.slice(editBranch.indexOf("finally {"));
+    expect(fin).toContain("inFlight.current = false;");
     expect(editBranch).toMatch(/catch \(e\)[\s\S]*setSaveError/);
     expect(editBranch).toMatch(/finally \{[\s\S]*setSaving\(false\)/);
     expect(editBranch).not.toMatch(/void onSave/);
