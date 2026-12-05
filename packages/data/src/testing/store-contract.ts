@@ -312,11 +312,12 @@ export function runStoreContract(name: string, makeStore: () => Promise<Store>):
     });
 
     it("rejects an update of an id that does not exist", async () => {
-      // Same reasoning as the remove and rename cases: `PATCH
-      // /api/transactions/[id]` has no existence check of its own, so an
-      // unknown id has always been a 500. A store that answered with a
-      // no-op — or with a freshly invented row — would turn that into a
-      // silent success only the device build ever sees.
+      // Same reasoning as the remove and rename cases. The route now answers
+      // 404 for an unknown id, because `updateTransaction` reads the row
+      // before patching it — but the store must still refuse on its own. A
+      // store that answered with a no-op, or with a freshly invented row,
+      // would turn a missing transaction into a silent success, and the
+      // device build is the one place nothing above it would notice.
       const p = await store.portfolios.create("Main");
       const added = await store.transactions.add(p.id, tx());
       await store.transactions.remove(added.id);

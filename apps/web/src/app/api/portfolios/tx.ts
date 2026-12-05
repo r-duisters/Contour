@@ -9,10 +9,11 @@ export const TxInput = z.object({
   fee: z.number().nonnegative().default(0),
   time: z.number().int().positive(), // ms timestamp
   note: z.string().max(500).optional(),
-  // Optional, with no default: absent must stay absent. `TxPatch` derives from
-  // this schema, and a default here would arrive on a PATCH that never
-  // mentioned the currency and overwrite a stored one — the same way a
-  // defaulted `fee` once erased part of a cost basis.
+  // Optional, with no default: absent must stay absent. A default here would
+  // arrive on a POST that never mentioned the currency — the same way a
+  // defaulted `fee` once erased part of a cost basis. `TxPatch` no longer
+  // derives from this schema (it is its own three-key `.strict()` object, so
+  // an edit cannot name an identity field), but the rule still binds here.
   nativeCurrency: z.string().min(1).max(12).optional(),
   nativePrice: z.number().nonnegative().optional(),
   nativeFee: z.number().nonnegative().optional(),

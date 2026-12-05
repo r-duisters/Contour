@@ -39,8 +39,11 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
 export async function DELETE(_req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
   const { store } = deps();
-  // Same as PATCH above: an unknown id throws uncaught, same as the Prisma
-  // `delete` this replaces, and Next turns that into a 500.
+  // Unlike PATCH above, this maps nothing: an unknown id throws uncaught,
+  // same as the Prisma `delete` this replaces, and Next turns that into a
+  // 500. PATCH gained a 404 because its service reads the row first; a
+  // delete has no such read, and inventing one would change behaviour no
+  // screen has asked to change.
   await deleteTransaction(store, id);
   return NextResponse.json({ ok: true });
 }
