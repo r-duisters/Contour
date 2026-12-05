@@ -242,6 +242,43 @@ From `docs/strategy/2026-08-22-delta-exit.md` §10. The first blocks the rest.
 
 Kept so a reader of an old note does not chase them.
 
+- **The ledger drew dollars wearing a euro sign** (2026-12-05). A €2.500 Bitcoin
+  purchase read **€2.661,76** as its total cost. The ledger, the asset page and
+  the portfolio's transaction table all read `getPortfolio`'s rows, which are
+  stored in USD, and `money()` only *labels* a figure with the display
+  currency's symbol — it has never converted one. The asset chart's buy and
+  sell markers shared the error, and worse for being quiet: the price bars
+  under them were already converted, so a marker sat visibly off the line it
+  was meant to mark. Fixed by `getDisplayTransactions` on `DataClient`, over
+  `services/ledger.ts`, which converts each row at the rate on *its own* date;
+  the three screens stopped calling `getPortfolio` for rows. `getPortfolio`
+  still returns rows as stored, which export, backup and round trips need, and
+  must not be drawn as money. Verified in a running app against a throwaway
+  database: a row typed the old way (quantity 0.06169212, price 39924, fee
+  36.95) reads €2.463,00 with a €36,95 fee and a cost basis of €2.499,95, and
+  what the add form's summary promised is what the stored row read back.
+
+  Two things a reader should not mistake for faults. **A cash deposit used to
+  render "—"** where it now shows its amount: a form-made cash row stores
+  `price: 0` and `TransactionRow` guards `value > 0`, but under a display
+  currency matching the row's own it now takes the native branch and gets
+  `price: 1`. Accepted as an improvement. And **two rows for one purchase can
+  differ by a few cents** without either being wrong — the add form takes any
+  two of amount, quantity and price and derives the third, and the owner's
+  three figures (2500 spent, 0.06169212 received, 36.95 fee, "a price of
+  39924") do not agree with each other, because the quoted price is itself
+  rounded. Quantity plus price gives €2.463,00 / €2.499,95; amount plus
+  quantity gives €2.463,05 / €2.500,00 and a price of 39.924,87.
+
+  **What remains, offline:** `rateOn`'s lookback is five days
+  (`packages/core/src/fx.ts`). A trade dated today, read on a device whose
+  cached rates stop more than five days back, finds no dated rate and falls
+  back to `toDisplay`. A trade settled in the display currency is exact
+  regardless — it takes the native branch and consults no rate — which is the
+  case that matters for a hand-typed euro buy. Under a *non*-native display
+  currency a cash row's `price` is mis-scaled; no balance depends on it, since
+  cash balances come from the valuation's separate `CashRow` path.
+
 - **Alerts fire for equities** (2026-08-29, #19/#20/#21). `/api/cron/evaluate`
   priced everything through Binance, so an alert on `ASML.AS` saved, listed and
   never evaluated — silently, because `fetchPricesSafe` omits what it cannot

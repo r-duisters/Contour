@@ -169,7 +169,7 @@ Three fields where there were two, plus a fee and a checkbox:
  ☑ Amount includes the fee
 
    0,06169212 BTC at €39.924,00
-   Amount            €2.462,99
+   Amount            €2.463,00
    Fee                 €36,95
    Total cost       €2.499,95
 ```

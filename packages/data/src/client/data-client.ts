@@ -195,14 +195,17 @@ export type { AssetHit } from "../sources/search";
  * browser's push service. Neither exists inside an APK, so `LocalClient` can
  * never do it. Phase 3 first kept the method required and reasoned that an
  * implementation which cannot honour it should throw `RequestFailedError`.
- * Writing the second implementation showed why that is wrong.
+ * Writing the second implementation showed why that is wrong. (That was a
+ * test-only stand-in, `stub-client.test.ts`, since deleted: `LocalClient`
+ * replaced it, and `client-contract.ts` now runs from `http-client.test.ts`
+ * and `apps/mobile/src/lib/local-client.test.ts`.)
  *
  * `client-contract.ts` is the only thing keeping two implementations honest,
  * and it has exactly one way to check a method: call it and look at what comes
  * back. A required method that an implementation is permitted to fail cannot be
  * checked at all — the suite either demands a success, which forces the second
- * implementation to *pretend* it has a capability it does not (the stub in
- * `stub-client.test.ts` would resolve `void` while owning no notifier), or it
+ * implementation to *pretend* it has a capability it does not (that stub
+ * would have resolved `void` while owning no notifier), or it
  * accepts a throw, at which point the assertion passes for an implementation
  * that is simply broken. The contract stops being a contract for that method.
  *

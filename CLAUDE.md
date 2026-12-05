@@ -208,8 +208,10 @@ packages/data/src/        The data seam (Phase 2) and the UI's data client (Phas
   ports/
     store.ts                Store — everything persisted (portfolios, transactions, settings)
     net.ts                  Net — everything fetched
-  services/               valuation, series, portfolios, transactions, transfer, pricing,
-                          lookup, settings, markets. Each takes a Store and/or a Net and does no
+  services/               valuation, series, portfolios, transactions, ledger, transfer,
+                          pricing, lookup, settings, markets. `ledger` is the display-currency
+                          read of the transactions: each row converted at the rate on its own
+                          date, which is what a screen draws. Each takes a Store and/or a Net and does no
                           I/O of its own; the route handlers are thin wrappers over these.
     (guarded by ../layer.test.ts — fails if a service imports @/lib/* or
      next/*, reaches Prisma, or calls global fetch.)
@@ -219,9 +221,8 @@ packages/data/src/        The data seam (Phase 2) and the UI's data client (Phas
     http-client.ts          HttpClient — calls today's routes over an injected Net.
     context.tsx             DataClientProvider / useDataClient.
     client-contract.ts      One suite, run against every implementation.
-    stub-client.test.ts     The second implementation: the services over a MemoryStore,
-                          held to the same suite. Not shipped — see the file's header
-                          for what running it taught us.
+                          Run from http-client.test.ts and, for the device's LocalClient,
+                          apps/mobile/src/lib/local-client.test.ts.
   sources/                binance, fx (Frankfurter/ECB), equity, asset-info, markets
                           (CoinGecko + Yahoo screeners) — the only
                           transport in packages/core and packages/data, all of it behind
@@ -302,7 +303,10 @@ apps/web/src/             The Next server app.
                           packages/data/src/services — see "The data seam" below; the
                           rest are listed there as deliberately server-only.
       portfolios/             CRUD, plus [id]/{valuation,series,changes,insights,
-                          snapshot,export,import,transactions} and restore
+                          snapshot,export,import,transactions} and restore.
+                          [id]/transactions has a GET as well as the POST: the
+                          ledger in the display currency (see "How a screen asks
+                          for data"), not the stored rows
       transactions/[id]/      PATCH/DELETE one transaction
       symbols/ asset/ history/ benchmark/
                           Symbol search, per-asset background, price history, benchmarks
@@ -475,11 +479,19 @@ authority — the rules below are the summary, not the source.
   injected `Net`. It is the last file in the tree that knows about response envelopes
   (`{ portfolios }`, `{ settings }`) and status codes. `apps/web/src/app/providers.tsx` mounts it,
   and is the only place in `apps/web` that says its name.
-- **A second implementation is tested, not shipped.** `stub-client.test.ts` builds a client from the
-  services over a `MemoryStore` and runs `client-contract.ts` against it unchanged. A contract that
-  only ever runs against `HttpClient` proves that `HttpClient` agrees with itself; this is what
-  proves the interface is not HTTP-shaped. Its header records what the exercise found. Phase 4's
-  `LocalClient` replaces it and must pass the same suite.
+- **A second implementation holds the same contract.** `apps/mobile/src/lib/local-client.ts`
+  builds a client from the services over SQLite and runs `client-contract.ts` unchanged, from
+  `apps/mobile/src/lib/local-client.test.ts`; `http-client.test.ts` runs the same suite against
+  `HttpClient`. A contract that only ever runs against `HttpClient` proves that `HttpClient`
+  agrees with itself; this is what proves the interface is not HTTP-shaped. It replaced
+  `stub-client.test.ts`, the test-only stand-in the contract was first proved against, as
+  `data-client.ts` said it would.
+- **Draw `getDisplayTransactions`, never `getPortfolio`'s rows.** `getPortfolio` returns the
+  transactions *as stored* — `price` and `fee` in USD — for export, backup and round trips.
+  `money()` only labels a figure with the display currency's symbol; it does not convert one, so
+  a screen that draws a stored row shows dollars wearing a euro sign (a €2.500 purchase once read
+  €2.661,76). `getDisplayTransactions` converts each row at the rate on its own date, and is the
+  method a ledger, an asset page or a chart marker asks for.
 - **Errors are typed.** A method that names a record throws `NotFoundError`; everything else throws
   `RequestFailedError`, which carries `kind: "unreachable" | "refused"` so a screen can tell "no one
   answered" from "someone answered and said no". Nothing resolves to `undefined` to mean failure.
