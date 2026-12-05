@@ -1,4 +1,5 @@
-import { NotFoundError } from "../errors";
+import { NotFoundError, RequestFailedError } from "../errors";
+import type { TxFigurePatch } from "../client/data-client";
 import type { Net } from "../ports/net";
 import type { NewTransaction, Store, Transaction, TransactionPatch } from "../ports/store";
 import { usdRateOn } from "./pricing";
@@ -56,14 +57,77 @@ async function inUsd(net: Net, tx: NewTransaction): Promise<NewTransaction> {
   };
 }
 
+/** The only keys an edit may carry. See `TxFigurePatch` for why it is these three. */
+const FIGURE_KEYS = ["quantity", "nativePrice", "nativeFee"] as const;
+
 /**
- * Today's PATCH has no existence check of its own — an unknown id reaches
- * Prisma's throwing `update` uncaught, which is a 500. `store.transactions
- * .update` throws on the same input; letting that propagate unwrapped is what
- * keeps this conversion from quietly upgrading a 500 into a 404.
+ * Correct one of a stored row's three figures, and reconvert its USD side from
+ * the row's own date.
+ *
+ * Why this is not `store.transactions.update(id, patch)`, which is what it used
+ * to be: `price` and `fee` are USD, converted when the row was added at the
+ * rate on the trade's date, and every screen reads them. Writing a new
+ * `nativePrice` without reconverting leaves a row whose euro side and dollar
+ * side disagree — a €2,500 purchase that displays €2,661.76, which is the bug
+ * this feature exists to let a person fix, rebuilt by the feature itself.
+ *
+ * It refuses rather than guesses. An *add* with no rate stores the native
+ * figures and a zero price, because there is no good figure to lose; an edit
+ * has one, so no rate means the row is left exactly as it was and the caller
+ * is told. That difference is why the conversion below is written out here
+ * instead of calling `inUsd`: `inUsd` answers with a row either way, and
+ * "converted to zero" and "no rate at all" are the same answer from it.
  */
-export function updateTransaction(store: Store, id: string, patch: TransactionPatch): Promise<Transaction> {
-  return store.transactions.update(id, patch);
+export async function updateTransaction(
+  store: Store,
+  net: Net,
+  id: string,
+  patch: TxFigurePatch,
+): Promise<Transaction> {
+  const offending = Object.keys(patch).find(
+    (k) => !(FIGURE_KEYS as readonly string[]).includes(k),
+  );
+  if (offending) {
+    throw new Error(
+      `updateTransaction: ${offending} is not an editable figure (only ${FIGURE_KEYS.join(", ")})`,
+    );
+  }
+
+  const row = await store.transactions.get(id);
+  if (!row) throw new NotFoundError(`no transaction ${id}`);
+
+  // Only keys the caller actually sent, so an absent figure keeps what is
+  // stored rather than being written as undefined and defaulted somewhere.
+  const figures: TransactionPatch = {
+    ...(patch.quantity !== undefined ? { quantity: patch.quantity } : {}),
+    ...(patch.nativePrice !== undefined ? { nativePrice: patch.nativePrice } : {}),
+    ...(patch.nativeFee !== undefined ? { nativeFee: patch.nativeFee } : {}),
+  };
+  const merged = { ...row, ...figures };
+
+  // These two guards are `inUsd`'s, reproduced deliberately and exactly once:
+  // a cash row is worth one unit of itself, and a row with no native currency
+  // has nothing to convert from. `inUsd` above is the sibling they have to
+  // stay in step with — change one and read the other.
+  if (merged.assetType === "cash") return store.transactions.update(id, figures);
+  if (merged.nativeCurrency === null || merged.nativePrice === null) {
+    return store.transactions.update(id, figures);
+  }
+
+  const rate = await usdRateOn(net, merged.nativeCurrency, Number(merged.time));
+  if (rate === null) {
+    throw new RequestFailedError(
+      `no ${merged.nativeCurrency}/USD rate for ${new Date(Number(merged.time)).toISOString().slice(0, 10)}`,
+      "",
+      "unreachable",
+    );
+  }
+
+  return store.transactions.update(id, {
+    ...figures,
+    price: merged.nativePrice * rate,
+    fee: (merged.nativeFee ?? 0) * rate,
+  });
 }
 
 /** Same reasoning as updateTransaction: an unknown id is a 500 today, not a 404. */

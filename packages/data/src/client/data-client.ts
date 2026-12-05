@@ -566,6 +566,30 @@ export type NewTransactionInput = {
   sourceSymbol?: string | null;
 };
 
+/**
+ * What an edit of an existing transaction is allowed to change: the three
+ * figures, and nothing that says *what* the row is about.
+ *
+ * Narrow by design. A row's symbol, side, date, asset type and `sourceSymbol`
+ * are its identity — change one and the stored row is a different transaction
+ * wearing an old id, with a cost basis, a position and a currency conversion
+ * all computed for the thing it used to be. Correcting a mistyped figure is
+ * the case this exists for; a row that is about the wrong asset is deleted and
+ * entered again.
+ *
+ * The date is identity for a second reason: `price` and `fee` are USD
+ * converted at the rate on the row's own date, so moving the date silently
+ * reprices the row. An absent key means "leave it as stored" — never zero,
+ * which is how a fee was once erased.
+ */
+export type TxFigurePatch = {
+  quantity?: number;
+  /** In the row's own `nativeCurrency`; the service reconverts `price` from it. */
+  nativePrice?: number;
+  /** Likewise for `fee`. Absent leaves the stored fee alone. */
+  nativeFee?: number;
+};
+
 export type BenchmarkQuery = {
   key: BenchmarkKey;
   /** Window start, ms since epoch — taken from the matching `getSeries` answer. */
