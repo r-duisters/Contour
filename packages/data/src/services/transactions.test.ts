@@ -180,9 +180,13 @@ describe("updateTransaction", () => {
     });
     const before = await store.transactions.get(row.id);
 
-    await expect(updateTransaction(store, net, row.id, { nativePrice: 39000 })).rejects.toThrow(
-      RequestFailedError,
+    const failure = await updateTransaction(store, net, row.id, { nativePrice: 39000 }).catch(
+      (e: unknown) => e,
     );
+    expect(failure).toBeInstanceOf(RequestFailedError);
+    // The weaker of the two claims: a null rate can mean nothing answered *or*
+    // that a feed answered with no quote for the date, and this cannot tell.
+    expect((failure as RequestFailedError).kind).toBe("refused");
 
     expect(await store.transactions.get(row.id)).toEqual(before);
   });
@@ -243,6 +247,109 @@ describe("updateTransaction", () => {
     expect(feed.price).toBe(2750);
 
     expect(net.calls).toHaveLength(0);
+  });
+
+  it("converts a fee edit on a row that has no native price", async () => {
+    // The narrow form of the same bug: skipping the conversion because there is
+    // no native *price* would write the new `nativeFee` and leave `fee` stale,
+    // and `display-tx.ts` gates its native read on `nativePrice !== null`, so
+    // every screen would keep showing the old USD fee. The edit would look
+    // accepted and do nothing.
+    const { store, row } = await seeded({
+      nativeCurrency: "EUR", nativePrice: null, nativeFee: null,
+      price: 43000, fee: 1.5,
+    });
+    const net = FakeNet({ "symbol=EURUSDT": klines(1.08) });
+
+    const updated = await updateTransaction(store, net, row.id, { nativeFee: 5 });
+
+    expect(updated.nativeFee).toBe(5);
+    expect(updated.fee).toBeCloseTo(5 * 1.08, 6);
+    // The price has no native figure to be derived from, so it keeps the USD
+    // one it had rather than being zeroed out of a missing `nativePrice`.
+    expect(updated.price).toBe(43000);
+  });
+
+  it("refuses a fee edit it cannot convert, and leaves the row alone", async () => {
+    // That branch now needs a rate, so it can refuse like any other — which is
+    // the right outcome, not a regression.
+    const { store, row } = await seeded({
+      nativeCurrency: "EUR", nativePrice: null, nativeFee: 1.5, price: 43000, fee: 1.62,
+    });
+    const net = FakeNet({
+      "symbol=EURUSDT": rejectWith(new Error("offline")),
+      "api.frankfurter.dev": rejectWith(new Error("offline")),
+    });
+    const before = await store.transactions.get(row.id);
+
+    await expect(updateTransaction(store, net, row.id, { nativeFee: 5 })).rejects.toThrow(
+      RequestFailedError,
+    );
+
+    expect(await store.transactions.get(row.id)).toEqual(before);
+  });
+
+  it("does not zero a stored USD fee on a row that has no native fee", async () => {
+    // `(nativeFee ?? 0) * rate` would have written 0 here, erasing the only
+    // record of a fee that was paid.
+    const { store, row } = await seeded({
+      nativeCurrency: "EUR", nativePrice: 100, nativeFee: null, price: 108, fee: 1.5,
+    });
+    const net = FakeNet({ "symbol=EURUSDT": klines(1.08) });
+
+    const updated = await updateTransaction(store, net, row.id, { nativePrice: 200 });
+
+    expect(updated.price).toBeCloseTo(200 * 1.08, 6);
+    expect(updated.fee).toBe(1.5);
+    expect(updated.nativeFee).toBe(null);
+  });
+
+  it("refuses a figure that is not a number a ledger can hold", async () => {
+    // The route's Zod schema does not exist on the device: `LocalClient` calls
+    // this service directly, so `NaN * rate` would write `NaN` into `price`.
+    const { store, row } = await seeded({
+      nativeCurrency: "EUR", nativePrice: 100, nativeFee: 1, price: 108, fee: 1.08,
+    });
+    const net = FakeNet({});   // any request at all throws
+
+    await expect(updateTransaction(store, net, row.id, { nativePrice: NaN })).rejects.toThrow(
+      /nativePrice/,
+    );
+    await expect(
+      updateTransaction(store, net, row.id, { nativeFee: Infinity }),
+    ).rejects.toThrow(/nativeFee/);
+    await expect(updateTransaction(store, net, row.id, { nativePrice: -1 })).rejects.toThrow(
+      /nativePrice/,
+    );
+    await expect(updateTransaction(store, net, row.id, { nativeFee: -0.01 })).rejects.toThrow(
+      /nativeFee/,
+    );
+    // A row of none of something is not a transaction, so quantity is the one
+    // figure that must be strictly positive.
+    await expect(updateTransaction(store, net, row.id, { quantity: 0 })).rejects.toThrow(
+      /quantity/,
+    );
+    await expect(updateTransaction(store, net, row.id, { quantity: -2 })).rejects.toThrow(
+      /quantity/,
+    );
+
+    expect(await store.transactions.get(row.id)).toEqual(row);
+    expect(net.calls).toHaveLength(0);
+  });
+
+  it("accepts a zero price, which a grant legitimately has", async () => {
+    // The money rule is "not negative", not "positive": a share grant and a
+    // no-cost transfer_in are both priced at nothing.
+    const { store, row } = await seeded({
+      nativeCurrency: "EUR", nativePrice: 100, nativeFee: 1, price: 108, fee: 1.08,
+    });
+    const net = FakeNet({ "symbol=EURUSDT": klines(1.08) });
+
+    const updated = await updateTransaction(store, net, row.id, { nativePrice: 0, nativeFee: 0 });
+
+    expect(updated.nativePrice).toBe(0);
+    expect(updated.price).toBe(0);
+    expect(updated.fee).toBe(0);
   });
 
   it("leaves price alone on a row that has no native figure at all", async () => {

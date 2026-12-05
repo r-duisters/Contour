@@ -61,6 +61,39 @@ async function inUsd(net: Net, tx: NewTransaction): Promise<NewTransaction> {
 const FIGURE_KEYS = ["quantity", "nativePrice", "nativeFee"] as const;
 
 /**
+ * The patch carries only the three figures, and each is a number a ledger can
+ * hold.
+ *
+ * Both halves are checked here rather than only in the route's Zod schema,
+ * because `LocalClient` calls this service directly: a rule that lives in a
+ * schema the device never parses does not exist on the device. `NaN * rate` is
+ * `NaN`, and a `NaN` written into `price` poisons every total that reads the
+ * row.
+ *
+ * Zero is legal money — a share grant and a no-cost `transfer_in` both have a
+ * `nativePrice` of 0 — so the figures are "not negative" rather than positive.
+ * `quantity` is the one that must be strictly positive: a row of none of
+ * something is not a transaction.
+ */
+function checkPatch(patch: TxFigurePatch): void {
+  for (const [key, value] of Object.entries(patch)) {
+    if (!(FIGURE_KEYS as readonly string[]).includes(key)) {
+      throw new Error(
+        `updateTransaction: ${key} is not an editable figure (only ${FIGURE_KEYS.join(", ")})`,
+      );
+    }
+    if (value === undefined) continue;
+    if (!Number.isFinite(value)) {
+      throw new Error(`updateTransaction: ${key} must be a finite number, got ${String(value)}`);
+    }
+    if (key === "quantity" ? value <= 0 : value < 0) {
+      const rule = key === "quantity" ? "greater than zero" : "zero or more";
+      throw new Error(`updateTransaction: ${key} must be ${rule}, got ${String(value)}`);
+    }
+  }
+}
+
+/**
  * Correct one of a stored row's three figures, and reconvert its USD side from
  * the row's own date.
  *
@@ -84,14 +117,7 @@ export async function updateTransaction(
   id: string,
   patch: TxFigurePatch,
 ): Promise<Transaction> {
-  const offending = Object.keys(patch).find(
-    (k) => !(FIGURE_KEYS as readonly string[]).includes(k),
-  );
-  if (offending) {
-    throw new Error(
-      `updateTransaction: ${offending} is not an editable figure (only ${FIGURE_KEYS.join(", ")})`,
-    );
-  }
+  checkPatch(patch);
 
   const row = await store.transactions.get(id);
   if (!row) throw new NotFoundError(`no transaction ${id}`);
@@ -111,10 +137,16 @@ export async function updateTransaction(
   // is the sibling it has to stay in step with, so change one and read the other.
   if (merged.assetType === "cash") return store.transactions.update(id, figures);
 
-  // No native figure at all: nothing to convert *from*, so `price` keeps what
-  // it has. `inUsd`'s second guard, and the only skip of the two — a null
-  // `nativeCurrency` is not one, see below.
-  if (merged.nativePrice === null) return store.transactions.update(id, figures);
+  // No native figure at all, on either side: nothing to convert *from*, so the
+  // stored USD figures stand and nobody is asked. `inUsd`'s second guard,
+  // narrowed — it is the *pair* being absent that means there is nothing to do.
+  // A null `nativePrice` alone is not enough: a row can carry a native fee and
+  // no native price, and skipping on the price would write the new `nativeFee`
+  // while leaving `fee` stale, which `display-tx.ts` then never shows. A null
+  // `nativeCurrency` is not a skip either, see below.
+  if (merged.nativePrice === null && merged.nativeFee === null) {
+    return store.transactions.update(id, figures);
+  }
 
   // A null `nativeCurrency` means the figures were already USD, which is what
   // every manual entry meant before the native fields existed. That is a rate
@@ -127,17 +159,24 @@ export async function updateTransaction(
       ? 1
       : await usdRateOn(net, merged.nativeCurrency, Number(merged.time));
   if (rate === null) {
+    // The default `kind` of `"refused"` is deliberate, and the weaker claim:
+    // `usdRateOn` answers null both when nothing could be reached and when a
+    // feed answered with no quote for that date, and from here those are
+    // indistinguishable. Asserting `"unreachable"` would tell a screen
+    // something this code cannot know.
     throw new RequestFailedError(
       `no ${merged.nativeCurrency}/USD rate for ${new Date(Number(merged.time)).toISOString().slice(0, 10)}`,
-      "",
-      "unreachable",
     );
   }
 
+  // Each side is converted from its own native figure and only from that. A
+  // null one means the row never carried that figure natively and its stored
+  // USD value is the only record of it — writing a zero there would be the fee
+  // erasure `TxFigurePatch` says an absent key must never cause.
   return store.transactions.update(id, {
     ...figures,
-    price: merged.nativePrice * rate,
-    fee: (merged.nativeFee ?? 0) * rate,
+    ...(merged.nativePrice !== null ? { price: merged.nativePrice * rate } : {}),
+    ...(merged.nativeFee !== null ? { fee: merged.nativeFee * rate } : {}),
   });
 }
 
