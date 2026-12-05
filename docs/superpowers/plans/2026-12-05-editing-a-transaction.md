@@ -40,9 +40,9 @@ Five failure modes the design implies that no single task's happy path exercises
 **Files:**
 - Modify: `packages/data/src/ports/store.ts` (the `transactions` block, after `addMany`)
 - Modify: `packages/data/src/testing/memory-store.ts`
-- Modify: `apps/web/src/lib/prisma-store.ts`
+- Modify: `apps/web/src/lib/store/prisma-store.ts`
 - Modify: `apps/mobile/src/lib/store/sqlite-store.ts`
-- Test: `packages/data/src/testing/store-contract.ts` (runs against MemoryStore and PrismaStore)
+- Test: `packages/data/src/testing/store-contract.ts` — the shared suite, run from `packages/data/src/testing/store-contract.test.ts` (MemoryStore) and `apps/web/src/lib/store/prisma-store.test.ts` (PrismaStore). Add the cases there, not in a new file.
 
 **Interfaces:**
 - Produces: `transactions.get(id: string): Promise<Transaction | null>` on `Store`. Returns `null` for an unknown id — matching `portfolios.get`, which the contract already pins as "returns null for an unknown portfolio rather than throwing". `time` comes back as `number`, never `BigInt` or `Date`, as the existing contract case requires of every transaction read.
@@ -72,7 +72,7 @@ it("returns null for an unknown transaction rather than throwing", async () => {
 
 - [ ] **Step 2: Run them to verify they fail**
 
-Run: `npx vitest run packages/data/src/testing packages/data/src/store-contract.test.ts apps/web`
+Run: `npx vitest run packages/data/src/testing apps/web/src/lib/store/prisma-store.test.ts`
 Expected: FAIL — `store.transactions.get is not a function`.
 
 - [ ] **Step 3: Declare `get(id: string): Promise<Transaction | null>`** on `Store["transactions"]` in `ports/store.ts`, with a one-line doc comment saying it exists so a service can convert against the row it is patching.
@@ -87,7 +87,7 @@ Expected: PASS, including both new contract cases against MemoryStore and Prisma
 - [ ] **Step 6: Commit**
 
 ```bash
-git add packages/data/src/ports/store.ts packages/data/src/testing packages/data/src/store-contract.test.ts apps/web/src/lib/prisma-store.ts apps/mobile/src/lib/store/sqlite-store.ts
+git add packages/data/src/ports/store.ts packages/data/src/testing apps/web/src/lib/store/prisma-store.ts apps/mobile/src/lib/store/sqlite-store.ts
 git commit -m "A store can read one transaction, so a patch can be converted against it"
 ```
 
@@ -97,6 +97,7 @@ git commit -m "A store can read one transaction, so a patch can be converted aga
 
 **Files:**
 - Modify: `packages/data/src/services/transactions.ts:65-67` (replace the pass-through)
+- Modify: `packages/data/src/client/data-client.ts` — **type only**: add `TxFigurePatch` here, where Task 4 then adds the methods that take it. Add nothing else to this file.
 - Test: `packages/data/src/services/transactions.test.ts`
 
 **Interfaces:**
@@ -143,7 +144,7 @@ Also pin Review Focus 5's half: an `income` row patched on `quantity` keeps its 
 Run: `npx vitest run packages/data/src/services/transactions.test.ts`
 Expected: FAIL — the current signature takes no `net`, and nothing rejects an identity field.
 
-- [ ] **Step 3: Implement `updateTransaction`.** In order: reject the patch if it carries any key outside `quantity`, `nativePrice`, `nativeFee` (throw naming the offending key); read the row, `NotFoundError` if absent; merge the patch onto it; run the merged row through `inUsd`; if `inUsd` produced `price: 0` **because the rate was null** — distinguish it by calling `usdRateOn` yourself before `inUsd`, since `inUsd` cannot report why — throw `RequestFailedError`; otherwise `store.transactions.update(id, …)` with the converted figures.
+- [ ] **Step 3: Implement `updateTransaction`.** In order: reject the patch if it carries any key outside `quantity`, `nativePrice`, `nativeFee` (throw naming the offending key); read the row, `NotFoundError` if absent; merge the patch onto it; then convert **inline, not through `inUsd`** — return the merged row unconverted if `assetType === "cash"` or `nativeCurrency`/`nativePrice` is absent, else call `usdRateOn(net, nativeCurrency, time)` once and throw `RequestFailedError` when it gives null. `inUsd` cannot be reused here: its return cannot distinguish "no rate" from "converted to zero", which is the whole difference between an add and an edit. Reproduce its two guards once, with a comment naming `inUsd` as the sibling that must stay in step.
 
 - [ ] **Step 4: Run to verify they pass**
 
@@ -173,7 +174,7 @@ git commit -m "An edit reconverts against the row it patches, and refuses rather
 
 **Interfaces:**
 - Consumes: `updateTransaction(store, net, id, patch)` from Task 2; `deps()` from `apps/web/src/lib/deps.ts` for the `Net`.
-- Produces: `serializeTx` additionally returns `nativeFee: number` and `assetType: "crypto" | "equity" | "cash"`. `TxPatch` becomes a figures-only schema: `z.object({ quantity, nativePrice, nativeFee }).partial()` with `.strict()`, so an identity field is a 400 rather than something the service has to catch.
+- Produces: `serializeTx` additionally returns `nativeFee: number | null` and `assetType: "crypto" | "equity" | "cash"`. `TxPatch` becomes a figures-only schema: `z.object({ quantity, nativePrice, nativeFee }).partial()` with `.strict()`, so an identity field is a 400 rather than something the service has to catch.
 
 - [ ] **Step 1: Write the failing tests** — `TxPatch.safeParse({ assetType: "crypto" }).success === false`; `TxPatch.safeParse({ nativePrice: 5 })` yields exactly `{ nativePrice: 5 }` with no `fee` key (the default-stripping this file's comment already explains must hold); `serializeTx` on a fixture row includes `nativeFee` and `assetType`.
 
@@ -182,7 +183,7 @@ git commit -m "An edit reconverts against the row it patches, and refuses rather
 Run: `npx vitest run apps/web/src/app/api/portfolios/tx.test.ts`
 Expected: FAIL.
 
-- [ ] **Step 3: Rewrite `TxPatch` as the strict figures-only schema, extend `serializeTx`, and change the PATCH handler** to pass `deps().net` into `updateTransaction`, mapping `NotFoundError` to 404 and `RequestFailedError` to 503. Keep the handler a wrapper: parse, call, map, respond.
+- [ ] **Step 3: Rewrite `TxPatch` as the strict figures-only schema, rewrite its doc comment (the existing one documents a `.partial()` fee-default trap that the strict schema removes — keep one sentence of the August fee-erasure history, because that is *why* it is strict), extend `serializeTx`, and change the PATCH handler** to pass `deps().net` into `updateTransaction`, mapping `NotFoundError` to 404 and `RequestFailedError` to 503. Keep the handler a wrapper: parse, call, map, respond.
 
 - [ ] **Step 4: Run to verify they pass, and that nothing else read the old `TxPatch`**
 
@@ -208,10 +209,11 @@ git commit -m "The patch body is figures only, and a serialized row carries its 
 
 **Interfaces:**
 - Consumes: Task 3's wire shape. `TxFigurePatch` is declared here (see Task 2's Interfaces).
+- Also produces: `getTransaction(store: Store, id: string): Promise<Transaction>` in `packages/data/src/services/transactions.ts`, throwing `NotFoundError` on null. Both the new GET route and `LocalClient` go through it — a route may not reach the store directly.
 - Produces, on `DataClient`:
   - `getTransaction(id: string): Promise<TransactionDto>` — throws `NotFoundError` for an unknown id.
   - `updateTransaction(id: string, patch: TxFigurePatch): Promise<void>` — the screens refetch; nothing is returned.
-  - `TransactionDto` gains `nativeFee: number` and `assetType: "crypto" | "equity" | "cash"`.
+  - `TransactionDto` gains `nativeFee: number | null` (matching `nativePrice` beside it and the port's `Transaction`) and `assetType: "crypto" | "equity" | "cash"`.
   - `DisplayTransactionDto` is **unchanged** — no native figures on a display row, per the spec's Constraints.
 
 - [ ] **Step 1: Write the failing contract cases** in `client-contract.ts`:
@@ -336,17 +338,17 @@ git commit -m "A stored row becomes form state with the amount as its derived fi
 
 **Files:**
 - Modify: `packages/ui/src/TxForm.tsx`
-- Test: `packages/ui/src/TxForm.test.tsx`
+- Test: `packages/ui/src/tx-edit-mode.test.ts` (create)
 
 **Interfaces:**
 - Consumes: `txFieldsFrom`, `figurePatchFrom` from Task 5.
 - Produces: `TxForm` accepts `initial?: TxFields` and `original?: TransactionDto`. With `initial` present it is in edit mode: the button reads **Save** with no `Plus` icon, the Trade/Cash `Segmented` mode picker is not rendered, the fields do not clear on submit, and symbol, side, date and quote currency render read-only the way `lockedSymbol` already renders — a `field()`-classed `<span>`, not a disabled `<input>`. Submit is **disabled while `figurePatchFrom` returns null**. `onSubmit` still receives a `NewTx`; the screen derives the patch.
 
-- [ ] **Step 1: Write the failing tests:** Save label and no mode picker in edit mode; submit disabled on open and enabled after one keystroke in the fee box; the summary is drawn on open (it is, now that `typed` is seeded — which the empty-`typed` design would not have given); the Add path is unchanged, including its reset-on-submit.
+- [ ] **Step 1: Write the failing tests.** `packages/ui` has no React test infrastructure and none is being added — test in this repo's idiom, which is source-scanning plus pure logic. Model the file on `packages/ui/src/icon-buttons.test.ts`: read `TxForm.tsx` and assert that the mode picker, the `Plus` icon, the "Add" label and the reset-on-submit are each gated on `initial` being absent, and that the submit button's `disabled` is bound to `figurePatchFrom` returning null. Alongside, pure-logic cases on Task 5's functions: `figurePatchFrom` returns null for an untouched row (so the button is disabled) and non-null after one changed figure (so it is not).
 
 - [ ] **Step 2: Run to verify they fail**
 
-Run: `npx vitest run packages/ui/src/TxForm.test.tsx`
+Run: `npx vitest run packages/ui/src/tx-edit-mode.test.ts`
 Expected: FAIL.
 
 - [ ] **Step 3: Implement edit mode** in `TxForm`, gating the four behaviours above on `initial !== undefined`.
@@ -359,7 +361,7 @@ Expected: PASS.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add packages/ui/src/TxForm.tsx packages/ui/src/TxForm.test.tsx
+git add packages/ui/src/TxForm.tsx packages/ui/src/tx-edit-mode.test.ts
 git commit -m "The add form opens on a saved row, says Save, and will not save what has not changed"
 ```
 
@@ -402,17 +404,17 @@ git commit -m "A row's edit and delete are the bordered buttons the brand guide 
 **Files:**
 - Modify: `packages/ui/src/screens/LedgerScreen.tsx` (gains a `Sheet`, a `TxForm`, and a form error state — it has none)
 - Modify: `packages/ui/src/screens/AssetScreen.tsx:912-975` (its local `TransactionTable`)
-- Test: `packages/ui/src/screens/LedgerScreen.test.tsx`, `packages/ui/src/screens/AssetScreen.test.tsx`
+- Test: `packages/ui/src/screens/edit-wiring.test.ts` (create)
 
 **Interfaces:**
 - Consumes: `onEdit` from Task 7; `getTransaction` / `updateTransaction` from Task 4; `txFieldsFrom` / `figurePatchFrom` from Task 5; `TxForm`'s `initial` / `original` from Task 6; `Sheet` from `packages/ui/src/Sheet.tsx`.
 - Produces: tapping the pencil calls `getTransaction(id)`, opens the sheet seeded from it, and on Save calls `updateTransaction(id, patch)` then the screen's existing reload. A `RequestFailedError` is shown in the sheet and the sheet stays open.
 
-- [ ] **Step 1: Write the failing tests.** On each screen, with a stubbed `DataClient`: the pencil opens a sheet carrying the row's figures; Save calls `updateTransaction` with only the changed key and then reloads; a rejecting `updateTransaction` leaves the sheet open with the message visible and calls no reload. Include the Review Focus 4 case: open and Save without touching anything is impossible, because the button is disabled.
+- [ ] **Step 1: Write the failing tests.** Source-scanning, in the `icon-buttons.test.ts` idiom (no rendering; see Task 6). Assert of **both** `LedgerScreen.tsx` and `AssetScreen.tsx`: each passes `onEdit` to `TransactionRow`; each calls `getTransaction` before opening the sheet and `updateTransaction` on save; each follows a successful save with its reload; and each renders `TxForm` with `initial`. Assert `LedgerScreen.tsx` now imports `Sheet`. **Runtime behaviour is deliberately not covered here** — the controller hand-verifies it in a running app before the branch is offered, and that is recorded in the ledger as Ruling 7.
 
 - [ ] **Step 2: Run to verify they fail**
 
-Run: `npx vitest run packages/ui/src/screens`
+Run: `npx vitest run packages/ui/src/screens/edit-wiring.test.ts`
 Expected: FAIL.
 
 - [ ] **Step 3: Wire both screens.** `LedgerScreen` gains the sheet, the form and the error state; `AssetScreen`'s `TransactionTable` grows an `onEdit` prop passed from the screen, beside the `onDelete` it already passes.
