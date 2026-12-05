@@ -19,8 +19,14 @@ import { describe, expect, it } from "vitest";
  * calls `getPortfolio` again would compile, pass its own tests and print the
  * same wrong figure, so the rule is written against the source.
  *
- * The ledger also takes its sign from the ledger's own `currency`, not the
- * valuation's, so the rows and the sign in front of them are one answer.
+ * The second case used to assert the *source text* `setDisplayCurrency(detail
+ * ?.currency` — and passed while the behaviour it described was not in force:
+ * a second `setDisplayCurrency` call ran during every render from the cached
+ * valuation and reclaimed the global as soon as the fetch resolved. A green
+ * test for a false claim is worse than no test, so what is pinned now is the
+ * structural fact that made that possible: there is one assignment, so there
+ * is one winner. Which answer it takes is argued at the call site; that it is
+ * the only one is what this catches.
  */
 
 const read = (file: string) =>
@@ -34,7 +40,8 @@ describe("transaction rows in the display currency", () => {
     expect(read(file)).toMatch(/\.getDisplayTransactions\(/);
   });
 
-  it("the ledger takes its currency sign from the ledger", () => {
-    expect(read("LedgerScreen.tsx")).toMatch(/setDisplayCurrency\(detail\?\.currency/);
+  it("the ledger sets the display currency in exactly one place", () => {
+    const calls = read("LedgerScreen.tsx").match(/setDisplayCurrency\(/g) ?? [];
+    expect(calls).toHaveLength(1);
   });
 });

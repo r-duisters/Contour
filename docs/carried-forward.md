@@ -270,14 +270,48 @@ Kept so a reader of an old note does not chase them.
   rounded. Quantity plus price gives €2.463,00 / €2.499,95; amount plus
   quantity gives €2.463,05 / €2.500,00 and a price of 39.924,87.
 
+  **The two halves of a screen now convert through one rate.** The valuation
+  resolved its rate from the hourly spot lookup and the ledger's rows from the
+  thirty-day dated series, so an hour into an offline session the tiles were
+  USD figures and the rows beside them were euros — while one module-level
+  `setDisplayCurrency` drew a single sign over both. `displayContext` now falls
+  back to the dated series when the spot lookup fails
+  (`packages/data/src/services/pricing.ts`, shared with `displayContextAt`),
+  which is also what makes the owner's "it must work offline" hold for the
+  whole screen rather than the rows alone. `displayUsd` is 0, and `valuation`
+  relabels itself USD, only when neither source has anything.
+
   **What remains, offline:** `rateOn`'s lookback is five days
   (`packages/core/src/fx.ts`). A trade dated today, read on a device whose
   cached rates stop more than five days back, finds no dated rate and falls
   back to `toDisplay`. A trade settled in the display currency is exact
   regardless — it takes the native branch and consults no rate — which is the
   case that matters for a hand-typed euro buy. Under a *non*-native display
-  currency a cash row's `price` is mis-scaled; no balance depends on it, since
-  cash balances come from the valuation's separate `CashRow` path.
+  currency a form-made cash row's `price` falls back to zero and the row
+  renders "—" rather than a wrong figure — that is `price: 0` from the form
+  (`tx-fields.ts`) times any rate, and the guard in `TransactionRow` doing its
+  job, not a mis-scaling. An *imported* cash row carries a USD-per-unit price
+  and converts correctly. No balance depends on either, since cash balances
+  come from the valuation's separate `CashRow` path.
+
+  **The held-rates coverage check tests the wrong edge.** `coversRates` and the
+  stale fallback in `packages/data/src/sources/fx.ts` both compare against
+  `held.from`, which is the left edge an *earlier caller requested* rather than
+  the earliest rate actually held. A wide request that Frankfurter answered
+  with fewer early days than asked for therefore passes the check while holding
+  nothing for an early trade. It cannot serve a *wrong* rate: `rateOn` walks
+  back at most five days and then returns null, so the row falls through to
+  `toDisplay` unconverted — the case above. Recording the earliest key held,
+  rather than the earliest day wanted, is the fix when it matters.
+
+  **An unvalidated display currency enters at the device's store.**
+  `apps/mobile/src/lib/store/sqlite-store.ts` spreads the raw SQLite row and
+  casts it `as Settings`, where `apps/web/src/lib/store/prisma-store.ts`
+  launders the value through `asDisplayCurrency`. So a string nothing in the
+  app would write — a hand-edited database, a row from an older schema —
+  reaches every screen as a currency. Pre-existing, and the one-line fix is the
+  same call the web store already makes; doing it in both stores is what closes
+  the hole, because the seam above them trusts the port.
 
 - **Alerts fire for equities** (2026-08-29, #19/#20/#21). `/api/cron/evaluate`
   priced everything through Binance, so an alert on `ASML.AS` saved, listed and

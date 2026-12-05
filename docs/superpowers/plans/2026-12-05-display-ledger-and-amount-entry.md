@@ -131,7 +131,7 @@ it("keeps what a trade settled in the display currency actually cost", async () 
   // Display currency EUR, native currency EUR.
   const { transactions } = await displayTransactions(store, net, "p1");
   const [tx] = transactions;
-  expect(tx.quantity * tx.price).toBeCloseTo(2463.00, 2);
+  expect(tx.quantity * tx.price).toBeCloseTo(2462.996, 2);
   expect(tx.fee).toBeCloseTo(36.95, 2);
 });
 
@@ -148,7 +148,7 @@ it("leaves a cash row's amount alone", async () => {
 
 it("is exact for a trade in the display currency when no rate can be had", async () => {
   // FakeNet rejects every request. The native branch consults no rate.
-  expect(tx.quantity * tx.price).toBeCloseTo(2463.00, 2);
+  expect(tx.quantity * tx.price).toBeCloseTo(2462.996, 2);
 });
 
 it("answers newest first, as getPortfolio promises", async () => { /* … */ });
@@ -361,8 +361,9 @@ it("derives the amount from a quantity and a price", () => {
 });
 
 it("adds the fee to the amount when the amount excludes it", () => {
-  // Same quantity and price, feeIncluded false: net 2463.00, total 2499.95,
-  // amount 2463.00. The amount is what was typed; the total is what it cost.
+  // Same quantity and price, feeIncluded false: net 2462.99619888, total
+  // 2499.95, amount 2462.99619888. The amount is what was typed; the total is
+  // what it cost.
 });
 
 it("subtracts a sell's fee from what it made", () => {
@@ -429,8 +430,8 @@ The summary's wording and its agreement with what is submitted, as a pure functi
 ```ts
 // Extracted from the component for the same reason alert-wording.ts was.
 it("spells out the cost of the reported trade", () => {
-  expect(summaryLines(resolved, "BTC", "EUR", "buy")).toEqual([
-    { label: "Amount", value: 2463.00 },
+  expect(summaryLines(resolved, "buy")).toEqual([
+    { label: "Trade value", value: 2462.99619888 },
     { label: "Fee", value: 36.95 },
     { label: "Total cost", value: 2499.95 },
   ]);

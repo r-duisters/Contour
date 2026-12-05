@@ -169,10 +169,14 @@ Three fields where there were two, plus a fee and a checkbox:
  ☑ Amount includes the fee
 
    0,06169212 BTC at €39.924,00
-   Amount            €2.463,00
+   Trade value       €2.463,00
    Fee                 €36,95
    Total cost       €2.499,95
 ```
+
+The summary's first line is "Trade value", not "Amount": the field above it is
+already called Amount and holds a different number — what was typed, which may
+include the fee — so one word for both would say the two were the same figure.
 
 Any two of amount, quantity and price determine the third:
 

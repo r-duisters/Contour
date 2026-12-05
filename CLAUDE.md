@@ -475,7 +475,7 @@ calls a method. It never names an implementation, a URL or a status code.**
 `packages/data/src/client/data-client.ts` is the interface, and its header comment is the
 authority — the rules below are the summary, not the source.
 
-- **One implementation today.** `HttpClient` (`http-client.ts`) calls the existing routes over an
+- **`HttpClient`, over the routes.** `HttpClient` (`http-client.ts`) calls the existing routes over an
   injected `Net`. It is the last file in the tree that knows about response envelopes
   (`{ portfolios }`, `{ settings }`) and status codes. `apps/web/src/app/providers.tsx` mounts it,
   and is the only place in `apps/web` that says its name.

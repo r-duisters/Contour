@@ -8,6 +8,7 @@ import { useDataClient } from "@/data/client/context";
 import EmptyState from "@/components/EmptyState";
 import TransactionRow from "@/components/TransactionRow";
 import { annotateLedger, type TxSide } from "@/lib/portfolio";
+import type { DisplayCurrency } from "@/lib/currencies";
 import { money, quantity, setDisplayCurrency } from "@/lib/display";
 import { useCachedValuation, useLastPortfolio } from "@/components/useCachedValuation";
 import StaleNote from "@/components/StaleNote";
@@ -70,17 +71,30 @@ export default function LedgerScreen() {
   const [snapDate, setSnapDate] = useState("");
   const [snap, setSnap] = useState<Snap | null>(null);
   const [snapLoading, setSnapLoading] = useState(false);
+  const [currency, setCurrency] = useState<DisplayCurrency | null>(null);
   usePrivacy(); // re-render when amounts are hidden or shown
 
   // Last night's accounting rows, on screen while the priced valuation loads.
   // Derived rather than copied into state: the cache is a stand-in for what
   // has not arrived, and two copies of the same figures can disagree.
-  // Set during render, not in an effect: `money()` reads a module variable
-  // rather than React state, so an effect would run after the figures below
-  // had already been formatted — and with the cache derived rather than
-  // copied into state there is no second render to correct them. The call is
-  // an idempotent assignment, so repeating it costs nothing.
-  if (cached?.currency) setDisplayCurrency(cached.currency);
+  //
+  // **One assignment, so there is one winner.** This was two — a fetched
+  // currency set in the effect below and the cached one set here on every
+  // render — and the render-time call reclaimed the global the moment the
+  // valuation resolved, because storing it repopulates `cached`. The sign in
+  // front of the figures is not a matter of precedence anyway: `money()` reads
+  // a module variable, so one answer serves the tiles and the rows both, and
+  // it has to be the currency the figures on screen are actually in. The
+  // fetched one says that when it has arrived — the valuation and the ledger
+  // now agree on it, both converting through `displayContext` — and last
+  // night's cache says it while the figures on screen are last night's.
+  //
+  // Set during render rather than in an effect for the reason it always was:
+  // an effect runs after the figures below have already been formatted, and
+  // with the cache derived rather than copied into state there is no second
+  // render to correct them. The call is an idempotent assignment, so repeating
+  // it costs nothing.
+  setDisplayCurrency(currency ?? cached?.currency ?? "USD");
   const shownTotals = totals ?? cached?.totals ?? null;
   const shownCash = totals ? cashRows : (cached?.holdings.filter((h) => h.assetType === "cash") ?? []);
 
@@ -100,13 +114,17 @@ export default function LedgerScreen() {
       const [val, ins, detail] = await Promise.all([
         client.getValuation(id).catch(() => null),
         client.getInsights(id).catch(() => null),
-        // The ledger's own subject, already in the display currency. Cheap next to the valuation — it is the
-        // rows this screen already has, read straight from the store.
+        // The ledger's own subject, already in the display currency. Not a
+        // plain store read: it resolves a display context and a range of
+        // dated rates, so first paint waits on Frankfurter — one round trip
+        // on the web, up to two upstream requests on the device. Cheap in
+        // steady state, where an hour of spot-rate cache and a thirty-day
+        // rate entry answer it without the network.
         client.getDisplayTransactions(id).catch(() => null),
       ]);
       if (cancelled) return;
       setTxs((detail?.transactions ?? []) as LedgerTx[]);
-      setDisplayCurrency(detail?.currency ?? val?.currency ?? "USD");
+      setCurrency(detail?.currency ?? val?.currency ?? null);
       // A failed valuation leaves whatever the cache put on screen: replacing
       // real figures with "Loading…" because a refresh failed is strictly
       // worse than showing them and saying when they are from.

@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { MemoryStore } from "../testing/memory-store";
 import { FakeNet, rejectWith, respondWith } from "../testing/fake-net";
-import { invalidate } from "@/core/cache";
+import { invalidate, peek, put } from "@/core/cache";
+import { fetchEcbRates } from "../sources/fx";
 import { displayContext, displayContextAt, fetchCrypto24hAgo } from "./pricing";
 
 const EURUSD = "https://api.frankfurter.dev/v1/latest?base=EUR&symbols=USD";
@@ -38,7 +39,56 @@ describe("displayContext", () => {
     expect(ctx.toDisplay).toBe(1 / 1.08);
   });
 
-  it("EUR settings with a failed rate lookup fall back to displayUsd 0 and toDisplay 1, leaving currency EUR for the route to relabel", async () => {
+  /**
+   * The state a phone in aeroplane mode is in an hour after it was last
+   * online: the spot rate's entry (`usd-per:EUR`, one hour) has expired, the
+   * dated series' entry (thirty days) has not, and nothing can be fetched.
+   *
+   * Before the dated fallback existed, this is where the valuation went back
+   * to USD figures while `ledgerRates` — reading the very same dated entry —
+   * went on converting every ledger row to euros. One `setDisplayCurrency`
+   * draws the sign for both halves of a screen, so one of them wore the wrong
+   * symbol whichever answer won.
+   */
+  it("falls back to the held dated series when the spot lookup cannot be reached, so the whole screen converts and reports EUR", async () => {
+    const store = MemoryStore({ settings: { displayCurrency: "EUR" } });
+    const now = Date.now();
+    const DAY = 86_400_000;
+
+    // An earlier online session asked for the ledger's own range, which is
+    // what `ledgerRates` does: USD->EUR from the first trade until now.
+    const online = FakeNet({
+      "api.frankfurter.dev/v1/": (url: string) => {
+        const m = /v1\/(\d{4}-\d{2}-\d{2})\.\.(\d{4}-\d{2}-\d{2})/.exec(url);
+        const rates: Record<string, Record<string, number>> = {};
+        for (let t = Date.parse(`${m![1]}T00:00:00Z`); t <= Date.parse(`${m![2]}T00:00:00Z`); t += DAY) {
+          rates[new Date(t).toISOString().slice(0, 10)] = { EUR: 0.92 };
+        }
+        return { rates };
+      },
+    });
+    await fetchEcbRates(online, "USD", "EUR", now - 400 * DAY, now);
+
+    // Age that entry past the hour it counts as fresh for, leaving the rates
+    // themselves — a published ECB rate never changes. This is the condition,
+    // not a shortcut around it: a fresh entry answers with no network at all,
+    // and it is the stale one that has to keep the screen working.
+    const held = peek<{ from: number; until: number; rates: Map<number, number> }>("fxstore:USD:EUR")!;
+    put("fxstore:USD:EUR", { ...held, until: now - 2 * DAY }, 30 * DAY);
+    invalidate("usd-per:");
+
+    const offline = FakeNet({ "api.frankfurter.dev": rejectWith(new Error("no signal")) });
+    const ctx = await displayContext(store, offline);
+
+    expect(ctx.currency).toBe("EUR");
+    expect(ctx.toDisplay).toBeCloseTo(0.92, 10);
+    expect(ctx.displayUsd).toBeCloseTo(1 / 0.92, 10);
+    // And so the valuation reports the display currency rather than relabelling
+    // itself USD while the ledger beside it says EUR.
+    expect(ctx.displayUsd).toBeGreaterThan(0);
+  });
+
+  it("EUR settings with a failed rate lookup and no dated rates held fall back to displayUsd 0 and toDisplay 1, leaving currency EUR for the route to relabel", async () => {
     const store = MemoryStore({ settings: { displayCurrency: "EUR" } });
     const net = FakeNet({ [EURUSD]: respondWith(500, "upstream down") });
 
@@ -49,7 +99,7 @@ describe("displayContext", () => {
     expect(ctx.toDisplay).toBe(1);
   });
 
-  it("EUR settings with an unreachable rate host (transport rejection, not a bad status) fall back to displayUsd 0 and toDisplay 1 too, the same as old fx.ts's blanket try/catch", async () => {
+  it("EUR settings with an unreachable rate host and nothing held fall back to displayUsd 0 and toDisplay 1 too, the same as old fx.ts's blanket try/catch", async () => {
     const store = MemoryStore({ settings: { displayCurrency: "EUR" } });
     const net = FakeNet({ [EURUSD]: rejectWith(new TypeError("fetch failed")) });
 
