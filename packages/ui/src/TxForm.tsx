@@ -374,7 +374,7 @@ export default function TxForm({
         }`}
       >
         <Trash2 size={14} aria-hidden />
-        {armed ? armedLabel(formatQuantity(original.quantity), original.symbol) : "Delete…"}
+        {armed ? armedLabel(formatQuantity(original.quantity), original.symbol) : "Delete transaction…"}
       </button>
     </div>
   );

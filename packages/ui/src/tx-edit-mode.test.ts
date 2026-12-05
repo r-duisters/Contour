@@ -173,7 +173,7 @@ describe("TxForm's delete zone, as written", () => {
     expect(head).toBeLessThan(line);
     expect(line).toBeLessThan(btn);
     expect(zone).toMatch(/text-red-500/);
-    expect(zone).toMatch(/"Delete…"/);
+    expect(zone).toMatch(/"Delete transaction…"/);
   });
 
   it("renders the zone below the error line in both layouts, exactly twice", () => {
