@@ -35,6 +35,6 @@ describe("transaction rows in the display currency", () => {
   });
 
   it("the ledger takes its currency sign from the ledger", () => {
-    expect(read("LedgerScreen.tsx")).toMatch(/setDisplayCurrency\(\(detail\?\.currency/);
+    expect(read("LedgerScreen.tsx")).toMatch(/setDisplayCurrency\(detail\?\.currency/);
   });
 });

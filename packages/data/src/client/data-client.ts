@@ -1,5 +1,6 @@
 import type { AssetInfo } from "@/core/asset-info";
 import type { RangeKey } from "@/core/ranges";
+import type { DisplayCurrency } from "@/core/currencies";
 import type { ColumnMapping as ImportColumnMapping, FormatId as ImportFormatId } from "@/core/import-formats";
 import type { AssetHit } from "../sources/search";
 import type { Settings, SettingsPatch, Side } from "../ports/store";
@@ -477,7 +478,7 @@ export type PortfolioDetail = {
  * seam, and a screen has nothing else to reach for.
  */
 export type DisplayLedgerDto = {
-  currency: string;
+  currency: DisplayCurrency;
   transactions: DisplayTransactionDto[];
 };
 

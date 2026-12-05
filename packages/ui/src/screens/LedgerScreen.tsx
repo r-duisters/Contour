@@ -9,7 +9,6 @@ import EmptyState from "@/components/EmptyState";
 import TransactionRow from "@/components/TransactionRow";
 import { annotateLedger, type TxSide } from "@/lib/portfolio";
 import { money, quantity, setDisplayCurrency } from "@/lib/display";
-import type { DisplayCurrency } from "@/lib/currencies";
 import { useCachedValuation, useLastPortfolio } from "@/components/useCachedValuation";
 import StaleNote from "@/components/StaleNote";
 import { usePrivacy } from "@/components/usePrivacy";
@@ -107,7 +106,7 @@ export default function LedgerScreen() {
       ]);
       if (cancelled) return;
       setTxs((detail?.transactions ?? []) as LedgerTx[]);
-      setDisplayCurrency((detail?.currency ?? val?.currency ?? "USD") as DisplayCurrency);
+      setDisplayCurrency(detail?.currency ?? val?.currency ?? "USD");
       // A failed valuation leaves whatever the cache put on screen: replacing
       // real figures with "Loading…" because a refresh failed is strictly
       // worse than showing them and saying when they are from.
