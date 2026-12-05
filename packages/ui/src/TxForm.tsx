@@ -57,7 +57,7 @@ export default function TxForm({
    * "crypto"` and `sourceSymbol: null`), and a dividend written back from one
    * would become crypto with its payer erased.
    */
-  onSubmit: (tx: NewTx) => void;
+  onSubmit?: (tx: NewTx) => void;
   error: string | null;
   lockedSymbol?: string;
   livePrice?: number | null;
@@ -142,7 +142,7 @@ export default function TxForm({
     }
     const tx = toNewTx(formFields());
     if (!tx) return;
-    onSubmit(tx);
+    onSubmit?.(tx);
     setQuantity(""); setPrice(""); setFee(""); setAmount(""); setTyped([]); setSourceSymbol(""); setWhen(localNow());
   }
 

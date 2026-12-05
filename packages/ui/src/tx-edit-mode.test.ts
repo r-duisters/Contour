@@ -51,9 +51,10 @@ describe("TxForm edit mode, as written", () => {
   });
 
   it("still calls onSubmit with a NewTx on the add path, and clears afterwards", () => {
-    expect(addBranch).toMatch(/onSubmit\(tx\);/);
+    expect(addBranch).toMatch(/onSubmit\?\.\(tx\);/);
     expect(addBranch).toMatch(/setQuantity\(""\)/);
-    expect(src).toMatch(/onSubmit: \(tx: NewTx\) => void;/);
+    expect(addBranch).not.toMatch(/onSubmit\(tx\)/);  // always optional-called
+    expect(src).toMatch(/onSubmit\?: \(tx: NewTx\) => void;/);
   });
 
   it("types onSave to take a TxFigurePatch, so a NewTx cannot reach an edit", () => {
