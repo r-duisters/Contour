@@ -371,20 +371,31 @@ export default function PortfolioScreen() {
                   {fmtUsd(shown.totals.value)}
                 </div>
                 {shownChange && (
-                  <div className="flex items-center gap-2 text-sm mt-1.5">
-                    <span className={`font-medium inline-flex items-center gap-1 ${
+                  /* The money leads and the percentage qualifies it. Both were
+                     drawn here before, at one size and one colour with a space
+                     between them, which read as a single number rather than two
+                     facts — the percentage in a tint of its own is what keeps
+                     them apart. */
+                  <div className="flex items-center gap-2 mt-1.5">
+                    <span className={`text-[15px] font-semibold inline-flex items-center gap-1.5 tabular-nums ${
                       shownChange.abs >= 0 ? "text-green-500" : "text-red-500"
                     }`}>
                       {shownChange.abs >= 0
-                        ? <TrendingUp size={14} aria-hidden />
-                        : <TrendingDown size={14} aria-hidden />}
-                      {shownChange.pct !== null && (
-                        <>{shownChange.pct >= 0 ? "+" : ""}{shownChange.pct.toFixed(2)}%</>
-                      )}
-                      <span>{fmtUsd(shownChange.abs)}</span>
+                        ? <TrendingUp size={15} aria-hidden />
+                        : <TrendingDown size={15} aria-hidden />}
+                      {shownChange.abs >= 0 ? "+" : ""}{fmtUsd(shownChange.abs)}
                     </span>
+                    {shownChange.pct !== null && (
+                      <span className={`text-[13px] tabular-nums rounded px-1.5 py-0.5 ${
+                        shownChange.abs >= 0
+                          ? "text-green-500 bg-green-500/10"
+                          : "text-red-500 bg-red-500/10"
+                      }`}>
+                        {shownChange.pct >= 0 ? "+" : ""}{shownChange.pct.toFixed(2)}%
+                      </span>
+                    )}
                     <span
-                      className="text-neutral-500"
+                      className="text-[13px] text-neutral-400"
                       title="Value movement over the period. Money added or withdrawn in that time counts towards it."
                     >
                       {periodWord}
@@ -505,7 +516,7 @@ export default function PortfolioScreen() {
                           </span>
                         </span>
                         <span className="flex items-baseline justify-between gap-3">
-                          <span className="text-[11px] text-neutral-500 tabular-nums truncate">
+                          <span className="text-[11px] text-neutral-400 tabular-nums truncate">
                             <span className="font-mono tracking-wider">{h.symbol}</span>
                             {" · "}{fmtQty(h.quantity)}
                             {share !== null && <> · {share.toFixed(1)}%</>}
@@ -513,15 +524,20 @@ export default function PortfolioScreen() {
                           <span className="text-[11px] shrink-0">
                             {periodChange !== undefined ? (
                               <span className={periodChange >= 0 ? "text-green-500" : "text-red-500"}>
-                                {periodChange >= 0 ? "+" : ""}{periodChange.toFixed(1)}%
-                                {/* What that move is worth on this holding. Absent
+                                {/* What that move is worth on this holding comes
+                                    first, and the percentage qualifies it. Absent
                                     where there is no value to apply it to, rather
-                                    than shown as a misleading zero. */}
+                                    than shown as a misleading zero — which is why
+                                    the percentage carries the sign on its own when
+                                    it stands alone. */}
                                 {periodMoney !== null && (
-                                  <> <span className="tabular-nums">
+                                  <span className="text-[12px] font-medium tabular-nums">
                                     {periodMoney >= 0 ? "+" : ""}{fmtUsd(periodMoney)}
-                                  </span></>
+                                  </span>
                                 )}
+                                <span className={`tabular-nums${periodMoney !== null ? " ml-1 opacity-70" : ""}`}>
+                                  {periodChange >= 0 ? "+" : ""}{periodChange.toFixed(1)}%
+                                </span>
                               </span>
                             ) : h.price === null ? (
                               <span className={h.quantity > 0 ? "text-amber-500" : "text-neutral-500"}>
