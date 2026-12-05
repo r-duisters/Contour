@@ -48,7 +48,6 @@ type Tx = {
   price: number;
   fee: number;
   time: number;
-  note: string | null;
 };
 
 type SortKey = "value" | "pnlPct" | "pnl" | "realized" | "quantity" | "symbol";
@@ -174,7 +173,7 @@ export default function PortfolioScreen() {
     // leave the table blank for as long as the prices take.
     let failure: string | null = null;
     const [detail, val] = await Promise.all([
-      client.getPortfolio(selectedId).catch(() => null),
+      client.getDisplayTransactions(selectedId).catch(() => null),
       // The reason is kept, not discarded. A valuation that fails with a
       // cache behind it is invisible by design — yesterday's numbers are
       // better than a spinner — but with nothing cached the screen used to

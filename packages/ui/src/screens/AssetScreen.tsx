@@ -214,7 +214,7 @@ export default function AssetScreen({
 
       const [val, detail] = await Promise.all([
         client.getValuation(id).catch(() => null),
-        client.getPortfolio(id).catch(() => null),
+        client.getDisplayTransactions(id).catch(() => null),
       ]);
       if (cancelled) return;
       setDisplayCurrency(val?.currency ?? "USD");
@@ -264,7 +264,7 @@ export default function AssetScreen({
   const reload = useCallback(async () => {
     if (!portfolioId) return;
     const [detail, val] = await Promise.all([
-      client.getPortfolio(portfolioId).catch(() => null),
+      client.getDisplayTransactions(portfolioId).catch(() => null),
       client.getValuation(portfolioId).catch(() => null),
     ]);
     setTxs((detail?.transactions ?? []).filter((t) => assetOf(t.symbol) === symbol));

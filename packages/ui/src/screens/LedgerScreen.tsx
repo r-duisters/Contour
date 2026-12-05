@@ -9,6 +9,7 @@ import EmptyState from "@/components/EmptyState";
 import TransactionRow from "@/components/TransactionRow";
 import { annotateLedger, type TxSide } from "@/lib/portfolio";
 import { money, quantity, setDisplayCurrency } from "@/lib/display";
+import type { DisplayCurrency } from "@/lib/currencies";
 import { useCachedValuation, useLastPortfolio } from "@/components/useCachedValuation";
 import StaleNote from "@/components/StaleNote";
 import { usePrivacy } from "@/components/usePrivacy";
@@ -100,13 +101,13 @@ export default function LedgerScreen() {
       const [val, ins, detail] = await Promise.all([
         client.getValuation(id).catch(() => null),
         client.getInsights(id).catch(() => null),
-        // The ledger's own subject. Cheap next to the valuation — it is the
+        // The ledger's own subject, already in the display currency. Cheap next to the valuation — it is the
         // rows this screen already has, read straight from the store.
-        client.getPortfolio(id).catch(() => null),
+        client.getDisplayTransactions(id).catch(() => null),
       ]);
       if (cancelled) return;
       setTxs((detail?.transactions ?? []) as LedgerTx[]);
-      setDisplayCurrency(val?.currency ?? "USD");
+      setDisplayCurrency((detail?.currency ?? val?.currency ?? "USD") as DisplayCurrency);
       // A failed valuation leaves whatever the cache put on screen: replacing
       // real figures with "Loading…" because a refresh failed is strictly
       // worse than showing them and saying when they are from.
@@ -122,7 +123,7 @@ export default function LedgerScreen() {
 
   const reloadTxs = useCallback(async () => {
     if (!portfolioId) return;
-    const detail = await client.getPortfolio(portfolioId).catch(() => null);
+    const detail = await client.getDisplayTransactions(portfolioId).catch(() => null);
     if (detail) setTxs(detail.transactions as LedgerTx[]);
   }, [client, portfolioId]);
 
