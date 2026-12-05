@@ -9,7 +9,7 @@ import {
   summaryLines, toNewTx,
   type NewTx, type TradeField, type TxFields, type TxMode,
 } from "./tx-fields";
-import type { TransactionDto } from "@/data/client/data-client";
+import type { TransactionDto, TxFigurePatch } from "@/data/client/data-client";
 import Segmented from "./Segmented";
 import { DISPLAY_CURRENCIES, CURRENCY_NAMES } from "@/core/currencies";
 import { priceDigits, priceFieldValue } from "@/lib/price-format";
@@ -48,17 +48,14 @@ function fmtQuote(n: number): string {
  * a euro deposit against Ethereum.
  */
 export default function TxForm({
-  onSubmit, error, lockedSymbol, livePrice, assetType = "crypto", initial, original,
+  onSubmit, error, lockedSymbol, livePrice, assetType = "crypto", initial, original, onSave,
 }: {
   /**
-   * In edit mode (`initial` present) the `NewTx` is NOT the row. It is
-   * `toNewTx`'s reading of the form, which hardcodes `assetType: "crypto"` and
-   * `sourceSymbol: null` whatever the row is; a dividend submitted as a whole
-   * object would come back as crypto with its payer erased. The one thing a
-   * caller may take from it is the figures — and the screen should not even
-   * do that off this object, but derive the patch with `figurePatchFrom`
-   * against the stored row. Never send it to `addTransaction`, and never
-   * spread it over the stored row.
+   * The add path only. In edit mode this is never called: the form hands the
+   * screen a `TxFigurePatch` through `onSave` instead, because a `NewTx` is
+   * wrong for a stored row in two fields (`toNewTx` hardcodes `assetType:
+   * "crypto"` and `sourceSymbol: null`), and a dividend written back from one
+   * would become crypto with its payer erased.
    */
   onSubmit: (tx: NewTx) => void;
   error: string | null;
@@ -67,14 +64,25 @@ export default function TxForm({
   /** Decides whether the price currency is a choice or the venue's. */
   assetType?: "crypto" | "equity";
   /**
+   * Edit mode only: called with the figures that changed, and nothing else.
+   * Without it Save stays disabled, so an edit form cannot be mounted that
+   * quietly does nothing.
+   */
+  onSave?: (patch: TxFigurePatch) => void | Promise<void>;
+  /**
    * A stored row as form state (`txFieldsFrom`). Its presence is what makes
    * this edit mode: the button reads Save, the mode picker is gone, the fields
    * keep their values after a submit, and what a figures-only patch cannot
    * change (symbol, side, date, quote currency) is shown rather than offered.
-   * Read once, on mount: the screen should key the form by the row's id.
+   * Read once, on mount: the screen MUST key the form by the row's id, or
+   * opening another row shows the first one's figures.
    */
   initial?: TxFields;
-  /** The row `initial` was seeded from; what the patch is judged against. */
+  /**
+   * The row `initial` was seeded from; what the patch is judged against. The
+   * screen MUST also pass `assetType` from this row: the form cannot read it
+   * here, and an equity edit would show the wrong read-only currency.
+   */
   original?: TransactionDto;
 }) {
   const editing = initial !== undefined;
@@ -125,12 +133,16 @@ export default function TxForm({
   const rich = mode === "trade" && (side === "buy" || side === "sell");
 
   function submit() {
+    if (editing) {
+      // An edit keeps what was typed: the screen closes the form on success,
+      // and blanking it here would show an empty form over a row that exists.
+      const patch = original ? figurePatchFrom(formFields(), original) : null;
+      if (patch) void onSave?.(patch);
+      return;
+    }
     const tx = toNewTx(formFields());
     if (!tx) return;
     onSubmit(tx);
-    // An edit keeps what was typed: the screen closes the form on success, and
-    // blanking it here would show an empty form over a row that still exists.
-    if (editing) return;
     setQuantity(""); setPrice(""); setFee(""); setAmount(""); setTyped([]); setSourceSymbol(""); setWhen(localNow());
   }
 
@@ -200,7 +212,7 @@ export default function TxForm({
     record(f, set, e.target.value);
   // Save is reachable only while something the patch can carry has changed.
   // With no `original` there is nothing to judge against, so it stays off.
-  const saveBlocked = editing && (!original || figurePatchFrom(formFields(), original) === null);
+  const saveBlocked = editing && (!original || !onSave || figurePatchFrom(formFields(), original) === null);
   const addButton = editing
     ? <Button onClick={submit} disabled={saveBlocked}>Save</Button>
     : <Button onClick={submit}><Plus size={14} aria-hidden />Add</Button>;

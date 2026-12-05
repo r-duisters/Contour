@@ -31,14 +31,33 @@ describe("TxForm edit mode, as written", () => {
   });
 
   it("binds the disabled state to figurePatchFrom returning null", () => {
-    expect(src).toMatch(/const saveBlocked = editing && \(!original \|\| figurePatchFrom\(formFields\(\), original\) === null\);/);
+    expect(src).toMatch(/const saveBlocked = editing && \(!original \|\| !onSave \|\| figurePatchFrom\(formFields\(\), original\) === null\);/);
   });
 
-  it("returns before clearing the fields when editing", () => {
-    const submit = src.slice(src.indexOf("function submit()"), src.indexOf("function formFields()"));
-    const guard = submit.indexOf("if (editing) return;");
-    expect(guard).toBeGreaterThan(-1);
-    expect(guard).toBeLessThan(submit.indexOf('setQuantity("")'));
+  const submit = src.slice(src.indexOf("function submit()"), src.indexOf("function formFields()"));
+  const editBranch = submit.slice(submit.indexOf("if (editing) {"), submit.indexOf("const tx = toNewTx"));
+  const addBranch = submit.slice(submit.indexOf("const tx = toNewTx"));
+
+  it("calls onSave with the patch in edit mode, and never onSubmit there", () => {
+    expect(editBranch).toMatch(/figurePatchFrom\(formFields\(\), original\)/);
+    expect(editBranch).toMatch(/onSave\?\.\(patch\)/);
+    expect(editBranch).toMatch(/return;/);
+    expect(editBranch).not.toMatch(/onSubmit|toNewTx/);
+  });
+
+  it("does not clear the fields in edit mode", () => {
+    expect(editBranch).toContain("if (editing) {");  // an empty slice would pass vacuously
+    expect(editBranch).not.toMatch(/set[A-Z]\w*\(/);
+  });
+
+  it("still calls onSubmit with a NewTx on the add path, and clears afterwards", () => {
+    expect(addBranch).toMatch(/onSubmit\(tx\);/);
+    expect(addBranch).toMatch(/setQuantity\(""\)/);
+    expect(src).toMatch(/onSubmit: \(tx: NewTx\) => void;/);
+  });
+
+  it("types onSave to take a TxFigurePatch, so a NewTx cannot reach an edit", () => {
+    expect(src).toMatch(/onSave\?: \(patch: TxFigurePatch\) => void \| Promise<void>;/);
   });
 
   it("draws symbol, side, date and quote as field-classed spans, not inputs", () => {
@@ -50,10 +69,9 @@ describe("TxForm edit mode, as written", () => {
     expect(src).not.toMatch(/disabled[^>]*<input|<input[^>]*\bdisabled\b/);
   });
 
-  it("warns at the onSubmit boundary what the NewTx is not", () => {
-    expect(src).toMatch(/NOT the row/);
-    expect(src).toMatch(/assetType: "crypto"/);
-    expect(src).toMatch(/sourceSymbol: null/);
+  it("tells the screen to pass assetType from the row and to key the form by id", () => {
+    expect(src).toMatch(/MUST\s+also pass\s+`assetType`/);
+    expect(src).toMatch(/MUST key the form by the row's id/);
   });
 });
 
