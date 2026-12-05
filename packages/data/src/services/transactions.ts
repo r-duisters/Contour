@@ -180,6 +180,17 @@ export async function updateTransaction(
   });
 }
 
+/**
+ * One stored row, for a caller that must not reach the store itself — the GET
+ * route and `LocalClient` both come through here. An unknown id is a
+ * `NotFoundError`, so neither has to decide what a `null` means.
+ */
+export async function getTransaction(store: Store, id: string): Promise<Transaction> {
+  const row = await store.transactions.get(id);
+  if (!row) throw new NotFoundError(`no transaction ${id}`);
+  return row;
+}
+
 /** Same reasoning as updateTransaction: an unknown id is a 500 today, not a 404. */
 export function deleteTransaction(store: Store, id: string): Promise<void> {
   return store.transactions.remove(id);

@@ -296,6 +296,35 @@ export interface DataClient {
   listQuotes(asset: string): Promise<string[]>;
   /** @throws RequestFailedError — see the note above on delete and 500s. */
   deleteTransaction(id: string): Promise<void>;
+  /**
+   * One transaction as it is stored: the native figures, the currency they
+   * were typed in, the asset type. This is what an edit form loads.
+   *
+   * It is not what a screen draws. `getDisplayTransactions` is — each figure
+   * already converted into the display currency — and it deliberately carries
+   * no native figure, because a native figure on a row that is about to be
+   * drawn is an invitation to draw it, which is how a EUR 2,500 purchase once
+   * read EUR 2,661.76. This method is the one place the native figures may be
+   * read, so that rule can stand everywhere else. Do not draw these rows as
+   * money; `price` and `fee` here are USD.
+   *
+   * @throws NotFoundError when no transaction has that id.
+   */
+  getTransaction(id: string): Promise<TransactionDto>;
+  /**
+   * Correct the figures of a stored transaction — see `TxFigurePatch` for
+   * which, and why only those. The row's USD `price` and `fee` are reconverted
+   * from the new native figures at the rate on the row's own date, so the two
+   * sides of the row cannot disagree.
+   *
+   * Resolves to nothing: the screens refetch, and a returned row would be a
+   * second thing to keep in step with `getTransaction`.
+   *
+   * @throws NotFoundError when no transaction has that id.
+   * @throws RequestFailedError when no exchange rate can be had to convert
+   *   with — the row is left exactly as it was — or the figures are refused.
+   */
+  updateTransaction(id: string, patch: TxFigurePatch): Promise<void>;
 
   /* -------------------------------------------------------------- the money */
 
@@ -512,6 +541,7 @@ export type TransactionDto = {
   id: string;
   portfolioId: string;
   symbol: string;
+  assetType: "crypto" | "equity" | "cash";
   side: Side;
   quantity: number;
   price: number;
@@ -522,6 +552,8 @@ export type TransactionDto = {
   /** What the price was actually paid in; null when it was already USD. */
   nativeCurrency: string | null;
   nativePrice: number | null;
+  /** The fee in `nativeCurrency`, as typed; null when it was already USD. */
+  nativeFee: number | null;
   /** The security an `income` row is attributed to; null for every other side. */
   sourceSymbol: string | null;
 };

@@ -22,6 +22,7 @@ import type {
   RestoreResult,
   SettingsDto,
   TransactionDto,
+  TxFigurePatch,
   DisplayLedgerDto,
 } from "./data-client";
 
@@ -186,6 +187,23 @@ export function HttpClient(net: Net, baseUrl = ""): DataClient {
 
     deleteTransaction(id: string): Promise<void> {
       return sendVoid("DELETE", `/api/transactions/${id}`);
+    },
+
+    async getTransaction(id: string): Promise<TransactionDto> {
+      const d = await send<{ transaction: TransactionDto }>("GET", `/api/transactions/${id}`, {
+        subject: `transaction (${id})`,
+      });
+      return d.transaction;
+    },
+
+    async updateTransaction(id: string, patch: TxFigurePatch): Promise<void> {
+      // 404 is an unknown id; 503 is "no exchange rate", which falls to the
+      // default `RequestFailedError` with the route's own sentence.
+      await send<void>("PATCH", `/api/transactions/${id}`, {
+        body: patch,
+        subject: `transaction (${id})`,
+        discardBody: true,
+      });
     },
 
     /* -------------------------------------------------------------- the money */

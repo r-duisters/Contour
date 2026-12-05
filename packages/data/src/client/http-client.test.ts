@@ -51,6 +51,10 @@ function seededNet(): FakeNetInstance {
   let settingsWritten = false;
   // Same reason: alerts made in one case must not be visible to the next.
   const alertRows = new Map<string, AlertRow>();
+  // What was posted, so a read or a patch by id answers about a row that
+  // exists. A fake that answered one canned row whatever the id would let a
+  // client send the patch to the wrong place and still pass.
+  const txRows = new Map<string, Record<string, unknown>>();
 
   return FakeNet({
     "/api/markets": { board: { indices: [], up: [], down: [], largest: [], source: "test", at: 0 } },
@@ -128,15 +132,18 @@ function seededNet(): FakeNetInstance {
         // the fixture whatever it was sent would let a client drop a field on
         // the way out and still satisfy every assertion about it.
         const sent = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
-        return {
-          transaction: {
-            ...FIXTURE.newTransaction,
-            ...sent,
-            nativeCurrency: sent.nativeCurrency ?? null,
-            nativePrice: sent.nativePrice ?? null,
-            id: "t-new", portfolioId: id, note: null,
-          },
+        const row = {
+          ...FIXTURE.newTransaction,
+          assetType: "crypto",
+          ...sent,
+          nativeCurrency: sent.nativeCurrency ?? null,
+          nativePrice: sent.nativePrice ?? null,
+          nativeFee: sent.nativeFee ?? null,
+          sourceSymbol: sent.sourceSymbol ?? null,
+          id: `t-new-${txRows.size + 1}`, portfolioId: id, note: null,
         };
+        txRows.set(row.id, row);
+        return { transaction: row };
       }
       if (sub.startsWith("/export")) {
         if (missing) return notFound;
@@ -170,8 +177,19 @@ function seededNet(): FakeNetInstance {
       };
     },
     "/api/quotes/": { quotes: ["USDT", "EUR", "BTC"] },
-    "/api/transactions/": (url: string) =>
-      url.includes(GONE_TRANSACTION_ID) ? serverError : { ok: true },
+    "/api/transactions/": (url: string, init?: RequestInit) => {
+      const id = url.split("/api/transactions/")[1]!.split("?")[0]!;
+      if (method(init) === "DELETE") return id === GONE_TRANSACTION_ID ? serverError : { ok: true };
+      const row = txRows.get(id);
+      if (!row) return notFound;
+      if (method(init) === "PATCH") {
+        // The route converts at the row's rate; a row with no native currency
+        // was USD, a rate of one, which is the only case the contract uses.
+        const patch = JSON.parse(String(init?.body ?? "{}")) as { nativePrice?: number };
+        Object.assign(row, patch, patch.nativePrice !== undefined ? { price: patch.nativePrice } : {});
+      }
+      return { transaction: { ...row } };
+    },
     "/api/benchmark": {
       key: FIXTURE.benchmarkKey, label: "S&P 500",
       points: [{ t: FIXTURE.benchmarkFrom, index: 100 }], sameFlows: null,

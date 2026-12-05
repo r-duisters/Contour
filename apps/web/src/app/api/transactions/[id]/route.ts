@@ -1,10 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
 import { deps } from "@/lib/deps";
-import { deleteTransaction, updateTransaction } from "@/data/services/transactions";
+import { deleteTransaction, getTransaction, updateTransaction } from "@/data/services/transactions";
 import { NotFoundError, RequestFailedError } from "@/data/errors";
 import { serializeTx, TxPatch } from "../../portfolios/tx";
 
 export const dynamic = "force-dynamic";
+
+export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
+  const { id } = await ctx.params;
+  const { store } = deps();
+  try {
+    return NextResponse.json({ transaction: serializeTx(await getTransaction(store, id)) });
+  } catch (e) {
+    if (e instanceof NotFoundError) return NextResponse.json({ error: e.message }, { status: 404 });
+    throw e;
+  }
+}
 
 export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;

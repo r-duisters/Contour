@@ -33,6 +33,7 @@ import type {
   RestoreResult,
   SettingsDto,
   TransactionDto,
+  TxFigurePatch,
   DisplayLedgerDto,
 } from "@/data/client/data-client";
 
@@ -62,6 +63,7 @@ function toDto(t: Transaction): TransactionDto {
     id: t.id,
     portfolioId: t.portfolioId,
     symbol: t.symbol,
+    assetType: t.assetType,
     side: t.side,
     quantity: t.quantity,
     price: t.price,
@@ -70,6 +72,7 @@ function toDto(t: Transaction): TransactionDto {
     note: t.note,
     nativeCurrency: t.nativeCurrency,
     nativePrice: t.nativePrice,
+    nativeFee: t.nativeFee,
     sourceSymbol: t.sourceSymbol,
   };
 }
@@ -191,6 +194,14 @@ export function LocalClient(store: Store, net: Net): DataClient {
 
     async deleteTransaction(id: string): Promise<void> {
       await attempt(() => transactions.deleteTransaction(store, id));
+    },
+
+    async getTransaction(id: string): Promise<TransactionDto> {
+      return attempt(async () => toDto(await transactions.getTransaction(store, id)));
+    },
+
+    async updateTransaction(id: string, patch: TxFigurePatch): Promise<void> {
+      await attempt(() => transactions.updateTransaction(store, net, id, patch));
     },
 
     /* -------------------------------------------------------------- the money */

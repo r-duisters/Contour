@@ -318,6 +318,46 @@ export function runDataClientContract(
       expect(quotes).toContain("USDT");
     });
 
+    it("reads back a transaction's native figures by id", async () => {
+      // `getTransaction` is the stored row, for an edit form to load. The
+      // display ledger above deliberately carries no native figure; this is
+      // the one read that does, and the reason that rule can stand.
+      const client = makeClient();
+      const added = await client.addTransaction(PORTFOLIO_ID, {
+        ...FIXTURE.newTransaction,
+        nativeCurrency: "EUR", nativePrice: 2000, nativeFee: 10,
+      });
+      const tx = await client.getTransaction(added.id);
+      expect(tx.id).toBe(added.id);
+      expect(tx.nativeCurrency).toBe("EUR");
+      expect(tx.nativePrice).toBe(2000);
+      expect(tx.nativeFee).toBe(10);
+      expect(tx.assetType).toBe("crypto");
+    });
+
+    it("throws NotFoundError for an unknown transaction id", async () => {
+      await expect(makeClient().getTransaction("nope")).rejects.toBeInstanceOf(NotFoundError);
+    });
+
+    it("applies a figures patch and leaves the rest of the row alone", async () => {
+      // A USD row (no native currency), so the reconversion is at a rate of
+      // one and needs no exchange-rate feed. The conversion at a real rate is
+      // proved in `services/transactions.test.ts`.
+      const client = makeClient();
+      const added = await client.addTransaction(PORTFOLIO_ID, FIXTURE.newTransaction);
+      await expect(client.updateTransaction(added.id, { nativePrice: 39_000 })).resolves.toBeUndefined();
+      const tx = await client.getTransaction(added.id);
+      expect(tx.nativePrice).toBe(39_000);
+      expect(tx.price).toBe(39_000);
+      expect(tx).toMatchObject({
+        symbol: FIXTURE.newTransaction.symbol,
+        side: FIXTURE.newTransaction.side,
+        time: FIXTURE.newTransaction.time,
+        quantity: FIXTURE.newTransaction.quantity,
+        sourceSymbol: null,
+      });
+    });
+
     it("deletes a transaction", async () => {
       await expect(makeClient().deleteTransaction(TRANSACTION_ID)).resolves.toBeUndefined();
     });
