@@ -266,6 +266,15 @@ export interface DataClient {
 
   /* ---------------------------------------------------------- transactions */
 
+  /**
+   * The ledger as a person reads it: every `price` and `fee` already in the
+   * display currency, newest first. Draw this, never `getPortfolio`'s rows,
+   * where a figure is stored in USD and merely labelled with a currency.
+   * `getPortfolio` stays the stored truth for export, backup and round trips.
+   *
+   * @throws NotFoundError when no portfolio has that id.
+   */
+  getDisplayTransactions(portfolioId: string): Promise<DisplayLedgerDto>;
   /** @throws NotFoundError when no portfolio has that id. */
   addTransaction(portfolioId: string, tx: NewTransactionInput): Promise<TransactionDto>;
   /**
@@ -457,6 +466,35 @@ export type PortfolioDetail = {
   name: string;
   createdAt: string;
   transactions: TransactionDto[];
+};
+
+/**
+ * A portfolio's transactions with every money figure converted to `currency`.
+ *
+ * There is deliberately no `nativePrice` or `nativeCurrency`. A native figure
+ * sitting on a display row is an invitation to use it, which is how a EUR 2,500
+ * buy came to display as EUR 2,661.76. The conversion is done once, behind the
+ * seam, and a screen has nothing else to reach for.
+ */
+export type DisplayLedgerDto = {
+  currency: string;
+  transactions: DisplayTransactionDto[];
+};
+
+export type DisplayTransactionDto = {
+  id: string;
+  symbol: string;
+  assetType: "crypto" | "equity" | "cash";
+  side: Side;
+  quantity: number;
+  /** In the ledger's `currency`. */
+  price: number;
+  /** In the ledger's `currency`. */
+  fee: number;
+  /** ms since epoch. */
+  time: number;
+  /** The security an `income` row is attributed to; null for every other side. */
+  sourceSymbol: string | null;
 };
 
 export type TransactionDto = {

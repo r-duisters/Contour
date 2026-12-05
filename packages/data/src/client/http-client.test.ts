@@ -109,6 +109,21 @@ function seededNet(): FakeNetInstance {
       }
       if (sub.startsWith("/transactions")) {
         if (missing) return notFound;
+        if (method(init) === "GET") {
+          // The ledger, built from the fixture so it cannot drift from the
+          // assertions. FIXTURE.currency is USD, so these figures are the
+          // stored ones unchanged; the conversion is proved in ledger.test.ts.
+          return {
+            ledger: {
+              currency: FIXTURE.currency,
+              transactions: FIXTURE.transactions.map((t) => ({
+                id: t.id, symbol: t.symbol, assetType: "crypto", side: t.side,
+                quantity: t.quantity, price: t.price, fee: t.fee, time: t.time,
+                sourceSymbol: null,
+              })),
+            },
+          };
+        }
         // Echo what was posted, as the real route does. A fake that answered
         // the fixture whatever it was sent would let a client drop a field on
         // the way out and still satisfy every assertion about it.

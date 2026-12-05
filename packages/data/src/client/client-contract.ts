@@ -288,6 +288,31 @@ export function runDataClientContract(
       expect(tx.quantity).toBe(120);
     });
 
+    it("reads the ledger in the display currency, newest first", async () => {
+      // FIXTURE.currency is USD, so the conversion is the identity here and
+      // this case pins shape, order and the dropped native fields only. That
+      // the arithmetic is right (a EUR 2,500 buy reading EUR 2,500) is proved
+      // in `services/ledger.test.ts`, where the currency is EUR and the rates
+      // are scripted. A green contract is not a proved conversion.
+      const ledger = await makeClient().getDisplayTransactions(PORTFOLIO_ID);
+      expect(ledger.currency).toBe(FIXTURE.currency);
+      expect(ledger.transactions.map((t) => t.id)).toEqual([TRANSACTION_ID, "t-0"]);
+      const [newest, older] = ledger.transactions;
+      expect(newest).toMatchObject({
+        quantity: 0.5, price: 40_000, fee: 10, time: FIXTURE.transactions[0]!.time, side: "buy",
+      });
+      expect(older).toMatchObject({ quantity: 2, price: 2_000, fee: 4, side: "buy" });
+      // A display row carries no native figure to be mistaken for the real one.
+      expect(newest).not.toHaveProperty("nativePrice");
+      expect(newest).not.toHaveProperty("nativeCurrency");
+    });
+
+    it("throws NotFoundError when asked for the ledger of a portfolio that does not exist", async () => {
+      await expect(makeClient().getDisplayTransactions(MISSING_PORTFOLIO_ID)).rejects.toBeInstanceOf(
+        NotFoundError,
+      );
+    });
+
     it("lists the currencies an asset can be priced in", async () => {
       const quotes = await makeClient().listQuotes("ETH");
       expect(quotes).toContain("USDT");
