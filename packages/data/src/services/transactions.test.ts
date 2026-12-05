@@ -220,13 +220,34 @@ describe("updateTransaction", () => {
     expect(updated.side).toBe("income");
   });
 
-  it("stores a figure patch unconverted on a row with no native currency", async () => {
-    // A row whose figures were typed as USD has no `nativeCurrency` to convert
-    // from, so there is no rate to ask for and `price` keeps the USD figure it
-    // already had. The consequence is a real gap, recorded rather than hidden:
-    // a patch to `nativePrice` on such a row moves the native side and not the
-    // USD one, so whatever offers the edit must give the row a currency (a USD
-    // row converts at 1) instead of relying on this path.
+  it("moves both sides of a USD row at a rate of one, asking nobody", async () => {
+    // A null `nativeCurrency` means the figures were already USD, which is what
+    // every manual entry meant before the native fields existed. Skipping the
+    // conversion for such a row would write the new `nativePrice` and leave
+    // `price` at the old one — the two-sides-disagreeing row this service
+    // exists to prevent, arriving by the back door.
+    const { store, row } = await seeded({
+      price: 3000, fee: 2, nativeCurrency: null, nativePrice: 3000, nativeFee: 2,
+    });
+    const net = FakeNet({});   // any request at all throws
+
+    const priced = await updateTransaction(store, net, row.id, { nativePrice: 2750 });
+    expect(priced.nativePrice).toBe(2750);
+    expect(priced.price).toBe(2750);
+
+    const feed = await updateTransaction(store, net, row.id, { nativeFee: 5 });
+    expect(feed.nativeFee).toBe(5);
+    expect(feed.fee).toBe(5);
+    // Still the patched price: the second edit reconverted from the merged row,
+    // not from whatever the row held before the first one.
+    expect(feed.price).toBe(2750);
+
+    expect(net.calls).toHaveLength(0);
+  });
+
+  it("leaves price alone on a row that has no native figure at all", async () => {
+    // Nothing to convert *from*: a null `nativePrice` after the merge means the
+    // patch supplied none either, so the stored USD figures stand.
     const { store, row } = await seeded({ price: 3000, fee: 2, quantity: 2 });
     const net = FakeNet({});   // any request at all throws
 

@@ -105,16 +105,27 @@ export async function updateTransaction(
   };
   const merged = { ...row, ...figures };
 
-  // These two guards are `inUsd`'s, reproduced deliberately and exactly once:
-  // a cash row is worth one unit of itself, and a row with no native currency
-  // has nothing to convert from. `inUsd` above is the sibling they have to
-  // stay in step with — change one and read the other.
+  // A cash row is worth one unit of itself: EUR 120 is EUR 120, and its
+  // `nativePrice` of 1 is a statement of that, not a price to convert. This is
+  // `inUsd`'s guard, reproduced deliberately and exactly once — `inUsd` above
+  // is the sibling it has to stay in step with, so change one and read the other.
   if (merged.assetType === "cash") return store.transactions.update(id, figures);
-  if (merged.nativeCurrency === null || merged.nativePrice === null) {
-    return store.transactions.update(id, figures);
-  }
 
-  const rate = await usdRateOn(net, merged.nativeCurrency, Number(merged.time));
+  // No native figure at all: nothing to convert *from*, so `price` keeps what
+  // it has. `inUsd`'s second guard, and the only skip of the two — a null
+  // `nativeCurrency` is not one, see below.
+  if (merged.nativePrice === null) return store.transactions.update(id, figures);
+
+  // A null `nativeCurrency` means the figures were already USD, which is what
+  // every manual entry meant before the native fields existed. That is a rate
+  // of 1, not an excuse to skip the conversion: skipping it would write the new
+  // `nativePrice` and leave `price` at the old one, which is the row-whose-two-
+  // sides-disagree this whole function exists to prevent. Rate 1 asks nobody,
+  // so this path cannot fail and never refuses.
+  const rate =
+    merged.nativeCurrency === null
+      ? 1
+      : await usdRateOn(net, merged.nativeCurrency, Number(merged.time));
   if (rate === null) {
     throw new RequestFailedError(
       `no ${merged.nativeCurrency}/USD rate for ${new Date(Number(merged.time)).toISOString().slice(0, 10)}`,
