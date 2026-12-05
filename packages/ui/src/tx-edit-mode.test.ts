@@ -1,0 +1,81 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import type { TransactionDto } from "@/data/client/data-client";
+import { figurePatchFrom, txFieldsFrom } from "./tx-fields";
+
+/**
+ * `TxForm`'s edit mode, in this repo's idiom: `packages/ui` has no component
+ * tests and none is being added, so the wiring is checked by reading the
+ * source and the logic it leans on is checked as pure functions. This proves
+ * the code says these things, not that a browser does them; the form is
+ * clicked through by hand before the branch is offered.
+ */
+
+const src = readFileSync(new URL("./TxForm.tsx", import.meta.url), "utf8");
+
+describe("TxForm edit mode, as written", () => {
+  it("is edit mode exactly when `initial` is present", () => {
+    expect(src).toMatch(/const editing = initial !== undefined;/);
+  });
+
+  it("does not render the Trade/Cash picker while editing", () => {
+    // Load-bearing: figurePatchFrom is null when mode and row kind disagree,
+    // so a reachable picker would silently kill Save.
+    expect(src).toMatch(/const modePicker = !lockedSymbol && !editing && \(/);
+  });
+
+  it("says Save, with no Plus, when editing; Plus and Add otherwise", () => {
+    expect(src).toMatch(/editing\s*\?\s*<Button onClick=\{submit\} disabled=\{saveBlocked\}>Save<\/Button>/);
+    expect(src).toMatch(/:\s*<Button onClick=\{submit\}><Plus size=\{14\} aria-hidden \/>Add<\/Button>/);
+    expect(src.match(/<Plus\b/g)?.length).toBe(1);
+  });
+
+  it("binds the disabled state to figurePatchFrom returning null", () => {
+    expect(src).toMatch(/const saveBlocked = editing && \(!original \|\| figurePatchFrom\(formFields\(\), original\) === null\);/);
+  });
+
+  it("returns before clearing the fields when editing", () => {
+    const submit = src.slice(src.indexOf("function submit()"), src.indexOf("function formFields()"));
+    const guard = submit.indexOf("if (editing) return;");
+    expect(guard).toBeGreaterThan(-1);
+    expect(guard).toBeLessThan(submit.indexOf('setQuantity("")'));
+  });
+
+  it("draws symbol, side, date and quote as field-classed spans, not inputs", () => {
+    expect(src).toMatch(/const readOnly = \(text: string, mono = false\) => \(\s*<span className=\{`\$\{input\} text-neutral-400/);
+    expect(src).toMatch(/const symbolControl = editing \? readOnly\(/);
+    expect(src).toMatch(/const sideSelect = editing \? readOnly\(/);
+    expect(src).toMatch(/const quoteSelect = editing \? \(!isCash && readOnly\(/);
+    expect(src).toMatch(/const whenInput = editing \? readOnly\(/);
+    expect(src).not.toMatch(/disabled[^>]*<input|<input[^>]*\bdisabled\b/);
+  });
+
+  it("warns at the onSubmit boundary what the NewTx is not", () => {
+    expect(src).toMatch(/NOT the row/);
+    expect(src).toMatch(/assetType: "crypto"/);
+    expect(src).toMatch(/sourceSymbol: null/);
+  });
+});
+
+describe("what the Save button is bound to", () => {
+  const row: TransactionDto = {
+    id: "t1", portfolioId: "p1", symbol: "ETH", assetType: "crypto", side: "buy",
+    quantity: 2, price: 2000, fee: 1.5, time: Date.UTC(2024, 2, 1, 12),
+    note: null, nativeCurrency: "USDT", nativePrice: 2000, nativeFee: 1.5, sourceSymbol: null,
+  };
+  const when = "2024-03-01T12:00";
+
+  it("is null for an untouched row, so Save is disabled", () => {
+    expect(figurePatchFrom(txFieldsFrom(row, when), row)).toBeNull();
+  });
+
+  it("is non-null after one changed figure, so Save is enabled", () => {
+    const f = { ...txFieldsFrom(row, when), fee: "2" };
+    expect(figurePatchFrom(f, row)).toEqual({ nativeFee: 2 });
+  });
+
+  it("is null if the mode is forced against the row's kind", () => {
+    const f = { ...txFieldsFrom(row, when), mode: "cash" as const, quantity: "3" };
+    expect(figurePatchFrom(f, row)).toBeNull();
+  });
+});
