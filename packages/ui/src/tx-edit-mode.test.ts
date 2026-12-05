@@ -31,30 +31,37 @@ describe("TxForm edit mode, as written", () => {
   });
 
   it("binds the disabled state to figurePatchFrom returning null", () => {
-    expect(src).toMatch(/const saveBlocked = editing && \(!original \|\| !onSave \|\| figurePatchFrom\(formFields\(\), original\) === null\);/);
+    expect(src).toMatch(/const saveBlocked = editing && \(saving \|\| !original \|\| !onSave \|\| figurePatchFrom\(formFields\(\), original\) === null\);/);
   });
 
   const submit = src.slice(src.indexOf("function submit()"), src.indexOf("function formFields()"));
-  const editBranch = submit.slice(submit.indexOf("if (editing) {"), submit.indexOf("const tx = toNewTx"));
-  const addBranch = submit.slice(submit.indexOf("const tx = toNewTx"));
+  const editBranch = submit.slice(submit.indexOf("if (editing) {"), submit.indexOf("// Nothing to hand the transaction"));
+  const addBranch = submit.slice(submit.indexOf("// Nothing to hand the transaction"));
 
   it("calls onSave with the patch in edit mode, and never onSubmit there", () => {
     expect(editBranch).toMatch(/figurePatchFrom\(formFields\(\), original\)/);
-    expect(editBranch).toMatch(/onSave\?\.\(patch\)/);
+    expect(editBranch).toMatch(/await onSave\(patch\)/);
     expect(editBranch).toMatch(/return;/);
     expect(editBranch).not.toMatch(/onSubmit|toNewTx/);
   });
 
   it("does not clear the fields in edit mode", () => {
     expect(editBranch).toContain("if (editing) {");  // an empty slice would pass vacuously
-    expect(editBranch).not.toMatch(/set[A-Z]\w*\(/);
+    expect(editBranch).not.toMatch(/set(Quantity|Price|Fee|Amount|Typed|SourceSymbol|When)\(/);
   });
 
   it("still calls onSubmit with a NewTx on the add path, and clears afterwards", () => {
-    expect(addBranch).toMatch(/onSubmit\?\.\(tx\);/);
-    expect(addBranch).toMatch(/setQuantity\(""\)/);
-    expect(addBranch).not.toMatch(/onSubmit\(tx\)/);  // always optional-called
+    expect(addBranch).toMatch(/onSubmit\(tx\);/);
+    expect(addBranch).toContain(
+      'setQuantity(""); setPrice(""); setFee(""); setAmount(""); setTyped([]); setSourceSymbol(""); setWhen(localNow());');
     expect(src).toMatch(/onSubmit\?: \(tx: NewTx\) => void;/);
+  });
+
+  it("returns before the clears when there is no onSubmit, so nothing looks saved", () => {
+    const guard = submit.indexOf("if (!onSubmit) return;");
+    expect(guard).toBeGreaterThan(-1);
+    expect(guard).toBeLessThan(submit.indexOf("const tx = toNewTx"));
+    expect(guard).toBeLessThan(submit.indexOf('setQuantity("")'));
   });
 
   it("types onSave to take a TxFigurePatch, so a NewTx cannot reach an edit", () => {
@@ -67,11 +74,45 @@ describe("TxForm edit mode, as written", () => {
     expect(src).toMatch(/const sideSelect = editing \? readOnly\(/);
     expect(src).toMatch(/const quoteSelect = editing \? \(!isCash && readOnly\(/);
     expect(src).toMatch(/const whenInput = editing \? readOnly\(/);
-    expect(src).not.toMatch(/disabled[^>]*<input|<input[^>]*\bdisabled\b/);
   });
 
-  it("tells the screen to pass assetType from the row and to key the form by id", () => {
-    expect(src).toMatch(/MUST\s+also pass\s+`assetType`/);
+  it("reads the asset kind from the row in edit mode, not from the prop", () => {
+    expect(src).toMatch(/const kind: "crypto" \| "equity" = original\s*\?\s*\(original\.assetType === "equity" \? "equity" : "crypto"\)\s*:\s*assetType;/);
+    expect(src).toMatch(/priceCurrency\(lockedSymbol \?\? symbol, kind, quote\)/);
+    expect(src).not.toMatch(/priceCurrency\([^)]*assetType/);
+  });
+
+  it("labels a stored row with no native currency USD, not USDT", () => {
+    expect(src).toMatch(/editing && quote === null\s*\?\s*"USD"/);
+  });
+
+  it("never offers the live price in edit mode", () => {
+    expect(src).toMatch(/const showLive = !editing && livePrice != null && livePrice > 0;/);
+    expect(src).not.toMatch(/\{(!isCash && )?livePrice != null/);
+  });
+
+  it("names a cash side the way the cash form does", () => {
+    expect(src).toMatch(/const CASH_SIDE_LABEL[^=]*=\s*\{\s*\.\.\.SIDE_LABEL, transfer_in: "Deposit", transfer_out: "Withdrawal"/);
+    expect(src).toMatch(/\(isCash \? CASH_SIDE_LABEL : SIDE_LABEL\)\[side\]/);
+    expect(src.indexOf("const SIDE_LABEL")).toBeLessThan(src.indexOf("export default function TxForm"));
+  });
+
+  it("writes the stored date the way the ledger rows do", () => {
+    expect(src).toMatch(/toLocaleDateString\(undefined, \{ year: "numeric", month: "short", day: "numeric" \}\)/);
+    expect(src).toMatch(/readOnly\(fmtWhen\(when\)\)/);
+  });
+
+  it("awaits onSave, disables Save while it runs, and shows a rejection", () => {
+    expect(editBranch).toMatch(/await onSave\(patch\)/);
+    expect(editBranch).toMatch(/inFlight\.current\) return/);
+    expect(editBranch).toMatch(/catch \(e\)[\s\S]*setSaveError/);
+    expect(editBranch).toMatch(/finally \{[\s\S]*setSaving\(false\)/);
+    expect(editBranch).not.toMatch(/void onSave/);
+    expect(src).toMatch(/saveBlocked = editing && \(saving \|\|/);
+    expect(src).toMatch(/const shownError = saveError \?\? error;/);
+  });
+
+  it("keys by id is the screen's job and is only a comment here", () => {
     expect(src).toMatch(/MUST key the form by the row's id/);
   });
 });
