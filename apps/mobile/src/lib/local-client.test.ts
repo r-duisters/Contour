@@ -150,6 +150,11 @@ function seededNet(): Net {
       // prices for it and the "no data is not a missing record" case cannot be
       // reached at all.
       if (q.get("symbol")?.startsWith(FIXTURE.unknownSymbol)) return out;
+      // Nor does the euro: this world has no EUR/USD rate from any feed (the
+      // ECB route is unscripted too), which is what the contract's "cannot
+      // convert" case relies on. Without it the generator answers a euro rate
+      // of 40 000 and the edit succeeds.
+      if (q.get("symbol") === "EURUSDT") return out;
       for (let t = first; t <= last && out.length < limit; t += step) {
         const close = q.get("symbol")?.startsWith("ETH") ? 2_000 : 40_000;
         out.push([t, "0", "0", "0", String(close), "0", t + step - 1, "0", 0, "0", "0", "0"]);

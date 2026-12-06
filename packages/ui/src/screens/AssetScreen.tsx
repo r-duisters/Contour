@@ -13,7 +13,7 @@ import {
 import Sheet from "@/components/Sheet";
 import { assetOf, pricingPair } from "@/core/symbols";
 import { chartTheme, directionColors, roseOverPeriod } from "@/components/chart-theme";
-import { ArrowDown, ArrowLeft, ArrowUp, Bell, ChevronDown, ChevronLeft, ChevronRight, Plus, Trash2, TrendingDown, TrendingUp, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Bell, ChevronDown, ChevronLeft, ChevronRight, Plus, TrendingDown, TrendingUp, X } from "lucide-react";
 import CoinIcon from "@/components/CoinIcon";
 import { useDataClient } from "@/data/client/context";
 import {
@@ -35,6 +35,8 @@ import StaleNote from "@/components/StaleNote";
 import { usePrivacy } from "@/components/usePrivacy";
 import { useChartReadout } from "@/components/useChartReadout";
 import TxForm, { type NewTx } from "@/components/TxForm";
+import { datetimeLocalFrom, txFieldsFrom } from "@/components/tx-fields";
+import type { TransactionDto } from "@/data/client/data-client";
 import AssetInfoPanel from "@/components/AssetInfoPanel";
 import RangePicker from "@/components/RangePicker";
 import { RANGE_KEYS, changeWindowLabel, type RangeKey } from "@/lib/ranges";
@@ -261,17 +263,24 @@ export default function AssetScreen({
     return () => { cancelled = true; };
   }, [client, symbol, range, shownHolding, rangeReady, resolvedType]);
 
+  const [refreshFailed, setRefreshFailed] = useState(false);
+  const [lateError, setLateError] = useState<string | null>(null);
   const reload = useCallback(async () => {
     if (!portfolioId) return;
     const [detail, val] = await Promise.all([
       client.getDisplayTransactions(portfolioId).catch(() => null),
       client.getValuation(portfolioId).catch(() => null),
     ]);
-    setTxs((detail?.transactions ?? []).filter((t) => assetOf(t.symbol) === symbol));
+    // A failed fetch leaves the table as it was. Writing `[]` here drew "no
+    // transactions" over a holding that still has them, and the commonest
+    // cause is the rate feed being down, which is also what refuses an edit.
+    setRefreshFailed(detail === null);
+    if (detail) setTxs(detail.transactions.filter((t) => assetOf(t.symbol) === symbol));
     // The position and its cost move with every trade, so the tiles above the
     // table have to be refetched alongside it.
     const found: Holding | undefined = val?.holdings.find((h) => assetOf(h.symbol) === symbol);
-    if (found) setHolding(found);
+    // Absent means the last transaction is gone, as on first load.
+    if (val) setHolding(found ?? null);
     // The setters are listed because the React Compiler infers them and
     // refuses to optimise the component when the written list disagrees.
     // They are stable, so naming them costs nothing.
@@ -282,10 +291,46 @@ export default function AssetScreen({
   // as a while.
   useRefreshOnForeground(reload);
 
-  async function deleteTx(id: string) {
-    // The delete's own answer has never been read here: the reload below is
-    // what tells the user whether the row is gone.
-    await client.deleteTransaction(id).catch(() => {});
+  // The row being corrected. `editId` opens the sheet at once; `editRow` is
+  // the stored row once `getTransaction` answers. `editSeq` makes a late answer
+  // for a row the person has already left, or swapped for another, a no-op.
+  const [editId, setEditId] = useState<string | null>(null);
+  const [editRow, setEditRow] = useState<TransactionDto | null>(null);
+  const [editLoadError, setEditLoadError] = useState<string | null>(null);
+  // A correction that failed after its sheet had already been dismissed. The
+  // form it would have spoken to is gone, so it is said on the page instead.
+  const editSeq = useRef(0);
+  const openEdit = useCallback(async (id: string) => {
+    const seq = ++editSeq.current;
+    setEditId(id); setEditRow(null); setEditLoadError(null); setLateError(null);
+    try {
+      const row = await client.getTransaction(id);
+      if (seq === editSeq.current) setEditRow(row);
+    } catch (e) {
+      if (seq === editSeq.current) {
+        setEditLoadError(e instanceof Error && e.message ? e.message : "Could not open this transaction.");
+      }
+    }
+  }, [client]);
+  const closeEdit = useCallback(() => {
+    editSeq.current++;
+    setEditId(null); setEditRow(null); setEditLoadError(null);
+  }, []);
+
+  // Save and delete share one ending. `seq` is the sheet this tap belongs to:
+  // if the person has dismissed it, or opened another row, since, the result
+  // must not close or empty *that* sheet, and a failure has no form to land in.
+  async function runEdit(kind: "correction" | "deletion", op: () => Promise<void>) {
+    const seq = editSeq.current;
+    try {
+      await op();
+    } catch (e) {
+      // Still the same sheet: throw into its form, which shows it and stays open.
+      if (seq === editSeq.current) throw e;
+      setLateError(`A ${kind} ${kind === "correction" ? "did not save" : "did not go through"}: ${e instanceof Error && e.message ? e.message : "unknown error"}`);
+      return;
+    }
+    if (seq === editSeq.current) closeEdit();
     await reload();
   }
 
@@ -426,6 +471,39 @@ export default function AssetScreen({
               the same asset, differing by the exchange rate. */}
           <TxForm onSubmit={addTransaction} error={formError} lockedSymbol={symbol}
                   assetType={resolvedType} livePrice={nativeClose?.value ?? null} />
+        </div>
+      </Sheet>
+
+      {/*
+        Editing a row. The form is keyed by the row's id, and that is not
+        decoration: `TxForm` reads `initial` once per mount, so without the key
+        a second pencil would re-use the first row's seeded values and Save
+        would write them onto the second row. It is rendered from `editRow`,
+        the stored row `getTransaction` returned, not from the display row the
+        list drew, whose price is already converted.
+
+        Save and delete both close the sheet on success. Left open against a
+        stale `original`, the patch would still differ from it, Save would
+        re-enable, and a second tap would send a second PATCH. Neither catches:
+        a refusal (a missing exchange rate is the real one) throws into the
+        form, which shows it and stays open.
+      */}
+      <Sheet open={editId !== null} onClose={closeEdit} title="Edit transaction">
+        <div className="p-3">
+          {editRow ? (
+            <TxForm
+              key={editRow.id}
+              initial={txFieldsFrom(editRow, datetimeLocalFrom(editRow.time))}
+              original={editRow}
+              error={null}
+              onSave={(patch) => runEdit("correction", () => client.updateTransaction(editRow.id, patch))}
+              onDelete={() => runEdit("deletion", () => client.deleteTransaction(editRow.id))}
+            />
+          ) : editLoadError ? (
+            <p className="text-xs text-red-500">{editLoadError}</p>
+          ) : (
+            <p className="text-xs text-neutral-500">Loading…</p>
+          )}
         </div>
       </Sheet>
 
@@ -656,7 +734,15 @@ export default function AssetScreen({
                   You hold none of this. Add a transaction with + at the top to
                   start tracking it here.
                 </EmptyState>
-              : <TransactionTable txs={txs} onDelete={deleteTx} />}
+              : <>
+                  {lateError && <p role="alert" className="text-xs text-red-500 mb-2">{lateError}</p>}
+                  {refreshFailed && (
+                    <p className="text-xs text-amber-500 mb-2">
+                      Couldn&rsquo;t refresh. What is listed may be out of date.
+                    </p>
+                  )}
+                  <TransactionTable txs={txs} onEdit={openEdit} />
+                </>}
           </section>
         </>
       )}
@@ -701,7 +787,7 @@ function HeadFigure({
 }) {
   return (
     <div className="min-w-0">
-      <div className="text-[11px] text-neutral-500">{label}</div>
+      <div className="text-[11px] text-neutral-400">{label}</div>
       <div className="text-[22px] font-semibold tracking-tight tabular-nums truncate">{value}</div>
       {change && (
         <div className="flex items-baseline gap-1.5 text-xs mt-0.5">
@@ -873,7 +959,7 @@ function PriceChart({
           <div className="text-xl font-medium tabular-nums text-neutral-100">
             {fmtMoney(price.value)}
           </div>
-          <div className="text-[11px] text-neutral-500">
+          <div className="text-[11px] text-neutral-400">
             {price.at === null
               ? "now"
               : new Date(price.at).toLocaleDateString(undefined, {
@@ -909,7 +995,7 @@ function PriceChart({
  */
 const PER_PAGE = 10;
 
-function TransactionTable({ txs, onDelete }: { txs: Tx[]; onDelete: (id: string) => void }) {
+function TransactionTable({ txs, onEdit }: { txs: Tx[]; onEdit: (id: string) => void }) {
   const [newestFirst, setNewestFirst] = useState(true);
   const [page, setPage] = useState(0);
 
@@ -968,7 +1054,7 @@ function TransactionTable({ txs, onDelete }: { txs: Tx[]; onDelete: (id: string)
             time={tx.time}
             positionAfter={tx.positionAfter}
             realized={tx.realized}
-            onDelete={() => onDelete(tx.id)}
+            onEdit={() => onEdit(tx.id)}
           />
         ))}
       </ul>

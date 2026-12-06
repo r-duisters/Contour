@@ -145,6 +145,10 @@ export function MemoryStore(seed?: StoreSeed): Store {
         for (const tx of txs) insert(portfolioId, tx);
         return txs.length;
       },
+      async get(id: string): Promise<Transaction | null> {
+        const row = transactions.get(id);
+        return row ? { ...row } : null;
+      },
       async update(id: string, patch: TransactionPatch): Promise<Transaction> {
         const row = transactions.get(id);
         if (!row) throw new Error(`MemoryStore: no transaction ${id}`);

@@ -227,7 +227,7 @@ rendered in neither.
 | Body, rows | `text-sm` · row primary `text-base` |
 | Any figure in a column | add `tabular-nums` |
 | Labels, metadata | `text-xs` |
-| Sub-lines, chart annotations | `text-[11px]` |
+| Sub-lines, chart annotations | `text-[11px]`, in `text-neutral-400` |
 
 The sub-heading is the section heading stepped down twice — smaller and
 dimmer, with weight, case and tracking held constant. That is what makes it a
@@ -235,6 +235,17 @@ tier rather than a fourth idiom. It is for a heading *over a group*: "Best"
 and "Worst" inside "What made the money", "Headlines" in an asset panel. A
 small uppercase label *on a figure* is a different thing and keeps its own
 spelling — the ledger's row labels, the analyzer's severity line.
+
+**11px secondary text is `text-neutral-400`, and never `text-neutral-500` or
+`text-neutral-600`.** On `#0a0a0a`, `neutral-500` is 4.18:1 and `neutral-600` is
+2.53:1, both under the 4.5:1 WCAG AA minimum for text this small; `neutral-400`
+is 7.85:1. `neutral-500` stays the colour for 12px and larger labels, icons and
+sub-headings. A count badge inside a `neutral-500` button names `neutral-400`
+itself, since it would otherwise inherit the failing grey.
+`packages/ui/src/small-text-contrast.test.ts` enforces both greys, not only the
+one the app happened to use most: the `neutral-600` footnote was the
+worst-contrast small text in the app and a sweep looking for `neutral-500` alone
+walked straight past it.
 
 **Nothing below 11px.** A 10px control was drawn once and rejected: it fails
 on a 390px phone held at arm's length. This one is now enforced —
@@ -251,7 +262,7 @@ row at two densities, and the parts do not move between them:
 | Icon | `CoinIcon`, `size={40}` on a portfolio row, `size={20}` in a dense list |
 | Primary | `text-base font-medium truncate` (dense: `text-sm`) |
 | Figure | same size as the primary, plus `tabular-nums tracking-tight` |
-| Sub-line | `text-[11px] text-neutral-500 tabular-nums truncate` |
+| Sub-line | `text-[11px] text-neutral-400 tabular-nums truncate` |
 | Ticker, inside the sub-line | `font-mono tracking-wider` |
 | Change | `text-[11px]`, `text-green-500` or `text-red-500` |
 
@@ -277,11 +288,11 @@ The index strip's card, which is a row turned on its side:
 
 | Part | Class |
 |---|---|
-| Index name | `text-[11px] text-neutral-500 truncate` |
-| Price, coins only | `text-[11px] text-neutral-500 tabular-nums` |
+| Index name | `text-[11px] text-neutral-400 truncate` |
+| Price, coins only | `text-[11px] text-neutral-400 tabular-nums` |
 | Line | `Sparkline`, 34px, no axis |
 | Change | `text-xs tabular-nums`, green or red |
-| Window | `text-[11px] text-neutral-500` |
+| Window | `text-[11px] text-neutral-400` |
 
 An equity index carries no price: "S&P 500 7,674" is a level almost nobody
 reads, and the percentage is the whole message. A coin's price people do
@@ -424,6 +435,15 @@ differences before it was extracted.
   its behaviour: a range picker hides its rarer periods behind "More" on a
   phone, which would turn a page's other half into a setting. Two components,
   one look, and the guard allows exactly those two to spell it.
+- **Change chip** — the tinted percentage beside the portfolio's headline
+  change: `text-[13px] tabular-nums rounded px-1.5 py-0.5`, with
+  `text-green-500 bg-green-500/10` for a gain and `text-red-500 bg-red-500/10`
+  for a loss. It is a *rounded rectangle* (`rounded`, not `rounded-full`) so
+  it never reads as a `Segmented` pill or a `RangePicker` button; "pill" is
+  reserved for those. It is a label, not a control: it takes no tap and is used
+  only for the one percentage that qualifies a headline figure. A holding row's
+  percentage stays plain coloured text, undimmed — `opacity-70` took red-500
+  to about 3.0:1 on `#0a0a0a`, under the 4.5:1 minimum for small text.
 - **`CoinIcon`** — circular asset icon, proxied through `/api/icon` so no
   third party learns the holdings.
 - **`TxForm`** — add a transaction. `lockedSymbol` fixes the asset on a

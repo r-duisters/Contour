@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { priceCurrency, resolveTrade, toNewTx, type TradeInput } from "./tx-fields";
+import type { TransactionDto } from "@/data/client/data-client";
+import {
+  derivedField, figurePatchFrom, priceCurrency, resolveTrade, toNewTx, txFieldsFrom,
+  type TradeField, type TradeInput,
+} from "./tx-fields";
 
 describe("priceCurrency", () => {
   it("is the chosen quote for a coin", () => {
@@ -306,5 +310,131 @@ describe("toNewTx with an amount", () => {
   it("ignores an empty amount, so quantity and price are taken as typed", () => {
     const tx = toNewTx({ ...f, amount: "", quantity: "2", price: "2000" })!;
     expect(tx).toMatchObject({ quantity: 2, price: 2000 });
+  });
+});
+
+describe("editing a stored row", () => {
+  const W = "2026-12-05T14:10";
+  // Deliberately inconsistent: USD price 2700 against nativePrice 40525.5 and
+  // this quantity. A bug that reads `price` instead of `nativePrice` fails loudly
+  // against it. Do not "fix" the numbers.
+  const base: TransactionDto = {
+    id: "t1", portfolioId: "p1", symbol: "BTC", assetType: "crypto", side: "buy",
+    quantity: 0.06169212, price: 2700, fee: 2.7, time: Date.UTC(2026, 11, 5, 13, 10),
+    note: null, nativeCurrency: "EUR", nativePrice: 40525.5, nativeFee: 2.5, sourceSymbol: null,
+  };
+  const eurBuy = base;
+  const grant: TransactionDto = {
+    ...base, id: "t2", symbol: "ETH", side: "transfer_in", quantity: 3,
+    price: 0, fee: 0, nativePrice: 0, nativeFee: 0, nativeCurrency: null,
+  };
+  const dividend: TransactionDto = {
+    ...base, id: "t3", symbol: "EUR", assetType: "cash", side: "income", quantity: 120,
+    price: 0, fee: 0, nativeCurrency: "EUR", nativePrice: 1, nativeFee: 0, sourceSymbol: "ASML.AS",
+  };
+  const deposit: TransactionDto = { ...dividend, id: "t4", side: "transfer_in", sourceSymbol: null };
+
+  it("seeds a buy so the amount is the derived field", () => {
+    const f = txFieldsFrom(eurBuy, W);
+    expect(f.typed).toEqual(["quantity", "price"]);
+    expect(derivedField(f.typed!)).toBe("amount");
+    expect(f.amount).toBeUndefined();
+  });
+
+  it("seeds a sell the same way", () => {
+    expect(txFieldsFrom({ ...eurBuy, side: "sell" }, W).typed).toEqual(["quantity", "price"]);
+  });
+
+  it("round-trips a stored row untouched", () => {
+    const f = txFieldsFrom(eurBuy, W);
+    expect(figurePatchFrom(f, eurBuy)).toBeNull();
+    expect(toNewTx(f)!.quantity).toBe(eurBuy.quantity);
+    expect(toNewTx(f)!.nativePrice).toBe(eurBuy.nativePrice);
+  });
+
+  it("derives the quantity when only the amount is edited", () => {
+    const f = { ...txFieldsFrom(eurBuy, W), amount: "2500", typed: ["quantity", "price", "amount"] as TradeField[] };
+    expect(toNewTx(f)!.quantity).toBeCloseTo(2500 / eurBuy.nativePrice!, 8);
+  });
+
+  it("saves a corrected amount: editing only the amount yields a quantity patch, not null", () => {
+    // The fat-fingered figure is the flow this feature exists for. Were `typed`
+    // seeded empty, `amount` would be ignored and this would silently be null.
+    const seeded = txFieldsFrom(eurBuy, W);
+    const f = { ...seeded, amount: "2500", typed: [...seeded.typed!, "amount" as TradeField] };
+    const patch = figurePatchFrom(f, eurBuy)!;
+    expect(patch).not.toBeNull();
+    expect(Object.keys(patch)).toEqual(["quantity"]);
+    expect(patch.quantity).toBeCloseTo(2500 / eurBuy.nativePrice!, 8);
+  });
+
+  it("patches only what changed", () => {
+    expect(figurePatchFrom({ ...txFieldsFrom(eurBuy, W), fee: "40" }, eurBuy)).toEqual({ nativeFee: 40 });
+    expect(figurePatchFrom({ ...txFieldsFrom(eurBuy, W), price: "41000" }, eurBuy)).toEqual({ nativePrice: 41000 });
+    expect(figurePatchFrom({ ...txFieldsFrom(eurBuy, W), quantity: "0.07" }, eurBuy)).toEqual({ quantity: 0.07 });
+  });
+
+  it("seeds a zero-price transfer_in on the literal path and keeps it saveable", () => {
+    const f = txFieldsFrom(grant, W);
+    expect(f.typed).toEqual([]);
+    expect(toNewTx(f)).not.toBeNull();
+    expect(figurePatchFrom(f, grant)).toBeNull();
+  });
+
+  it("seeds a non-trade side on the literal path", () => {
+    expect(txFieldsFrom({ ...eurBuy, side: "transfer_out" }, W).typed).toEqual([]);
+  });
+
+  it("seeds a cash row in cash mode with the currency and no price", () => {
+    const f = txFieldsFrom(deposit, W);
+    expect(f).toMatchObject({ mode: "cash", currency: "EUR", price: "", typed: [] });
+  });
+
+  it("an income row's patch names the quantity and nothing else", () => {
+    const f = { ...txFieldsFrom(dividend, W), quantity: "150" };
+    const patch = figurePatchFrom(f, dividend)!;
+    expect(patch).toEqual({ quantity: 150 });
+    expect(figurePatchFrom(txFieldsFrom(dividend, W), dividend)).toBeNull();
+  });
+
+  it("seeds an income row with its source, so the form can show it", () => {
+    expect(txFieldsFrom(dividend, W).sourceSymbol).toBe("ASML.AS");
+  });
+
+  it("is null when the form no longer describes a transaction", () => {
+    expect(figurePatchFrom({ ...txFieldsFrom(eurBuy, W), quantity: "" }, eurBuy)).toBeNull();
+  });
+
+  it("rejects nothing it should carry: a patch never names an identity field", () => {
+    const f = { ...txFieldsFrom(eurBuy, W), symbol: "ETH", side: "sell" as const, fee: "40" };
+    expect(figurePatchFrom(f, eurBuy)).toEqual({ nativeFee: 40 });
+  });
+
+  it("an untouched row seeded at lower precision than stored yields no patch", () => {
+    const precise = { ...eurBuy, quantity: 0.123456789123, nativePrice: 1.0004, nativeFee: 0.12345 };
+    const f = txFieldsFrom(precise, W);
+    expect(f.price).toBe("1");
+    expect(figurePatchFrom(f, precise)).toBeNull();
+    // A fee-only save must not rewrite quantity or price with their rounded seeds.
+    expect(figurePatchFrom({ ...f, fee: "9" }, precise)).toEqual({ nativeFee: 9 });
+  });
+
+  it("a genuine edit below display precision still yields a patch", () => {
+    const precise = { ...eurBuy, nativePrice: 1.0004 };
+    const f = { ...txFieldsFrom(precise, W), price: "1.0009" };
+    expect(figurePatchFrom(f, precise)).toEqual({ nativePrice: 1.0009 });
+  });
+
+  it("refuses a patch whose mode disagrees with the row's kind", () => {
+    expect(figurePatchFrom({ ...txFieldsFrom(eurBuy, W), mode: "cash", currency: "EUR" }, eurBuy)).toBeNull();
+    expect(figurePatchFrom({ ...txFieldsFrom(deposit, W), mode: "trade" }, deposit)).toBeNull();
+  });
+
+  it("falls back to the USD figures for a row with no native ones", () => {
+    const usd = { ...eurBuy, nativeCurrency: null, nativePrice: null, nativeFee: null, price: 2700, fee: 2.7 };
+    const f = txFieldsFrom(usd, W);
+    expect(f).toMatchObject({ price: "2700", fee: "2.7" });
+    expect(figurePatchFrom(f, usd)).toBeNull();
+    expect(figurePatchFrom({ ...f, price: "2800" }, usd)).toEqual({ nativePrice: 2800 });
   });
 });

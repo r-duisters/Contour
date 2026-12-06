@@ -126,7 +126,7 @@ export default function ComparisonChart({
           </span>
         )}
       </div>
-      <p className="text-[11px] text-neutral-600 mt-1.5">
+      <p className="text-[11px] text-neutral-400 mt-1.5">
         {mode === "money"
           ? "Your actual value against the same deposits, made on the same days, put into the index instead. Timing counts."
           : "Both rebased to 100, deposits removed. Measures the picks, not the timing."}

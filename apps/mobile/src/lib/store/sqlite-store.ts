@@ -251,6 +251,10 @@ export function SqliteStore(db: DB): Store {
     },
 
     transactions: {
+      async get(id) {
+        const rows = await db.query<TxRow>(`SELECT ${TX_COLUMNS} FROM "Transaction" WHERE id = ?`, [id]);
+        return rows[0] ? toTransaction(rows[0]) : null;
+      },
       async add(portfolioId, tx) {
         const id = newId("tx");
         await db.run(
@@ -278,9 +282,9 @@ export function SqliteStore(db: DB): Store {
 
       async update(id, patch) {
         // Undefined means leave alone and null means set null — the same
-        // distinction Prisma draws, and the reason `TxPatch` strips its
-        // defaults. Building the SET list from the keys actually present is
-        // what preserves it.
+        // distinction Prisma draws, and the reason nothing above this may
+        // default a figure it was not sent. Building the SET list from the
+        // keys actually present is what preserves it.
         const sets: string[] = [];
         const values: unknown[] = [];
         for (const [key, value] of Object.entries(patch)) {

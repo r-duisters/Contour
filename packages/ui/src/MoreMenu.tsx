@@ -92,7 +92,7 @@ export default function MoreMenu({
                   <Icon size={16} aria-hidden className="text-neutral-500 shrink-0" />
                   <span className="min-w-0">
                     <span className="block text-sm truncate">{label}</span>
-                    {hint && <span className="block text-[11px] text-neutral-500 truncate">{hint}</span>}
+                    {hint && <span className="block text-[11px] text-neutral-400 truncate">{hint}</span>}
                   </span>
                 </Link>
               </li>

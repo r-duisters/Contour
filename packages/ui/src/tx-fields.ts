@@ -1,4 +1,6 @@
 import { currencyForTicker } from "@/core/equity";
+import { priceFieldValue } from "@/core/price-format";
+import type { TransactionDto, TxFigurePatch } from "@/data/client/data-client";
 
 /**
  * The transaction a form describes. It lives here rather than in `TxForm`
@@ -282,4 +284,95 @@ function toCashTx(f: TxFields): NewTx | null {
     nativeFee: 0,
     sourceSymbol: f.side === "income" && source ? source : null,
   };
+}
+
+/** A resolved quantity as a form value: eight places at most, never padded. */
+export function quantityFieldValue(n: number): string {
+  return n.toFixed(8).replace(/\.?0+$/, "");
+}
+
+/** A resolved amount as a form value. In a coin's own quote it can be 0.0034, so cents would print 0. */
+export const amountFieldValue = priceFieldValue;
+
+/**
+ * A stored row as form state, for editing it.
+ *
+ * A buy or sell seeds `typed` to quantity then price, which makes `amount` the
+ * derived field. That is deliberate and load-bearing: `keptFields` needs two
+ * distinct typed fields, and with none the form takes quantity and price
+ * literally and ignores `amount`, so a person who corrected only the amount
+ * would save the row unchanged. Seeded this way, typing an amount pushes it
+ * onto `typed`, the kept pair becomes price and amount, and the quantity is
+ * recomputed. `amount` itself stays undefined until then, so an untouched row
+ * is still taken literally.
+ *
+ * Every other side, and any row whose price is not positive (a grant carried
+ * in at nothing), seeds `typed` empty: `resolveTrade` refuses a non-positive
+ * figure, and the literal path is the one that can save such a row.
+ *
+ * `displayWhen` is the caller's `datetime-local` rendering of `tx.time`; no
+ * timezone work happens here, and no exchange rate: `nativePrice` is shown as
+ * stored and the USD price is the service's to derive.
+ */
+export function txFieldsFrom(tx: TransactionDto, displayWhen: string): TxFields {
+  const cash = tx.assetType === "cash";
+  const price = tx.nativePrice ?? tx.price;
+  const fee = tx.nativeFee ?? tx.fee;
+  const derivable = !cash && (tx.side === "buy" || tx.side === "sell") && price > 0;
+  return {
+    mode: cash ? "cash" : "trade",
+    symbol: tx.symbol,
+    side: tx.side,
+    quantity: quantityFieldValue(tx.quantity),
+    price: cash ? "" : priceFieldValue(price),
+    fee: cash || fee === 0 ? "" : priceFieldValue(fee),
+    when: displayWhen,
+    currency: cash ? tx.symbol : tx.nativeCurrency,
+    sourceSymbol: tx.sourceSymbol ?? "",
+    typed: derivable ? ["quantity", "price"] : [],
+  };
+}
+
+/**
+ * What changed between the form and the row it was seeded from, as the patch
+ * `updateTransaction` takes: only `quantity`, `nativePrice` and `nativeFee`,
+ * and only those that differ. Null when nothing does, or when the form does not
+ * describe a valid transaction.
+ *
+ * The figures are read through `toNewTx`, so a quantity derived from an edited
+ * amount is the one that is saved. They are compared with what the form was
+ * *seeded* with (`txFieldsFrom`), not with the stored row: the seed is rounded
+ * for display, so comparing with the row would call an untouched row edited,
+ * and a fee-only save would rewrite quantity and price with rounded values.
+ * Comparing with the seed also catches any real change, however small.
+ * (An amount edit derives quantity from the rounded seed price, off by at most
+ * ~1e-7 relative; inherent to the seeded-string design.)
+ *
+ * A cash or income row can only change its amount: the one key is `quantity`.
+ */
+export function figurePatchFrom(f: TxFields, original: TransactionDto): TxFigurePatch | null {
+  // toCashTx writes nativePrice 1 and nativeFee 0, which would rewrite a trade.
+  if ((f.mode === "cash") !== (original.assetType === "cash")) return null;
+  const next = toNewTx(f);
+  if (!next) return null;
+  const seed = txFieldsFrom(original, f.when);
+  const patch: TxFigurePatch = {};
+  if (next.quantity !== Number(seed.quantity)) patch.quantity = next.quantity;
+  if (original.assetType !== "cash") {
+    if (next.nativePrice !== Number(seed.price)) patch.nativePrice = next.nativePrice;
+    if (next.nativeFee !== Number(seed.fee)) patch.nativeFee = next.nativeFee;
+  }
+  return Object.keys(patch).length ? patch : null;
+}
+
+/**
+ * A `datetime-local` value for a stored time, in the device's own timezone.
+ * The edit form shows the date read-only, so this is only ever drawn, never
+ * saved; it exists so a screen need not own a second copy of the format
+ * `TxForm` already uses for "now".
+ */
+export function datetimeLocalFrom(ms: number): string {
+  const d = new Date(ms);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }

@@ -78,7 +78,7 @@ function IndexBody({ detail }: { detail: IndexDetail }) {
       <div className="flex items-start justify-between gap-3 mb-4">
         <div className="min-w-0">
           <h1 className="text-xl md:text-2xl font-semibold truncate">{meta.name}</h1>
-          <p className="text-[11px] text-neutral-500">
+          <p className="text-[11px] text-neutral-400">
             {[meta.exchange, meta.currency, meta.timezone].filter(Boolean).join(" · ")}
             {meta.since && <> · since {new Date(meta.since).getFullYear()}</>}
           </p>
@@ -100,7 +100,7 @@ function IndexBody({ detail }: { detail: IndexDetail }) {
             <span className={`text-xs tabular-nums ${up ? "text-green-500" : "text-red-500"}`}>
               {percent(changePct)}
             </span>
-            <span className="text-[11px] text-neutral-500">30d</span>
+            <span className="text-[11px] text-neutral-400">30d</span>
           </div>
         </div>
       )}
@@ -110,7 +110,7 @@ function IndexBody({ detail }: { detail: IndexDetail }) {
           <SubHeading className="mb-2">Its own year</SubHeading>
           <Band low={meta.yearLow} high={meta.yearHigh} at={meta.level} />
           {meta.dayLow !== null && meta.dayHigh !== null && (
-            <p className="text-[11px] text-neutral-500 mt-2 tabular-nums">
+            <p className="text-[11px] text-neutral-400 mt-2 tabular-nums">
               Today {level(meta.dayLow)} – {level(meta.dayHigh)}
             </p>
           )}
@@ -123,7 +123,7 @@ function IndexBody({ detail }: { detail: IndexDetail }) {
           {/* Said plainly rather than in a tooltip: the ranking is not live,
               and a reader who assumes it is would be reading a claim nobody
               made. */}
-          <span className="text-[11px] text-neutral-500">fixed list, priced live</span>
+          <span className="text-[11px] text-neutral-400">fixed list, priced live</span>
         </div>
         {constituents.length === 0 ? (
           <EmptyState>Could not price any members just now.</EmptyState>
@@ -141,7 +141,7 @@ function IndexBody({ detail }: { detail: IndexDetail }) {
                 >
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-medium truncate">{c.name}</span>
-                    <span className="block text-[11px] text-neutral-500 tabular-nums truncate">
+                    <span className="block text-[11px] text-neutral-400 tabular-nums truncate">
                       <span className="font-mono tracking-wider">{c.symbol}</span>
                       {c.currency && <> · {c.currency}</>}
                     </span>
@@ -182,7 +182,7 @@ function Band({ low, high, at }: { low: number; high: number; at: number }) {
           aria-hidden
         />
       </div>
-      <div className="flex justify-between text-[11px] text-neutral-500 tabular-nums mt-1.5">
+      <div className="flex justify-between text-[11px] text-neutral-400 tabular-nums mt-1.5">
         <span>{level(low)}</span>
         <span>{pos.toFixed(0)}% of the way up</span>
         <span>{level(high)}</span>

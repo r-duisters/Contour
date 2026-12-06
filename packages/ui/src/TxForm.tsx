@@ -1,19 +1,22 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Plus } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Plus, Trash2 } from "lucide-react";
 import SymbolPicker from "@/components/SymbolPicker";
 import { useDataClient } from "@/data/client/context";
 import {
-  derivedField, priceCurrency, resolveTrade, summaryLines, toNewTx,
-  type NewTx, type TradeField, type TxMode,
+  amountFieldValue, derivedField, figurePatchFrom, priceCurrency, quantityFieldValue, resolveTrade,
+  summaryLines, toNewTx,
+  type NewTx, type TradeField, type TxFields, type TxMode,
 } from "./tx-fields";
+import type { TransactionDto, TxFigurePatch } from "@/data/client/data-client";
 import Segmented from "./Segmented";
 import { DISPLAY_CURRENCIES, CURRENCY_NAMES } from "@/core/currencies";
 import { priceDigits, priceFieldValue } from "@/lib/price-format";
 import Button from "./Button";
 import { field } from "./field";
 import { quantity as formatQuantity } from "@/lib/display";
+import { CONFIRM_REVERT_MS, armedLabel, mayConfirm } from "./delete-confirm";
 
 export type { NewTx } from "./tx-fields";
 
@@ -24,13 +27,20 @@ function localNow(): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-/** A resolved quantity as a form value: eight places at most, never padded. */
-function quantityFieldValue(n: number): string {
-  return n.toFixed(8).replace(/\.?0+$/, "");
-}
+const SIDE_LABEL: Record<NewTx["side"], string> = {
+  buy: "Buy", sell: "Sell", transfer_in: "Transfer in", transfer_out: "Transfer out", income: "Income",
+};
+/** The cash form's own words for the same sides; its dropdown says Deposit. */
+const CASH_SIDE_LABEL: Record<NewTx["side"], string> = {
+  ...SIDE_LABEL, transfer_in: "Deposit", transfer_out: "Withdrawal",
+};
 
-/** A resolved amount as a form value. In a coin's own quote it can be 0.0034, so cents would print 0. */
-const amountFieldValue = priceFieldValue;
+/** A stored date the way the ledger rows write theirs. */
+function fmtWhen(when: string): string {
+  const d = new Date(when);
+  return Number.isNaN(d.getTime()) ? when
+    : d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+}
 
 /** A figure in the quote currency, which is not the display currency. */
 function fmtQuote(n: number): string {
@@ -54,49 +64,107 @@ function fmtQuote(n: number): string {
  * a euro deposit against Ethereum.
  */
 export default function TxForm({
-  onSubmit, error, lockedSymbol, livePrice, assetType = "crypto",
+  onSubmit, error, lockedSymbol, livePrice, assetType = "crypto", initial, original, onSave, onDelete,
 }: {
-  onSubmit: (tx: NewTx) => void;
+  /**
+   * The add path only. In edit mode this is never called: the form hands the
+   * screen a `TxFigurePatch` through `onSave` instead, because a `NewTx` is
+   * wrong for a stored row in two fields (`toNewTx` hardcodes `assetType:
+   * "crypto"` and `sourceSymbol: null`), and a dividend written back from one
+   * would become crypto with its payer erased.
+   */
+  onSubmit?: (tx: NewTx) => void;
   error: string | null;
   lockedSymbol?: string;
   livePrice?: number | null;
   /** Decides whether the price currency is a choice or the venue's. */
   assetType?: "crypto" | "equity";
+  /**
+   * Edit mode only: called with the figures that changed, and nothing else.
+   * Without it Save stays disabled, so an edit form cannot be mounted that
+   * quietly does nothing. The form awaits it: Save is disabled while it runs,
+   * and a rejection is shown in the form rather than left unhandled.
+   */
+  onSave?: (patch: TxFigurePatch) => void | Promise<void>;
+  /**
+   * A stored row as form state (`txFieldsFrom`). Its presence is what makes
+   * this edit mode: the button reads Save, the mode picker is gone, the fields
+   * keep their values after a submit, and what a figures-only patch cannot
+   * change (symbol, side, date, quote currency) is shown rather than offered.
+   * Read once, on mount: the screen MUST key the form by the row's id, or
+   * opening another row shows the first one's figures.
+   */
+  initial?: TxFields;
+  /**
+   * The row `initial` was seeded from; what the patch is judged against. In
+   * edit mode the form reads the asset kind from this row, not from the
+   * `assetType` prop.
+   */
+  original?: TransactionDto;
+  /**
+   * Edit mode only: delete the row. The form owns the confirmation (two taps,
+   * the second inert for the first 400ms) and awaits this, so a rejection is
+   * shown in the form, which stays open. Without it, or without `original`,
+   * no delete zone is drawn. The screen closes the form on success.
+   */
+  onDelete?: () => void | Promise<void>;
 }) {
+  const editing = initial !== undefined;
+  // An edit takes the kind from the row itself, so no screen can get it wrong.
+  const kind: "crypto" | "equity" = original
+    ? (original.assetType === "equity" ? "equity" : "crypto") : assetType;
+  const [saving, setSaving] = useState(false);
+  const inFlight = useRef(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  // Delete's own guard, separate from Save's: the two buttons are independent
+  // requests, but each must be unable to fire twice.
+  const [armed, setArmed] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const deleteInFlight = useRef(false);
+  const armedAt = useRef<number | null>(null);
   const client = useDataClient();
-  const [symbol, setSymbol] = useState(lockedSymbol ?? "BTC");
-  const [side, setSide] = useState<NewTx["side"]>("buy");
-  const [quantity, setQuantity] = useState("");
-  const [price, setPrice] = useState("");
-  const [fee, setFee] = useState("");
+  const [symbol, setSymbol] = useState(initial?.symbol ?? lockedSymbol ?? "BTC");
+  const [side, setSide] = useState<NewTx["side"]>(initial?.side ?? "buy");
+  const [quantity, setQuantity] = useState(initial?.quantity ?? "");
+  const [price, setPrice] = useState(initial?.price ?? "");
+  const [fee, setFee] = useState(initial?.fee ?? "");
   // What was spent or received. Checked by default: the figure a person quotes,
   // and the one an exchange confirms and a statement shows, is what left the bank.
-  const [amount, setAmount] = useState("");
-  const [feeIncluded, setFeeIncluded] = useState(true);
+  const [amount, setAmount] = useState(initial?.amount ?? "");
+  const [feeIncluded, setFeeIncluded] = useState(initial?.feeIncluded ?? true);
   // Edit order, oldest first, at most one entry per field. The two most recent
   // are what was typed; the other is derived (see `resolveTrade`).
-  const [typed, setTyped] = useState<TradeField[]>([]);
-  const [when, setWhen] = useState("");
-  const [quote, setQuote] = useState<string | null>(null);
+  const [typed, setTyped] = useState<TradeField[]>(initial?.typed ?? []);
+  const [when, setWhen] = useState(initial?.when ?? "");
+  const [quote, setQuote] = useState<string | null>(initial?.currency ?? null);
   const [quotes, setQuotes] = useState<string[]>([]);
-  const [mode, setMode] = useState<TxMode>("trade");
-  const [cashCurrency, setCashCurrency] = useState("EUR");
-  const [sourceSymbol, setSourceSymbol] = useState("");
+  const [mode, setMode] = useState<TxMode>(initial?.mode ?? "trade");
+  const [cashCurrency, setCashCurrency] = useState(initial?.mode === "cash" ? initial.currency ?? "EUR" : "EUR");
+  const [sourceSymbol, setSourceSymbol] = useState(initial?.sourceSymbol ?? "");
 
   // Which currencies this coin actually trades against. An equity has no
   // choice to offer, so it does not ask — and does not clear the list either:
   // the picker is drawn only for a coin, so a stale list is unreachable, and
   // clearing it would be a synchronous setState inside an effect.
   useEffect(() => {
-    if (assetType === "equity") return;
+    // An edit shows the quote it was saved with and cannot change it.
+    if (kind === "equity" || editing) return;
     let cancelled = false;
     client.listQuotes(lockedSymbol ?? symbol)
       .then((q) => { if (!cancelled) setQuotes(q); })
       .catch(() => { if (!cancelled) setQuotes([]); });
     return () => { cancelled = true; };
-  }, [client, assetType, lockedSymbol, symbol]);
+  }, [client, kind, editing, lockedSymbol, symbol]);
 
   useEffect(() => { if (lockedSymbol) setSymbol(lockedSymbol); }, [lockedSymbol]);
+
+  // "Tap again" goes back to rest on its own. The cleanup is what stops a
+  // revert firing after the sheet has closed, and a re-arm from stacking two.
+  useEffect(() => {
+    if (!armed) return;
+    const t = setTimeout(() => { armedAt.current = null; setArmed(false); }, CONFIRM_REVERT_MS);
+    return () => clearTimeout(t);
+  }, [armed]);
 
   // Filled after mount: a timestamp rendered on the server would not match the
   // client's, and it must be the phone's local time, not UTC.
@@ -108,18 +176,69 @@ export default function TxForm({
   // transfer spends nothing, and its price is a cost basis, not a payment.
   const rich = mode === "trade" && (side === "buy" || side === "sell");
 
-  function submit() {
-    const tx = toNewTx({
+  async function submit() {
+    if (editing) {
+      // An edit keeps what was typed: the screen closes the form on success,
+      // and blanking it here would show an empty form over a row that exists.
+      const patch = original ? figurePatchFrom(formFields(), original) : null;
+      if (!patch || !onSave || inFlight.current || deleteInFlight.current) return;
+      inFlight.current = true;
+      setSaving(true);
+      setSaveError(null);
+      try {
+        await onSave(patch);
+      } catch (e) {
+        setSaveError(e instanceof Error && e.message ? e.message : "Could not save.");
+      } finally {
+        inFlight.current = false;
+        setSaving(false);
+      }
+      return;
+    }
+    // Nothing to hand the transaction to: do nothing visible, rather than
+    // empty the form as though it had been saved.
+    if (!onSubmit) return;
+    const tx = toNewTx(formFields());
+    if (!tx) return;
+    onSubmit(tx);
+    setQuantity(""); setPrice(""); setFee(""); setAmount(""); setTyped([]); setSourceSymbol(""); setWhen(localNow());
+  }
+
+  async function tapDelete() {
+    if (!onDelete || deleteInFlight.current || inFlight.current) return;
+    if (!armed) {
+      armedAt.current = performance.now();
+      setSaveError(null);
+      setArmed(true);
+      return;
+    }
+    // Inert until the delay has passed: a double-tap's second half lands here.
+    // Checked against the clock rather than state, so it cannot be late.
+    if (!mayConfirm(armedAt.current, performance.now())) return;
+    deleteInFlight.current = true;
+    setDeleting(true);
+    try {
+      await onDelete();
+    } catch (e) {
+      setSaveError(e instanceof Error && e.message ? e.message : "Could not delete.");
+    } finally {
+      // Back to rest on failure too: a retry takes two deliberate taps again.
+      deleteInFlight.current = false;
+      armedAt.current = null;
+      setArmed(false);
+      setDeleting(false);
+    }
+  }
+
+  function formFields(): TxFields {
+    return {
       mode, symbol, side, quantity, price, fee, when,
       currency: mode === "cash" ? cashCurrency : currency,
       sourceSymbol,
       // Only a buy or a sell offers the amount; a stale one must not leak
       // into a transfer after the side is switched.
       amount: rich ? amount : "", feeIncluded, typed: rich ? typed : [],
-    });
-    if (!tx) return;
-    onSubmit(tx);
-    setQuantity(""); setPrice(""); setFee(""); setAmount(""); setTyped([]); setSourceSymbol(""); setWhen(localNow());
+    };
   }
 
   /**
@@ -148,7 +267,10 @@ export default function TxForm({
   const input = field();
   // A stored symbol is an asset now, so the quote cannot be read out of it —
   // it is chosen for a coin and fixed by the venue for a listed security.
-  const currency = priceCurrency(lockedSymbol ?? symbol, assetType, quote);
+  // A stored row with no native currency was already in USD (that is the rule
+  // the service follows), so an edit says so rather than guessing USDT.
+  const currency = editing && quote === null
+    ? "USD" : priceCurrency(lockedSymbol ?? symbol, kind, quote);
   const isCash = mode === "cash";
   const pricePlaceholder = `Price (${currency})`;
 
@@ -172,8 +294,18 @@ export default function TxForm({
   };
   const edit = (f: TradeField, set: (v: string) => void) => (e: { target: { value: string } }) =>
     record(f, set, e.target.value);
-  const addButton = <Button onClick={submit}><Plus size={14} aria-hidden />Add</Button>;
-  const symbolControl = isCash ? (
+  // Save is reachable only while something the patch can carry has changed.
+  // With no `original` there is nothing to judge against, so it stays off.
+  const saveBlocked = editing && (saving || deleting || !original || !onSave || figurePatchFrom(formFields(), original) === null);
+  const addButton = editing
+    ? <Button onClick={submit} disabled={saveBlocked}>Save</Button>
+    : <Button onClick={submit}><Plus size={14} aria-hidden />Add</Button>;
+  // Read-only the way `lockedSymbol` is drawn: a field-shaped span, not a
+  // disabled input, so it reads as a fact and not as a control that failed.
+  const readOnly = (text: string, mono = false) => (
+    <span className={`${input} text-neutral-400${mono ? " font-mono" : ""}`}>{text}</span>
+  );
+  const symbolControl = editing ? readOnly(isCash ? cashCurrency : symbol, true) : isCash ? (
     <select className={input} aria-label="Currency" value={cashCurrency}
             onChange={(e) => setCashCurrency(e.target.value)}>
       {DISPLAY_CURRENCIES.map((c) => (
@@ -185,7 +317,7 @@ export default function TxForm({
   ) : (
     <SymbolPicker className={`${input} uppercase w-28`} value={symbol} onChange={setSymbol} />
   );
-  const sideSelect = (
+  const sideSelect = editing ? readOnly((isCash ? CASH_SIDE_LABEL : SIDE_LABEL)[side]) : (
     <select className={input} value={side} onChange={(e) => changeSide(e.target.value as NewTx["side"])}>
       {isCash ? (
         <>
@@ -203,16 +335,20 @@ export default function TxForm({
       )}
     </select>
   );
-  const quoteSelect = !isCash && assetType === "crypto" && quotes.length > 0 && (
+  const quoteSelect = editing ? (!isCash && readOnly(currency, true)) : !isCash && kind === "crypto" && quotes.length > 0 && (
     <select className={input} aria-label="Price currency"
             value={currency} onChange={(e) => setQuote(e.target.value)}>
       {quotes.map((q) => <option key={q} value={q}>{q}</option>)}
     </select>
   );
-  const whenInput = (
+  const whenInput = editing ? readOnly(fmtWhen(when)) : (
     <input className={input} type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
   );
-  const modePicker = !lockedSymbol && (
+  // Absent in edit mode, and that is load-bearing. `figurePatchFrom` returns
+  // null whenever the form's mode disagrees with the row's kind, so a picker
+  // here would let a person switch it and see Save go dead with no reason
+  // given. Without the picker that disagreement cannot be reached.
+  const modePicker = !lockedSymbol && !editing && (
     <Segmented
       className="mb-3"
       value={mode}
@@ -220,7 +356,41 @@ export default function TxForm({
       options={[{ key: "trade", label: "Trade" }, { key: "cash", label: "Cash" }] as const}
     />
   );
-  const errorLine = error && <p className="text-xs text-red-500 mt-2">{error}</p>;
+  const shownError = saveError ?? error;
+  const errorLine = shownError && <p className="text-xs text-red-500 mt-2">{shownError}</p>;
+  // A destructive zone, edit mode only, below the fields and a rule. It names
+  // the row it would destroy, from the stored row and not the typed fields:
+  // a half-corrected quantity is not what gets deleted.
+  // The armed label carries the quantity, which privacy mode masks, and that
+  // is kept: an unmasked figure here would leak what the mode exists to hide.
+  // Masked for privacy, dated so it is still specific: the date is not
+  // sensitive, and it tells five BTC buys apart where "•••• BTC" cannot.
+  const armedText = original
+    ? armedLabel(formatQuantity(original.quantity), original.symbol, fmtWhen(new Date(original.time).toISOString()))
+    : "";
+  const deleteZone = editing && onDelete && original && (
+    <div className="mt-6 pt-4 border-t border-neutral-800">
+      <h3 className="text-sm font-medium">Delete this transaction</h3>
+      <p className="text-[11px] text-neutral-400 mt-0.5">This cannot be undone.</p>
+      <button
+        type="button"
+        onClick={tapDelete}
+        disabled={deleting || saving}
+        className={`mt-3 w-full min-h-11 px-3 rounded border text-sm inline-flex items-center justify-center gap-1.5 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500 ${
+          armed ? "border-red-500 bg-red-950/40 text-red-400" : "border-red-900 text-red-500"
+        }`}
+      >
+        <Trash2 size={14} aria-hidden />
+        {deleting ? "Deleting…" : armed ? armedText : "Delete transaction…"}
+      </button>
+      {/* Present before it changes, which is what makes a screen reader say it:
+          the button's own text changing on arming is often not re-announced,
+          and the second tap deletes. */}
+      <span className="sr-only" role="status" aria-live="polite">{armed && !deleting ? armedText : ""}</span>
+    </div>
+  );
+  // Never in edit mode: "Use X" would write today's price over a historical one.
+  const showLive = !editing && livePrice != null && livePrice > 0;
 
   if (rich) {
     // A deliberate layout rather than one wrapping row: the figure a person has
@@ -250,7 +420,7 @@ export default function TxForm({
           </div>
           {/* Deliberately not `money()`: it formats in the display currency and
               would print a USDT price with a euro sign. 11px is BRAND.md's floor. */}
-          {livePrice != null && livePrice > 0 && (
+          {showLive && (
             <button type="button" onClick={() => record("price", setPrice, priceFieldValue(livePrice))}
                     className="justify-self-start text-[11px] text-neutral-400 underline underline-offset-2">
               Use {fmtQuote(livePrice)}
@@ -272,7 +442,7 @@ export default function TxForm({
           // the quote currency the picker names; it is spelled out beside them.
           // The summary only adds up numbers just typed into the unmasked
           // fields above it, so masking the total would hide nothing.
-          <div className="mt-3 text-[11px] text-neutral-500 tabular-nums">
+          <div className="mt-3 text-[11px] text-neutral-400 tabular-nums">
             <p>
               {formatQuantity(resolved.quantity)} {(lockedSymbol ?? symbol).toUpperCase()} at{" "}
               {fmtQuote(resolved.price)} {currency}
@@ -286,6 +456,7 @@ export default function TxForm({
         )}
         <div className="mt-3">{addButton}</div>
         {errorLine}
+        {deleteZone}
       </div>
     );
   }
@@ -298,7 +469,8 @@ export default function TxForm({
         <input className={`${input} w-32`} value={quantity} onChange={(e) => setQuantity(e.target.value)}
                placeholder={isCash ? "Amount" : "Quantity"} inputMode="decimal" />
         {/* Only for income, and optional: bank interest is paid by nothing. */}
-        {isCash && side === "income" && (
+        {isCash && side === "income" && editing && sourceSymbol && readOnly(sourceSymbol, true)}
+        {isCash && side === "income" && !editing && (
           // `placeholder:normal-case` because `uppercase` applies to the
           // placeholder too, and "PAID BY (OPTIONAL)" shouts a hint that
           // BRAND.md wants in sentence case. Typed tickers still uppercase.
@@ -313,7 +485,7 @@ export default function TxForm({
           <input className={`${input} w-32`} value={price} onChange={(e) => setPrice(e.target.value)}
                  placeholder={pricePlaceholder} inputMode="decimal" />
         )}
-        {!isCash && livePrice != null && livePrice > 0 && (
+        {!isCash && showLive && (
           <button type="button" onClick={() => setPrice(priceFieldValue(livePrice))}
                   className="text-[11px] text-neutral-400 underline underline-offset-2">
             Use {fmtQuote(livePrice)}
@@ -327,6 +499,7 @@ export default function TxForm({
         {addButton}
       </div>
       {errorLine}
+      {deleteZone}
     </div>
   );
 }

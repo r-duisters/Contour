@@ -232,7 +232,7 @@ export default function MarketsScreen() {
                            rounded border border-neutral-800/60 text-xs text-neutral-500"
               >
                 More
-                <span className="rounded-full border border-neutral-800 px-1.5 text-[11px] tabular-nums">
+                <span className="rounded-full border border-neutral-800 px-1.5 text-[11px] text-neutral-400 tabular-nums">
                   {Math.min(PAGE, ranked.length - shown)}
                 </span>
                 <ChevronDown size={12} aria-hidden />
@@ -295,7 +295,7 @@ function IndexStrip({
         >
           {open ? "Less" : "More"}
           {!open && (
-            <span className="rounded-full border border-neutral-800 px-1.5 text-[11px] tabular-nums">
+            <span className="rounded-full border border-neutral-800 px-1.5 text-[11px] text-neutral-400 tabular-nums">
               {rest.length}
             </span>
           )}
@@ -330,11 +330,11 @@ function IndexCard({ index }: { index: IndexSeries }) {
   const inner = (
     <div className="rounded-lg border border-neutral-800/60 bg-neutral-900/40 px-2.5 pt-2 pb-1.5 min-w-0 h-full">
       <div className="flex items-baseline justify-between gap-1.5">
-        <span className="text-[11px] text-neutral-500 truncate">{index.label}</span>
+        <span className="text-[11px] text-neutral-400 truncate">{index.label}</span>
         {/* A price only where somebody reads one. "S&P 500 7,674" is a level
             almost nobody holds in their head; a coin's price they do. */}
         {index.price !== undefined && (
-          <span className="text-[11px] text-neutral-500 tabular-nums shrink-0">
+          <span className="text-[11px] text-neutral-400 tabular-nums shrink-0">
             {marketMoney(index.price)}
           </span>
         )}
@@ -344,7 +344,7 @@ function IndexCard({ index }: { index: IndexSeries }) {
         <span className={`text-xs tabular-nums ${up ? "text-green-500" : "text-red-500"}`}>
           {percent(index.changePct)}
         </span>
-        <span className="text-[11px] text-neutral-500">30d</span>
+        <span className="text-[11px] text-neutral-400">30d</span>
       </div>
     </div>
   );
@@ -393,7 +393,7 @@ function Rows({
             className="flex items-center gap-3 py-2.5"
           >
             {ranked && (
-              <span className="w-4 text-[11px] text-neutral-500 tabular-nums shrink-0">{i + 1}</span>
+              <span className="w-4 text-[11px] text-neutral-400 tabular-nums shrink-0">{i + 1}</span>
             )}
             <CoinIcon symbol={r.symbol} size={20} assetType={r.assetType} />
             {/*
@@ -412,7 +412,7 @@ function Rows({
               <span className="flex items-center gap-2">
                 <span className="text-sm font-medium truncate">{r.name ?? r.symbol}</span>
                 {held.has(baseOf(r.symbol)) && (
-                  <span className="text-[11px] uppercase tracking-wide text-neutral-500 shrink-0">Held</span>
+                  <span className="text-[11px] uppercase tracking-wide text-neutral-400 shrink-0">Held</span>
                 )}
               </span>
               {/* The ticker is only worth a line of its own when the name
@@ -420,7 +420,7 @@ function Rows({
                   name, so the primary is already the ticker and repeating it
                   underneath read as "PROM / PROM". */}
               {(r.name || (showCap && r.marketCap !== undefined)) && (
-                <span className="block text-[11px] text-neutral-500 tabular-nums truncate">
+                <span className="block text-[11px] text-neutral-400 tabular-nums truncate">
                   {r.name && <span className="font-mono tracking-wider">{r.symbol}</span>}
                   {showCap && r.marketCap !== undefined && (
                     <>{r.name ? " · " : ""}{marketCap(r.marketCap)}</>

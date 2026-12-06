@@ -164,6 +164,8 @@ export interface Store {
   transactions: {
     add(portfolioId: string, tx: NewTransaction): Promise<Transaction>;
     addMany(portfolioId: string, txs: NewTransaction[]): Promise<number>;
+    /** One row by id, or null if unknown; it exists so a service can convert a patch against the row it is patching. */
+    get(id: string): Promise<Transaction | null>;
     update(id: string, patch: TransactionPatch): Promise<Transaction>;
     remove(id: string): Promise<void>;
     /**

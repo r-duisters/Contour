@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Pencil } from "lucide-react";
+import { iconButton } from "./icon-button";
 import { money, quantity } from "@/lib/display";
 
 /**
@@ -37,7 +38,8 @@ export type TransactionRowProps = {
   realized: number | null;
   /** Shown only where the list mixes assets. */
   ticker?: string;
-  onDelete?: () => void;
+  /** Open the row for correcting. Offered on every row, cash and income included. */
+  onEdit?: () => void;
 };
 
 /** What a person calls it, rather than what the column is named. */
@@ -50,7 +52,7 @@ const VERB: Record<string, string> = {
 };
 
 export default function TransactionRow({
-  side, quantity: qty, price, fee, time, positionAfter, realized, ticker, onDelete,
+  side, quantity: qty, price, fee, time, positionAfter, realized, ticker, onEdit,
 }: TransactionRowProps) {
   const incoming = side === "buy" || side === "transfer_in" || side === "income";
   const Icon = incoming ? ArrowDownLeft : ArrowUpRight;
@@ -85,7 +87,7 @@ export default function TransactionRow({
           {VERB[side] ?? side.replace("_", " ")}
           {movesPosition && <> <span className="tabular-nums">{quantity(qty)}</span></>}
         </span>
-        <span className="block text-[11px] text-neutral-500 tabular-nums truncate">
+        <span className="block text-[11px] text-neutral-400 tabular-nums truncate">
           {new Date(time).toLocaleDateString(undefined, {
             year: "numeric", month: "short", day: "numeric",
           })}
@@ -108,24 +110,25 @@ export default function TransactionRow({
           )}
         </span>
         {movesPosition && (
-          <span className="block text-[11px] text-neutral-500 tabular-nums">
+          <span className="block text-[11px] text-neutral-400 tabular-nums">
             held {quantity(positionAfter)}
           </span>
         )}
       </span>
 
-      {onDelete && (
+      {/* Every row, whatever it is: if a row's figures can be stored, they can
+          be corrected. Not gated on side or asset kind.
+          The only control on the row, on purpose. Deleting lives inside the
+          edit form behind a two-tap confirmation: a destroy button beside
+          the one a person means to press, under a thumb, was the hazard. */}
+      {onEdit && (
         <button
-          onClick={onDelete}
-          aria-label="Delete transaction"
-          className="shrink-0 text-neutral-700 hover:text-red-500 md:opacity-0
-                     md:group-hover:opacity-100 transition-opacity"
+          onClick={onEdit}
+          aria-label="Edit transaction"
+          className={`${iconButton("sm")} md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100`}
         >
-          <span className="sr-only">Delete</span>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-               strokeWidth="2" strokeLinecap="round" aria-hidden>
-            <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" />
-          </svg>
+          <span className="sr-only">Edit</span>
+          <Pencil size={16} aria-hidden />
         </button>
       )}
     </li>
