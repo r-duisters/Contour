@@ -3,8 +3,14 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * 11px text on `neutral-500` is 4.18:1 on #0a0a0a, under the 4.5:1 minimum
- * (BRAND.md, "Type and numbers"). Source scanning, like icon-buttons.test.ts.
+ * 11px text on `neutral-500` is 4.18:1 on #0a0a0a and on `neutral-600` is
+ * 2.53:1, both under the 4.5:1 minimum (BRAND.md, "Type and numbers").
+ * `neutral-400` is 7.85:1. Source scanning, like icon-buttons.test.ts.
+ *
+ * Both greys are banned, not only the one the app happened to use most. The
+ * neutral-600 footnote was the worst-contrast small text in the app and was
+ * missed by a sweep that looked for neutral-500 alone — a test naming one
+ * failing token invites the next one in.
  */
 const SRC = __dirname;
 
@@ -28,10 +34,13 @@ describe("11px secondary text meets 4.5:1", () => {
     expect(small.some((x) => /text-neutral-400/.test(x.l))).toBe(true);
   });
 
-  it("no text-[11px] sits on text-neutral-500 on the same line", () => {
-    const bad = small.filter((x) => /text-neutral-500/.test(x.l)).map((x) => `${x.f}:${x.n}`);
-    expect(bad).toEqual([]);
-  });
+  it.each(["text-neutral-500", "text-neutral-600"])(
+    "no text-[11px] sits on %s on the same line",
+    (grey) => {
+      const bad = small.filter((x) => x.l.includes(grey)).map((x) => `${x.f}:${x.n}`);
+      expect(bad).toEqual([]);
+    },
+  );
 
   it("a count badge inside a neutral-500 control names its own colour", () => {
     const market = files.find((f) => f.p.endsWith("MarketsScreen.tsx"))!;

@@ -236,12 +236,16 @@ and "Worst" inside "What made the money", "Headlines" in an asset panel. A
 small uppercase label *on a figure* is a different thing and keeps its own
 spelling — the ledger's row labels, the analyzer's severity line.
 
-**11px secondary text is `text-neutral-400`, never `text-neutral-500`.**
-`neutral-500` on `#0a0a0a` is 4.18:1, under the 4.5:1 WCAG AA minimum for text
-this small; `neutral-400` is 7.85:1. `neutral-500` stays the colour for 12px and
-larger labels, icons and sub-headings. A count badge inside a `neutral-500`
-button names `neutral-400` itself, since it would otherwise inherit the failing
-grey. `packages/ui/src/small-text-contrast.test.ts` enforces it.
+**11px secondary text is `text-neutral-400`, and never `text-neutral-500` or
+`text-neutral-600`.** On `#0a0a0a`, `neutral-500` is 4.18:1 and `neutral-600` is
+2.53:1, both under the 4.5:1 WCAG AA minimum for text this small; `neutral-400`
+is 7.85:1. `neutral-500` stays the colour for 12px and larger labels, icons and
+sub-headings. A count badge inside a `neutral-500` button names `neutral-400`
+itself, since it would otherwise inherit the failing grey.
+`packages/ui/src/small-text-contrast.test.ts` enforces both greys, not only the
+one the app happened to use most: the `neutral-600` footnote was the
+worst-contrast small text in the app and a sweep looking for `neutral-500` alone
+walked straight past it.
 
 **Nothing below 11px.** A 10px control was drawn once and rejected: it fails
 on a 390px phone held at arm's length. This one is now enforced —
