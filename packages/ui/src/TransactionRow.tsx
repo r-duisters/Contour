@@ -87,7 +87,7 @@ export default function TransactionRow({
           {VERB[side] ?? side.replace("_", " ")}
           {movesPosition && <> <span className="tabular-nums">{quantity(qty)}</span></>}
         </span>
-        <span className="block text-[11px] text-neutral-500 tabular-nums truncate">
+        <span className="block text-[11px] text-neutral-400 tabular-nums truncate">
           {new Date(time).toLocaleDateString(undefined, {
             year: "numeric", month: "short", day: "numeric",
           })}
@@ -110,7 +110,7 @@ export default function TransactionRow({
           )}
         </span>
         {movesPosition && (
-          <span className="block text-[11px] text-neutral-500 tabular-nums">
+          <span className="block text-[11px] text-neutral-400 tabular-nums">
             held {quantity(positionAfter)}
           </span>
         )}

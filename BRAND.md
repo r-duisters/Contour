@@ -227,7 +227,7 @@ rendered in neither.
 | Body, rows | `text-sm` · row primary `text-base` |
 | Any figure in a column | add `tabular-nums` |
 | Labels, metadata | `text-xs` |
-| Sub-lines, chart annotations | `text-[11px]` |
+| Sub-lines, chart annotations | `text-[11px]`, in `text-neutral-400` |
 
 The sub-heading is the section heading stepped down twice — smaller and
 dimmer, with weight, case and tracking held constant. That is what makes it a
@@ -235,6 +235,13 @@ tier rather than a fourth idiom. It is for a heading *over a group*: "Best"
 and "Worst" inside "What made the money", "Headlines" in an asset panel. A
 small uppercase label *on a figure* is a different thing and keeps its own
 spelling — the ledger's row labels, the analyzer's severity line.
+
+**11px secondary text is `text-neutral-400`, never `text-neutral-500`.**
+`neutral-500` on `#0a0a0a` is 4.18:1, under the 4.5:1 WCAG AA minimum for text
+this small; `neutral-400` is 7.85:1. `neutral-500` stays the colour for 12px and
+larger labels, icons and sub-headings. A count badge inside a `neutral-500`
+button names `neutral-400` itself, since it would otherwise inherit the failing
+grey. `packages/ui/src/small-text-contrast.test.ts` enforces it.
 
 **Nothing below 11px.** A 10px control was drawn once and rejected: it fails
 on a 390px phone held at arm's length. This one is now enforced —
@@ -251,7 +258,7 @@ row at two densities, and the parts do not move between them:
 | Icon | `CoinIcon`, `size={40}` on a portfolio row, `size={20}` in a dense list |
 | Primary | `text-base font-medium truncate` (dense: `text-sm`) |
 | Figure | same size as the primary, plus `tabular-nums tracking-tight` |
-| Sub-line | `text-[11px] text-neutral-500 tabular-nums truncate` |
+| Sub-line | `text-[11px] text-neutral-400 tabular-nums truncate` |
 | Ticker, inside the sub-line | `font-mono tracking-wider` |
 | Change | `text-[11px]`, `text-green-500` or `text-red-500` |
 
@@ -277,11 +284,11 @@ The index strip's card, which is a row turned on its side:
 
 | Part | Class |
 |---|---|
-| Index name | `text-[11px] text-neutral-500 truncate` |
-| Price, coins only | `text-[11px] text-neutral-500 tabular-nums` |
+| Index name | `text-[11px] text-neutral-400 truncate` |
+| Price, coins only | `text-[11px] text-neutral-400 tabular-nums` |
 | Line | `Sparkline`, 34px, no axis |
 | Change | `text-xs tabular-nums`, green or red |
-| Window | `text-[11px] text-neutral-500` |
+| Window | `text-[11px] text-neutral-400` |
 
 An equity index carries no price: "S&P 500 7,674" is a level almost nobody
 reads, and the percentage is the whole message. A coin's price people do

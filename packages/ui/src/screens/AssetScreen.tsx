@@ -787,7 +787,7 @@ function HeadFigure({
 }) {
   return (
     <div className="min-w-0">
-      <div className="text-[11px] text-neutral-500">{label}</div>
+      <div className="text-[11px] text-neutral-400">{label}</div>
       <div className="text-[22px] font-semibold tracking-tight tabular-nums truncate">{value}</div>
       {change && (
         <div className="flex items-baseline gap-1.5 text-xs mt-0.5">
@@ -959,7 +959,7 @@ function PriceChart({
           <div className="text-xl font-medium tabular-nums text-neutral-100">
             {fmtMoney(price.value)}
           </div>
-          <div className="text-[11px] text-neutral-500">
+          <div className="text-[11px] text-neutral-400">
             {price.at === null
               ? "now"
               : new Date(price.at).toLocaleDateString(undefined, {

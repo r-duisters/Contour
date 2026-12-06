@@ -371,7 +371,7 @@ export default function TxForm({
   const deleteZone = editing && onDelete && original && (
     <div className="mt-6 pt-4 border-t border-neutral-800">
       <h3 className="text-sm font-medium">Delete this transaction</h3>
-      <p className="text-[11px] text-neutral-500 mt-0.5">This cannot be undone.</p>
+      <p className="text-[11px] text-neutral-400 mt-0.5">This cannot be undone.</p>
       <button
         type="button"
         onClick={tapDelete}
@@ -442,7 +442,7 @@ export default function TxForm({
           // the quote currency the picker names; it is spelled out beside them.
           // The summary only adds up numbers just typed into the unmasked
           // fields above it, so masking the total would hide nothing.
-          <div className="mt-3 text-[11px] text-neutral-500 tabular-nums">
+          <div className="mt-3 text-[11px] text-neutral-400 tabular-nums">
             <p>
               {formatQuantity(resolved.quantity)} {(lockedSymbol ?? symbol).toUpperCase()} at{" "}
               {fmtQuote(resolved.price)} {currency}
