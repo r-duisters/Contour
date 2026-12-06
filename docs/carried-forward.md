@@ -488,3 +488,39 @@ reaches 0 PineScript-derived files.
   to `store.transactions.addMany`, bypassing `inUsd`. The only producer is a
   hand-written POST. The asymmetry — add zeroes it, edit preserves it — is
   correct in each direction, so no code change; do not re-derive it.
+
+## Parked by the transaction-edit branch (2026-12-06)
+
+Four findings the whole-branch review raised and I parked deliberately. None
+corrupts data; each is recorded here because the branch's own ledger is deleted
+when it merges, and a parked finding nobody wrote down is just a forgotten one.
+
+- **`lateError` is drawn inside the "has transactions" branch.**
+  `AssetScreen.tsx` renders it in the `notHeld ? <EmptyState> : …` else-arm and
+  `LedgerScreen.tsx` inside `ledgerRows.length === 0 ? … : …`. Latent, not live:
+  no state reaches a late failure with an empty list, because a failed operation
+  leaves its row and the failure path skips the reload. Worth one line of `&&`
+  restructuring if either branch grows.
+- **`lateError` has no dismissal.** Cleared only by `openEdit`, so the sentence
+  stays until the next pencil tap. Arguably right — an unacknowledged failure
+  should persist — but it is the only error on these screens with no way out.
+- **The edit form seeds a USD fee into a native-currency field for one imported
+  shape.** `tx-fields.ts:322` reads `tx.nativeFee ?? tx.fee`, and
+  `delta-csv.ts:351` produces `nativeCurrency: "EUR"` with no `nativeFee` when
+  the fee was charged in a third asset (a Bitvavo EUR buy whose fee was taken in
+  BTC). Cosmetic only: retyping the same number yields no patch key, and a real
+  correction means the typed figure *is* native.
+- **A dismissed-then-reopened row can briefly show stale figures.**
+  `openEdit`'s `getTransaction` can resolve before an in-flight PATCH commits.
+  No corruption follows, and that is the design working rather than luck:
+  `updateTransaction` merges onto the row it reads from the store, not onto the
+  client's view, so a later fee-only save from a stale form still leaves a
+  newly-saved price intact. Display only.
+
+**Also measured, and now a written rule:** 11px text on `neutral-500` is 4.18:1
+and on `neutral-600` is 2.53:1, both under WCAG AA's 4.5:1 for text that size.
+Roy chose to lift all 22 sites to `neutral-400` (7.85:1) rather than fix one
+screen; `BRAND.md` carries the rule and
+`packages/ui/src/small-text-contrast.test.ts` enforces both greys. The change
+chip's red on its own `/10` tint is 4.88:1 — clearing the bar by 0.38, so a
+darker tint or a dimmer red would break it.
