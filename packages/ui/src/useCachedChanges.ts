@@ -16,22 +16,22 @@ import {
  * hour old is a stale picture; a change figure that is an hour old is a wrong
  * number. `changes-cache.ts` says why the ceiling is where it is.
  */
-export function useCachedChanges(portfolioId: string | null, range: RangeKey): {
+export function useCachedChanges(
+  portfolioId: string | null, range: RangeKey, asOf: number,
+): {
   cached: Record<string, number> | null;
   remember: (portfolioId: string, range: RangeKey, changes: Record<string, number>) => void;
 } {
-  // `readAt` is when the entry was read, and it is what the age is measured
-  // against — not the current render's clock. Reading the clock during a
-  // render is impure, which React's compiler refuses and the lint budget will
-  // not grow for; and the moment that matters is the one this hook exists for,
-  // the open or the switch of pair. The cost is that figures already on screen
-  // stay there past the ceiling if a refresh never answers, which is the
-  // behaviour `useCachedSeries` already has for a failed refresh and the same
-  // argument covers: a number that was true when the screen opened, with a
-  // request still trying, beats a row of blanks.
-  const [held, setHeld] = useState<
-    { id: string; range: RangeKey; hit: CachedChanges | null; readAt: number } | null
-  >(null);
+  // `asOf` comes from the caller rather than from a clock read here, and that
+  // is deliberate twice over. Reading the clock during a render is impure,
+  // which React's compiler refuses and the lint budget will not grow for; and
+  // stamping it once when the entry is *read* freezes the ceiling, which is
+  // worse than impure — it is wrong. A backgrounded screen is not unmounted,
+  // so a phone resumed the next morning never re-reads, and a failing refresh
+  // would leave yesterday's day change drawn as today's indefinitely. The
+  // caller stamps the moment it begins a refresh, so fifteen minutes is
+  // measured from the attempt.
+  const [held, setHeld] = useState<{ id: string; range: RangeKey; hit: CachedChanges | null } | null>(null);
 
   useEffect(() => {
     if (!portfolioId) return;
@@ -40,11 +40,7 @@ export function useCachedChanges(portfolioId: string | null, range: RangeKey): {
     // of scheduling a cascading one from inside the effect.
     queueMicrotask(() => {
       if (cancelled) return;
-      setHeld({
-        id: portfolioId, range,
-        hit: readCachedChanges(localStorage, portfolioId, range),
-        readAt: Date.now(),
-      });
+      setHeld({ id: portfolioId, range, hit: readCachedChanges(localStorage, portfolioId, range) });
     });
     return () => { cancelled = true; };
   }, [portfolioId, range]);
@@ -58,7 +54,7 @@ export function useCachedChanges(portfolioId: string | null, range: RangeKey): {
     writeCachedChanges(localStorage, id, r, changes, Date.now());
   }, []);
 
-  return { cached: heldChanges(held, portfolioId, range, held?.readAt ?? 0), remember };
+  return { cached: heldChanges(held, portfolioId, range, asOf), remember };
 }
 
 /**
@@ -68,14 +64,16 @@ export function useCachedChanges(portfolioId: string | null, range: RangeKey): {
  * there is no component test stack in this repository to make it through a
  * render. Both halves matter: the figures must have been read for the pair
  * being drawn *now* — a mismatch derives null rather than being cleared by a
- * second setState — and they must be young enough to still mean something.
+ * second setState — and they must be young enough, measured against `asOf`,
+ * to still mean something. `asOf` is the caller's stamp for "this is when I
+ * last tried to refresh", not a clock this function reads.
  */
 export function heldChanges(
   held: { id: string; range: RangeKey; hit: CachedChanges | null } | null,
   portfolioId: string | null,
   range: RangeKey,
-  now: number,
+  asOf: number,
 ): Record<string, number> | null {
   if (!held || !held.hit || held.id !== portfolioId || held.range !== range) return null;
-  return usableChanges(held.hit.at, now) ? held.hit.changes : null;
+  return usableChanges(held.hit.at, asOf) ? held.hit.changes : null;
 }

@@ -28,7 +28,7 @@ import type { DataClient } from "./data-client";
  * The caller passes the portfolio and range rather than reading them from
  * storage, because this package has no `localStorage` on a device and its
  * layer tests forbid reaching for one. `apps/mobile/src/app/providers.tsx`
- * reads the remembered pair and hands it over.
+ * reads the remembered range and takes the portfolio from `warmTarget`.
  */
 export async function warmPrices(
   client: DataClient, portfolioId: string, range: RangeKey,
@@ -37,4 +37,23 @@ export async function warmPrices(
     client.getValuation(portfolioId),
     client.getChanges(portfolioId, range),
   ]);
+}
+
+/**
+ * Which portfolio to warm: the one the portfolio screen will open.
+ *
+ * It has to be this and not the remembered one. `PortfolioScreen` selects
+ * `rows[0]` and never consults `KEYS.lastPortfolio` — only the ledger and the
+ * asset screens do — so warming the remembered portfolio on an install with
+ * more than one fetches a holding set the screen will not ask for. The
+ * valuation's cache is keyed by the exact set of symbols, so that is a clean
+ * miss: the screen still fills in, and the other portfolio's tickers were
+ * named to Binance and Yahoo, before the person authenticated, for nothing.
+ *
+ * Both stores list in `createdAt` order, so "first" is stable across a
+ * launch. If the screen's own rule ever changes, this is the other half of
+ * that change.
+ */
+export function warmTarget(portfolios: readonly { id: string }[]): string | null {
+  return portfolios[0]?.id ?? null;
 }

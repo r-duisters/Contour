@@ -14,7 +14,7 @@ import type { DataClient } from "@/data/client/data-client";
 // directly, which also makes it obvious which side of the seam a file is on.
 import { client } from "../lib/deps";
 import { attachCacheStore, flushCache } from "@/lib/cache";
-import { warmPrices } from "@/data/client/warm-prices";
+import { warmPrices, warmTarget } from "@/data/client/warm-prices";
 import { KEYS, readKey } from "@/lib/storage-keys";
 import { RANGE_KEYS, type RangeKey } from "@/lib/ranges";
 import { BREATH_DELAY_MS, SPLASH_DISC_PX } from "@/components/lock-timing";
@@ -88,9 +88,15 @@ export default function Providers({ children }: { children: ReactNode }) {
    * and the database open gates that. This hangs off the open for that reason
    * rather than off the first paint.
    *
+   * It warms the portfolio the screen will actually open — `warmTarget`, the
+   * first one listed — rather than the remembered one, which the portfolio
+   * screen does not read. Warming the wrong portfolio would be a clean cache
+   * miss *and* a set of tickers named before authentication for no benefit,
+   * which is the worse half. No portfolios means a first run, with nothing to
+   * warm.
+   *
    * Nothing is awaited and no result is kept — see `warmPrices`, which cannot
-   * reject. A wrong guess at the portfolio costs one wasted request; no
-   * remembered portfolio means a first run, where there is nothing to warm.
+   * reject.
    *
    * The ref is against React's development double-effect, which would
    * otherwise send the whole set twice on every launch in a dev build.
@@ -98,14 +104,20 @@ export default function Providers({ children }: { children: ReactNode }) {
   const warmed = useRef(false);
   useEffect(() => {
     if (!ready || warmed.current) return;
-    const portfolioId = readKey(KEYS.lastPortfolio);
-    if (!portfolioId) return;
     warmed.current = true;
     const stored = readKey(KEYS.rangePortfolio);
     const range = (RANGE_KEYS as readonly string[]).includes(stored ?? "")
       ? (stored as RangeKey)
       : "1d";
-    void warmPrices(ready, portfolioId, range);
+    ready.listPortfolios()
+      .then((rows) => {
+        const portfolioId = warmTarget(rows);
+        if (portfolioId) return warmPrices(ready, portfolioId, range);
+      })
+      // The listing is a local SQLite read and the warm cannot reject, but
+      // this is the launch path: the invariant is worth making structural
+      // rather than inherited from what the callees happen to do today.
+      .catch(() => {});
   }, [ready]);
 
   /*

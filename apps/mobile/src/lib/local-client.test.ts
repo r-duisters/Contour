@@ -13,7 +13,7 @@ import {
   TRANSACTION_ID,
   runDataClientContract,
 } from "@/data/client/client-contract";
-import { warmPrices } from "@/data/client/warm-prices";
+import { warmPrices, warmTarget } from "@/data/client/warm-prices";
 import { LocalClient } from "./local-client";
 
 /**
@@ -378,5 +378,20 @@ describe("warming the prices before anyone has authenticated", () => {
     await client.getValuation(PORTFOLIO_ID);
     await client.getChanges(PORTFOLIO_ID, "1d");
     expect(net.calls.length).toBe(after);
+  });
+});
+
+describe("which portfolio the warm aims at", () => {
+  beforeEach(() => invalidate());
+
+  it("warms the one the portfolio screen will open", async () => {
+    // PortfolioScreen selects `rows[0]` and never consults the remembered
+    // portfolio, so warming the remembered one fetches a holding set the
+    // screen will not ask for: a clean cache miss, and a portfolio's tickers
+    // named before authentication for no benefit at all.
+    const store = seededStore();
+    const rows = await store.portfolios.list();
+    expect(warmTarget(rows)).toBe(rows[0]!.id);
+    expect(warmTarget([])).toBeNull();
   });
 });

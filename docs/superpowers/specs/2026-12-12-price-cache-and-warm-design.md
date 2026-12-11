@@ -131,8 +131,18 @@ arriving without its age leaves the screen nothing to apply a maximum age with.
 
 - **`warmPrices(client, portfolioId, range)`** in `packages/data`: calls
   `getValuation` and `getChanges`, swallows every error, returns nothing. The
-  device reads `KEYS.lastPortfolio` and the stored range, both already
-  persisted, so it warms what will actually be asked for and does not guess.
+  device takes the range from the stored key and the portfolio from
+  `warmTarget` — the first one listed, which is what `PortfolioScreen`
+  selects.
+
+  *Corrected during implementation, 2026-12-12:* this said the device would
+  read `KEYS.lastPortfolio`, "so it warms what will actually be asked for and
+  does not guess". That was wrong, and the whole-branch review caught it. The
+  portfolio screen opens `rows[0]` and never reads the remembered portfolio —
+  only the ledger and asset screens do — so on an install with more than one
+  portfolio the warm would have fetched a holding set the screen never asks
+  for: a clean miss on a cache keyed by the exact symbol set, *and* a
+  portfolio's tickers named before authentication for no benefit.
 
 - **The test that proves the warm is worth having** runs `LocalClient` over
   `MemoryStore` + `FakeNet`: warm, then issue the screen's own two requests,

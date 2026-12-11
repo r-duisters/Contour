@@ -143,7 +143,13 @@ export default function PortfolioScreen() {
   // Opening the app should show last night's numbers instantly, then correct
   // them, rather than a spinner over an empty screen.
   const { cached, at: stale, remember } = useCachedValuation<Valuation>(selectedId);
-  const { cached: cachedChanges, remember: rememberChanges } = useCachedChanges(selectedId, range);
+  // When the figures below were last asked for. The remembered ones are drawn
+  // only if they are young relative to *this*, so a screen whose refreshes
+  // keep failing stops drawing them rather than showing them for ever.
+  const [changesAsOf, setChangesAsOf] = useState(0);
+  const {
+    cached: cachedChanges, remember: rememberChanges,
+  } = useCachedChanges(selectedId, range, changesAsOf);
   /**
    * When each holding was opened, from the ledger this screen already has.
    *
@@ -295,6 +301,7 @@ export default function PortfolioScreen() {
     if (!selectedId || !rangeReady || !primed) return;
     let cancelled = false;
     setAssetChanges(null);
+    setChangesAsOf(Date.now());
     client.getChanges(selectedId, range)
       .then((d) => {
         if (cancelled) return;
