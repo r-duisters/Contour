@@ -368,9 +368,30 @@ export async function changes(
   // an hour-aligned basis measures 24 to 25 hours, and these percentages sit
   // beside the ones that do not. It is also one request for every holding
   // instead of one each.
-  const dayStats = range === "1d"
-    ? await fetchDailyStats(net, symbols.filter((sy) => !equity.has(sy)).map(pricingPair))
-    : {};
+  /*
+   * The pairs this asks about are the ones `valuation` asks about, exactly.
+   *
+   * `fetchDailyStats` caches by the set it was handed, so a set that differs by
+   * one symbol is a second request for overlapping data — and the portfolio
+   * screen calls both services on every refresh. Two differences had to go:
+   * `valuation` now asks for every crypto pair the ledger mentions rather than
+   * only the held ones, and this drops the cash rows.
+   *
+   * Dropping cash is also the right answer on its own. `symbols` keeps cash
+   * deliberately — see above, a currency that is also a traded ticker must
+   * still be asked about — but a plain currency balance has no 24-hour crypto
+   * return, and sending `EUR` through `pricingPair` asked Binance about
+   * `EURUSDT` and then reported how the euro moved against the dollar as
+   * though it were the row's own change.
+   */
+  const dayStatPairs = [
+    ...new Set(
+      portfolio.transactions
+        .filter((t) => t.assetType !== "cash" && !equity.has(t.symbol))
+        .map((t) => pricingPair(t.symbol)),
+    ),
+  ];
+  const dayStats = range === "1d" ? await fetchDailyStats(net, dayStatPairs) : {};
 
   const results = await Promise.allSettled(
     symbols.map(async (symbol): Promise<[string, number] | null> => {
