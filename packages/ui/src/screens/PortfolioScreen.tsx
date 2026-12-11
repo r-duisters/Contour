@@ -26,6 +26,7 @@ import RangePicker from "@/components/RangePicker";
 import { usePrivacy } from "@/components/usePrivacy";
 import { useCachedValuation } from "@/components/useCachedValuation";
 import { useCachedSeries } from "@/components/useCachedSeries";
+import { useCachedChanges } from "@/components/useCachedChanges";
 import { pruneRememberedPortfolio } from "@/lib/valuation-cache";
 import StaleNote from "@/components/StaleNote";
 import { RANGE_KEYS, type RangeKey } from "@/lib/ranges";
@@ -111,7 +112,10 @@ export default function PortfolioScreen() {
     KEYS.rangePortfolio, "1d", RANGE_KEYS,
   );
   const [rangeChange, setRangeChange] = useState<{ abs: number; pct: number | null } | null>(null);
-  const [assetChanges, setAssetChanges] = useState<Record<string, number>>({});
+  // Null means "no fresh answer yet", which `{}` cannot: a portfolio whose
+  // period changes are all unavailable answers with an empty map, and that is
+  // a fresh answer the remembered figures must not override.
+  const [assetChanges, setAssetChanges] = useState<Record<string, number> | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [sortKey, setSortKey] = useState<SortKey>("value");
   const [showClosed, setShowClosed] = useState(false);
@@ -139,6 +143,7 @@ export default function PortfolioScreen() {
   // Opening the app should show last night's numbers instantly, then correct
   // them, rather than a spinner over an empty screen.
   const { cached, at: stale, remember } = useCachedValuation<Valuation>(selectedId);
+  const { cached: cachedChanges, remember: rememberChanges } = useCachedChanges(selectedId, range);
   /**
    * When each holding was opened, from the ledger this screen already has.
    *
@@ -164,6 +169,10 @@ export default function PortfolioScreen() {
   // arrived yet, and holding the same figures in two places is how the two
   // disagree.
   const shown = valuation ?? cached;
+  // The fresh figures if they have arrived, the remembered ones while they
+  // have not, and nothing if those are absent or too old to mean anything.
+  // The same shape as `shown` above, for the same reason.
+  const changesShown = assetChanges ?? cachedChanges ?? {};
 
   const loadSelected = useCallback(async () => {
     if (!selectedId) { setTransactions([]); setValuation(null); setSeries(null); return; }
@@ -285,14 +294,19 @@ export default function PortfolioScreen() {
   useEffect(() => {
     if (!selectedId || !rangeReady || !primed) return;
     let cancelled = false;
-    setAssetChanges({});
+    setAssetChanges(null);
     client.getChanges(selectedId, range)
-      .then((d) => { if (!cancelled) setAssetChanges(d.changes); })
-      // Silent: the rows already reset to {} above, and a missing period
-      // change is not worth an error beside real prices.
+      .then((d) => {
+        if (cancelled) return;
+        setAssetChanges(d.changes);
+        rememberChanges(selectedId, range, d.changes);
+      })
+      // Silent: a missing period change is not worth an error beside real
+      // prices, and the rows fall back to the figures they were showing
+      // rather than to nothing.
       .catch(() => {});
     return () => { cancelled = true; };
-  }, [client, selectedId, range, rangeReady, primed]);
+  }, [client, selectedId, range, rangeReady, primed, rememberChanges]);
 
   const allHoldings = shown?.holdings ?? [];
   // A closed position has nothing left to decide about; it belongs in history,
@@ -484,7 +498,7 @@ export default function PortfolioScreen() {
               <ul className="space-y-7 mb-8">
                 {visibleHoldings.map((h) => {
                   const share = totalValue > 0 && h.value !== null ? (h.value / totalValue) * 100 : null;
-                  const periodChange = assetChanges[h.symbol];
+                  const periodChange = changesShown[h.symbol];
                   // Withheld where the window opened before this holding did:
                   // the same false statement the asset page made, one row per
                   // holding. `heldSince` comes from the ledger already loaded
