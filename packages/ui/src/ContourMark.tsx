@@ -14,14 +14,36 @@
  * SVG: an HTML transform composites on the GPU, where scaling the SVG circle
  * directly is drawn on the CPU each frame and reads as jank.
  *
+ * `breathDelayMs` holds it off. A surface where the mark *arrives* — the lock's
+ * entrance, and the splash the lock cuts over — needs the mark still and fully
+ * opaque until it has landed, or the breath is at an arbitrary phase on the one
+ * frame that is supposed to match the picture before it. `BREATH_DELAY_MS` in
+ * `lock-timing.ts` is that moment and carries the measurements. A surface where
+ * the mark simply sits (login, setup, the device's first run) passes nothing
+ * and breathes from mount, which is right: there is no arrival to wait for.
+ *
  * This component is the bare mark. The blue tile or disc that carries it is
  * added by each consumer (top bar, login, lock), never here — so the margin
  * baked into the viewBox is margin every consumer inherits and none can undo.
  * It is set to fill 70%; see the note on the viewBox below.
  */
-export default function ContourMark({ size = 48, breathing = false }: { size?: number; breathing?: boolean }) {
+export default function ContourMark({
+  size = 48,
+  breathing = false,
+  breathDelayMs = 0,
+}: { size?: number; breathing?: boolean; breathDelayMs?: number }) {
   return (
-    <div className={breathing ? "breath shrink-0" : "shrink-0"} style={{ width: size, height: size }}>
+    <div
+      className={breathing ? "breath shrink-0" : "shrink-0"}
+      style={{
+        width: size,
+        height: size,
+        // Only when there is one, so the common case emits no inline style at
+        // all. Under `prefers-reduced-motion` the animation is `none` and the
+        // delay is moot, which is why it is safe to set unconditionally here.
+        ...(breathing && breathDelayMs > 0 ? { animationDelay: `${breathDelayMs}ms` } : {}),
+      }}
+    >
       <svg
         width={size}
         height={size}

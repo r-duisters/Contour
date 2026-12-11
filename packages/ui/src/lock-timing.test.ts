@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  ARRIVAL_MS,
+  BREATH_DELAY_MS,
   LOCK_DISC_PX,
   MIN_SPLASH_MS,
   SETTLE_SCALE,
@@ -8,6 +10,7 @@ import {
   SETTLE_MS,
   TITLE_DELAY_MS,
   remainingSplash,
+  splashFloor,
 } from "./lock-timing";
 
 describe("remainingSplash", () => {
@@ -77,5 +80,59 @@ describe("the entrance's geometry", () => {
   it("has nothing left to shrink, because every picture is one size", () => {
     expect(SPLASH_DISC_PX).toBe(LOCK_DISC_PX);
     expect(SETTLE_SCALE).toBe(1);
+  });
+});
+
+/**
+ * What `prefers-reduced-motion` is owed.
+ *
+ * The wait exists for two reasons, and only one of them survives the
+ * preference: the sheet must not arrive over a mark still in flight, and the
+ * app should say who it is before the system takes the screen. With the
+ * animations off there is no flight — `.lock-anim` and `.breath` are both
+ * `animation: none` — so the first reason is vacuous and the whole 1,120ms
+ * was a person staring at a finished, static screen. Which is the worst of
+ * both: none of the motion, all of the delay.
+ */
+describe("reduced motion", () => {
+  it("does not hold the screen for an animation it is not playing", () => {
+    expect(splashFloor(true)).toBeLessThan(splashFloor(false));
+  });
+
+  it("keeps the hold that makes a splash read as a splash, and nothing else", () => {
+    // `SETTLE_DELAY_MS` rather than a new number: it is already defined as the
+    // beat long enough to be a splash rather than a start gun, and it is what
+    // is left of the entrance once the travel is removed.
+    expect(splashFloor(true)).toBe(SETTLE_DELAY_MS);
+  });
+
+  it("owes the full entrance when motion is allowed", () => {
+    expect(splashFloor(false)).toBe(MIN_SPLASH_MS);
+  });
+
+  it("shortens the wait that is actually served", () => {
+    expect(remainingSplash(1_000, 1_000, splashFloor(true))).toBe(SETTLE_DELAY_MS);
+  });
+});
+
+/**
+ * The breath cannot run while the mark is travelling.
+ *
+ * `breathe` is a 2.6s loop that dilates the mark to 1.09 and drops it to 0.72
+ * opacity at its midpoint, and it used to start at mount — so at the 1,120ms
+ * the travel ends it was 86% of the way into its first half. Eased, that put
+ * the mark at about 1.086 scale and 0.73 opacity on the exact frame the
+ * entrance treats as its full stop, and it then deflated underneath the title
+ * fading in. Nothing chose that; two clocks started together and never looked
+ * at each other.
+ */
+describe("the breath waits for the mark to land", () => {
+  it("never breathes while the mark is in flight", () => {
+    expect(BREATH_DELAY_MS).toBeGreaterThanOrEqual(SETTLE_DELAY_MS + SETTLE_MS);
+  });
+
+  it("starts at the arrival, with the title", () => {
+    expect(BREATH_DELAY_MS).toBe(ARRIVAL_MS);
+    expect(TITLE_DELAY_MS).toBe(ARRIVAL_MS);
   });
 });

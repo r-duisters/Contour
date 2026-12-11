@@ -10,8 +10,10 @@ import {
   SETTLE_SCALE,
   SETTLE_DELAY_MS,
   SETTLE_MS,
+  BREATH_DELAY_MS,
   TITLE_DELAY_MS,
   TITLE_MS,
+  splashFloor,
   remainingSplash,
 } from "./lock-timing";
 
@@ -65,6 +67,19 @@ type State = "checking" | "splash" | "unavailable" | "locked" | "prompting" | "o
  * stating so the lock is not mistaken for data protection by someone deciding
  * whether the rest of it matters.
  */
+/**
+ * Whether this person has asked for less movement.
+ *
+ * Read at the moment it is needed rather than subscribed to: the only consumer
+ * is the launch, which is over in a second, and a preference changed mid-launch
+ * is not a case worth a listener. `matchMedia` is absent in a non-browser
+ * render, where the honest answer is "no preference expressed".
+ */
+function prefersReducedMotion(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
 export default function BiometricLock({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<State>("checking");
   const [error, setError] = useState<string | null>(null);
@@ -126,7 +141,9 @@ export default function BiometricLock({ children }: { children: React.ReactNode 
         // because returning from another app is not an entrance and a second
         // spent admiring the logo is a second in the way.
         setState("splash");
-        const wait = remainingSplash(startedAt, Date.now());
+        // What the wait is for depends on whether anything is going to move.
+        // `splashFloor` carries that argument; this only has to ask.
+        const wait = remainingSplash(startedAt, Date.now(), splashFloor(prefersReducedMotion()));
         if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
         if (cancelled) return;
         unlock();
@@ -234,11 +251,16 @@ function Overlay({
           between the two centres: the block's top is at 14vh and the disc is
           112px tall, so its centre rests at 14vh + 56px, against 50vh.
 
-          It also shrinks. The system draws its splash icon at its own canvas
-          size and will not be argued down, so the app's splash matches that
-          size and the mark reaches its resting 112px on the way rather than in
-          one frame. Scaling is about the element's centre and translation is
-          applied first, so the two compose without the offset changing.
+          It does not shrink, and the scale here is deliberately a no-op:
+          SETTLE_SCALE is SPLASH_DISC_PX over LOCK_DISC_PX, which is exactly 1
+          now that every picture in the launch is 112dp. The system splash
+          *was* argued down to that size — docs/android-launch.md has the
+          invisible ground circle that did it — so there is nothing left for
+          the travel to absorb. The factor stays in the keyframe anyway: if the
+          two sizes ever diverge again the movement takes up the difference
+          instead of the handover jumping. Scaling is about the element's
+          centre and translation is applied first, so the two compose without
+          the offset changing.
 
           The curve is ENTRANCE_EASE, and the whole sequence's timing lives in
           lock-timing.ts beside the splash it has to fit inside. Backticks are
@@ -289,7 +311,14 @@ function Overlay({
               boxShadow: "0 0 60px rgba(37,99,235,0.45)",
             }}
           >
-            <ContourMark size={Math.round(LOCK_DISC_PX * 0.86)} breathing />
+            {/* Still and opaque for the whole flight; breathing once it has
+                landed. On a re-lock there is no flight, so it breathes at
+                once — `BREATH_DELAY_MS` has the measurements. */}
+            <ContourMark
+              size={Math.round(LOCK_DISC_PX * 0.86)}
+              breathing
+              breathDelayMs={entrance ? BREATH_DELAY_MS : 0}
+            />
           </span>
         </div>
 

@@ -28,12 +28,15 @@ export default function MarkTile({
   size = 48,
   round = "full",
   breathing = false,
+  breathDelayMs = 0,
   glow = false,
   ring = false,
 }: {
   size?: number;
   round?: "full" | "squircle" | "tile";
   breathing?: boolean;
+  /** See `ContourMark`: held off until the mark has arrived, where one does. */
+  breathDelayMs?: number;
   glow?: boolean;
   ring?: boolean;
 }) {
@@ -52,7 +55,7 @@ export default function MarkTile({
         boxShadow: glow ? "0 0 60px rgba(37,99,235,0.45)" : undefined,
       }}
     >
-      <ContourMark size={Math.round(size * 0.86)} breathing={breathing} />
+      <ContourMark size={Math.round(size * 0.86)} breathing={breathing} breathDelayMs={breathDelayMs} />
     </span>
   );
 

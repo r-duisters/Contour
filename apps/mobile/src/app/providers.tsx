@@ -14,7 +14,7 @@ import type { DataClient } from "@/data/client/data-client";
 // directly, which also makes it obvious which side of the seam a file is on.
 import { client } from "../lib/deps";
 import { attachCacheStore, flushCache } from "@/lib/cache";
-import { SPLASH_DISC_PX } from "@/components/lock-timing";
+import { BREATH_DELAY_MS, SPLASH_DISC_PX } from "@/components/lock-timing";
 
 /**
  * The device build's answer to "where does data come from": SQLite and
@@ -120,7 +120,12 @@ export default function Providers({ children }: { children: ReactNode }) {
   if (!ready) {
     return (
       <main className="flex-1 flex items-center justify-center p-8">
-        <MarkTile size={SPLASH_DISC_PX} breathing glow />
+        {/* The breath waits, here too. This is the picture Android's static
+            splash cuts over, and `docs/android-launch.md` earns the invisible
+            cut by the two frames being identical — which holds only while the
+            breath is at `scale(1) opacity(1)`. Starting it at mount meant a
+            splash released late cut into a mark mid-breath. */}
+        <MarkTile size={SPLASH_DISC_PX} breathing breathDelayMs={BREATH_DELAY_MS} glow />
       </main>
     );
   }

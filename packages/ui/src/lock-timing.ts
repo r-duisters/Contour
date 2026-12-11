@@ -79,6 +79,17 @@ export const SETTLE_MS = 900;
 export const TITLE_MS = 560;
 
 /**
+ * The moment the mark stops travelling, which three things are hung on: the
+ * title's fade, the breath, and the request for the fingerprint sheet.
+ *
+ * One name for it, because the arithmetic was written out three times and the
+ * three readers have to agree. They are not three coincidences — they are one
+ * event with three consequences, and a change to the travel has to move all of
+ * them or none.
+ */
+export const ARRIVAL_MS = SETTLE_DELAY_MS + SETTLE_MS;
+
+/**
  * The easing of the travel, as a CSS timing function.
  *
  * Eased in as well as out. The mark is already still when it starts — it has
@@ -88,7 +99,29 @@ export const TITLE_MS = 560;
 export const ENTRANCE_EASE = "cubic-bezier(0.45, 0, 0.15, 1)";
 
 /** When the name begins to fade in: the moment the mark has arrived. */
-export const TITLE_DELAY_MS = SETTLE_DELAY_MS + SETTLE_MS;
+export const TITLE_DELAY_MS = ARRIVAL_MS;
+
+/**
+ * When the mark may start breathing: once it has stopped moving, and not
+ * before.
+ *
+ * `breathe` is a 2.6s loop that takes the mark to 1.09 scale and 0.72 opacity
+ * at its midpoint, and it used to start when the component mounted — the same
+ * instant the travel's clock started. At the 1,120ms the travel ends the breath
+ * was 86% of the way into its first half, which eased comes out at roughly
+ * 1.086 scale and 0.73 opacity: the entrance's own full stop landed on the
+ * dimmest, largest frame the mark has, and then deflated under the title as it
+ * faded in. Two clocks started together and never looked at each other.
+ *
+ * Delaying it to the arrival buys a second thing for free. `docs/android-launch.md`
+ * says the handover from Android's splash is invisible because it is "a cut
+ * between identical frames" — true only while the breath is at its first frame,
+ * `scale(1) opacity(1)`, which is the one that matches the system's static
+ * icon. A splash released late (a slow first paint, or the 2.5s cap) used to cut
+ * into a mark mid-breath. Now there is nothing to cut into for the whole of the
+ * entrance.
+ */
+export const BREATH_DELAY_MS = ARRIVAL_MS;
 
 /**
  * How long the app's own screen is owed before the prompt is *requested*.
@@ -104,7 +137,27 @@ export const TITLE_DELAY_MS = SETTLE_DELAY_MS + SETTLE_MS;
  * The invariant this guards is unchanged: the sheet cannot arrive over a mark
  * still in flight, because the travel is inside the sum.
  */
-export const MIN_SPLASH_MS = SETTLE_DELAY_MS + SETTLE_MS;
+export const MIN_SPLASH_MS = ARRIVAL_MS;
+
+/**
+ * The wait that is actually served, given what the person has asked for.
+ *
+ * `MIN_SPLASH_MS` buys two things: the sheet cannot cover a mark still in
+ * flight, and the app says who it is before the system takes the screen. Under
+ * `prefers-reduced-motion` the first is vacuous — `.lock-anim` and `.breath`
+ * are both `animation: none`, so nothing is in flight — and the full delay was
+ * a person looking at a finished, static screen for 1,120ms. None of the
+ * motion, all of the cost.
+ *
+ * What is left is the second reason, and `SETTLE_DELAY_MS` is already the
+ * project's number for it: the beat that makes a splash read as a splash
+ * rather than a start gun. So the reduced floor is that beat, not a new
+ * constant and not zero — at zero the sheet can arrive in the same breath as
+ * the first paint, which is the black flash the delay was introduced to stop.
+ */
+export function splashFloor(reducedMotion: boolean): number {
+  return reducedMotion ? SETTLE_DELAY_MS : MIN_SPLASH_MS;
+}
 
 /**
  * Milliseconds still owed to the splash, given when it started.
