@@ -56,13 +56,26 @@ the mark jumping before any animation started.
 So the lock's resting place is now the centre, written as
 `calc(50vh - LOCK_DISC_PX/2)` from the constant rather than typed, and the
 entrance is the *world* arriving instead of the mark: the backdrop fades up
-over `GROUND_MS`, the disc brightens once with it over `BLOOM_MS`, and the
-name follows at `ARRIVAL_MS`. Pictures 2, 3 and 4 are now the same picture.
+over `GROUND_MS`, the disc brightens once with it over `BLOOM_MS` — both after
+the same `HOLD_MS` — and the name follows at `ARRIVAL_MS`. Pictures 2, 3 and 4 are now the same picture.
 
 Three consequences worth knowing:
 
-- **The entrance is 380ms shorter** (740ms against 1,120ms), so the sheet is
-  requested that much sooner and a thumb reaches a live sensor sooner.
+- **The entrance is 180ms shorter** (940ms against 1,120ms), so the sheet is
+  requested sooner and a thumb reaches a live sensor sooner. It was 740ms for
+  one build: the ground's fade was lengthened on a device, because the ground
+  it fades over is the same near-black the splash already showed, so the only
+  thing that actually appears is the blue wash — and at 520ms that read as the
+  background changing colour rather than as light arriving.
+- **Everything in it hangs off one delay.** The ground's fade used to mount
+  only once the biometry check had returned, while the bloom, the title and the
+  breath counted from the lock's mount — so the bloom peaked after the wash had
+  finished and read as a flash after the entrance instead of part of it. The
+  backdrop is mounted from the first frame now and held invisible through
+  `HOLD_MS` by the animation's `both` fill, which also keeps the `checking`
+  frame identical to the splash picture. `entrance-geometry.test.ts` reads the
+  source for the shared delay, because durations alone cannot see a start
+  time.
 - **The mark's interior still cannot animate on entry.** Anything that changes
   its shape, thickness or completeness has to begin from a state other than
   "finished", and Android has already shown it finished. A self-drawing line

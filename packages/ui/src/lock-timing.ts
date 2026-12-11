@@ -68,24 +68,40 @@ export const HOLD_MS = 220;
  * How long the market takes to arrive behind the mark.
  *
  * The backdrop's fade, which was a bare 520 in the component and is the
- * entrance's whole length now that nothing travels. It stays at the value it
- * shipped with: it was tuned against a flat ground that stays underneath, so
- * the market appearing is a fade rather than a swap.
+ * entrance's whole length now that nothing travels.
+ *
+ * Raised from 520 on a device. The ground it fades over is the same near-black
+ * the splash was already showing, so almost nothing about this fade is the
+ * ground: what actually appears is the blue wash in the upper middle and the
+ * faint line under it. At 520ms, starting from an unpredictable moment, that
+ * read as the background *changing colour* rather than as light arriving. The
+ * entrance is still shorter than the travelling one it replaced — 940ms
+ * against 1,120ms — so this is paid for out of what removing the travel
+ * returned, not added to the launch.
  */
-export const GROUND_MS = 520;
+export const GROUND_MS = 720;
 
 /**
  * The disc's one beat of extra light, as the ground comes up behind it.
  *
- * Deliberately shorter than `GROUND_MS` — the bloom has to finish inside the
- * ground's arrival or it reads as a third event after it, which is the thing
- * this entrance was chosen over. It is drawn as the opacity of a second glow
+ * Deliberately shorter than `GROUND_MS`, and starting at the same moment — the
+ * bloom has to finish inside the ground's arrival or it reads as a third event
+ * after it, which is the thing this entrance was chosen over. The first build
+ * of this got that wrong in a way the arithmetic could not see: the duration
+ * was inside the ground's, but the ground's clock started when the biometry
+ * check returned and the bloom's started at mount, so on a device the bloom
+ * peaked *after* the wash had finished arriving and read as a flash of its
+ * own. Both hang off `HOLD_MS` now, and a test reads the source to keep them
+ * there.
+ *
+ * It is also quieter than it was. 120px of glow at 95% was the brightest thing
+ * in the launch by a distance, which at this speed is one event too many. It is drawn as the opacity of a second glow
  * behind the disc rather than by animating the disc's own `box-shadow`: a
  * shadow repaints on the CPU every frame, and the first second of a cold start
  * is the worst moment in the app's life to ask for that. `ContourMark` makes
  * the same argument about its breath.
  */
-export const BLOOM_MS = 500;
+export const BLOOM_MS = 420;
 
 /** The name, arriving only once the world has. */
 export const TITLE_MS = 560;

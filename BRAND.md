@@ -597,8 +597,10 @@ What keeps it from becoming a licence:
   which is the jump this rule exists to prevent.
 - **It runs once, on a cold start only.** Returning from another app replays
   nothing; `BiometricLock` takes that path straight to `unlock`.
-- **It is over in 740ms**, and the fingerprint prompt is requested at exactly
-  that moment — the animation may never be the reason a person waits.
+- **It is over in 940ms**, and the fingerprint prompt is requested at exactly
+  that moment — the animation may never be the reason a person waits. It is
+  still shorter than the entrance it replaced; an entrance that grows past that
+  is spending a person's time, not the project's.
 - **Under `prefers-reduced-motion` it does not play, and does not charge.**
   Both the motion and the wait collapse; `splashFloor` holds that.
 

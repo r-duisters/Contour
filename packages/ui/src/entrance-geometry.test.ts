@@ -69,3 +69,35 @@ describe("the bloom", () => {
     expect(lock).toMatch(/@keyframes lock-bloom[\s\S]{0,160}opacity/);
   });
 });
+
+/**
+ * The entrance's parts have to start from the same instant, not merely last
+ * the right length.
+ *
+ * The first build of this entrance passed every timing test and still looked
+ * wrong on a phone. `BLOOM_MS` was inside `GROUND_MS`, as the arithmetic
+ * demanded — but the ground's animation only mounted once the biometry check
+ * had returned, while the bloom's delay was counted from the lock's mount. So
+ * the bloom peaked after the wash had finished arriving, and what was meant to
+ * be one movement read as a flash after it. Durations cannot catch that; only
+ * the start times can, and those live in the source.
+ */
+describe("the entrance runs on one clock", () => {
+  const lock = readFileSync(LOCK, "utf8");
+
+  it("delays the ground and the bloom by the same constant", () => {
+    expect(lock).toContain("${GROUND_MS}ms ${ENTRANCE_EASE} ${HOLD_MS}ms both");
+    expect(lock).toContain("${BLOOM_MS}ms ease-out ${HOLD_MS}ms");
+  });
+
+  it("does not gate the ground on the biometry check", () => {
+    // Mounting the backdrop only once `checking` is over is what put it on a
+    // second clock. It is mounted from the first frame now, and the delay —
+    // with `both` holding the `from` keyframe — is what keeps that frame
+    // identical to the splash picture and stops a browser flashing it on the
+    // way out.
+    const at = lock.indexOf("<TradingBackdrop");
+    expect(at).toBeGreaterThan(-1);
+    expect(lock.slice(Math.max(0, at - 400), at)).not.toContain('state !== "checking" &&');
+  });
+});

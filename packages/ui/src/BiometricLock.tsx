@@ -233,11 +233,24 @@ function Overlay({
           used to replace each other outright and the backdrop arrived as a
           jolt on the frame `checking` became `splash`. */}
       <div className="fixed inset-0 bg-neutral-950" />
-      {state !== "checking" && (
-        <div className="lock-anim fixed inset-0" style={{ animation: `lock-fade ${GROUND_MS}ms ${ENTRANCE_EASE} both` }}>
-          <TradingBackdrop />
-        </div>
-      )}
+      {/* Mounted from the first frame, and invisible until `HOLD_MS` has
+          passed, because `both` holds the `from` keyframe through the delay.
+          That is what keeps the `checking` frame identical to the splash
+          picture — and it is also why there is no longer a `state` gate here.
+          The gate existed to stop a browser flashing the backdrop on its way
+          out; the delay does that better, since a lock that bows out in the
+          first fifth of a second is gone before the fade starts, and gating it
+          put the ground on the biometry check's clock while everything else
+          ran on the mount's. Two clocks, which is the fault this entrance was
+          built to remove. */}
+      <div
+        className="lock-anim fixed inset-0"
+        style={entrance
+          ? { animation: `lock-fade ${GROUND_MS}ms ${ENTRANCE_EASE} ${HOLD_MS}ms both` }
+          : { animation: "lock-fade 260ms ease-out both" }}
+      >
+        <TradingBackdrop />
+      </div>
 
       <style>{`
         @keyframes lock-breathe {
@@ -298,7 +311,7 @@ function Overlay({
               style={{
                 width: LOCK_DISC_PX,
                 height: LOCK_DISC_PX,
-                boxShadow: "0 0 120px rgba(37,99,235,0.95)",
+                boxShadow: "0 0 90px rgba(37,99,235,0.45)",
                 opacity: 0,
                 animation: `lock-bloom ${BLOOM_MS}ms ease-out ${HOLD_MS}ms both`,
               }}
