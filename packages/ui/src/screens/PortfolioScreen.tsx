@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PullToRefresh from "../PullToRefresh";
+import { useRefreshGesture } from "../useRefreshGesture";
 import { useRefreshOnForeground } from "../useRefreshOnForeground";
 import type { TxSide } from "@/lib/portfolio";
 import TxForm, { type NewTx } from "@/components/TxForm";
@@ -329,8 +330,10 @@ export default function PortfolioScreen() {
   ].filter((t) => t.key === "all" || t.items.length > 0);
   const visibleHoldings = (tabs.find((t) => t.key === assetTab) ?? tabs[0]!).items;
 
+  const refreshGesture = useRefreshGesture(loadSelected);
+
   return (
-    <PullToRefresh onRefresh={loadSelected}>
+    <PullToRefresh onRefresh={refreshGesture}>
     <main className="min-h-screen md:min-h-[calc(100vh-3.5rem)] px-3 py-4 md:p-8 max-w-5xl mx-auto">
       <div className="flex items-center gap-2 mb-4 md:mb-6">
         <PageLabel icon={Wallet}>Portfolio</PageLabel>

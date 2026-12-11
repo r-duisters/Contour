@@ -2,6 +2,7 @@
 
 import { use, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import PullToRefresh from "../PullToRefresh";
+import { useRefreshGesture } from "../useRefreshGesture";
 import { useRefreshOnForeground } from "../useRefreshOnForeground";
 import type { TxSide } from "@/lib/portfolio";
 import Link from "next/link";
@@ -389,8 +390,10 @@ export default function AssetScreen({
     ? "today"
     : changeWindowLabel(range);
 
+  const refreshGesture = useRefreshGesture(reload);
+
   return (
-    <PullToRefresh onRefresh={reload}>
+    <PullToRefresh onRefresh={refreshGesture}>
     <main className="min-h-screen md:min-h-[calc(100vh-3.5rem)] px-3 py-4 md:p-8 max-w-5xl mx-auto">
       {/*
         This page's top bar. `BRAND.md` gives every screen a label on the left

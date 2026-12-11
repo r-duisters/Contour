@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import PullToRefresh from "../PullToRefresh";
+import { useRefreshGesture } from "../useRefreshGesture";
 import { useRefreshOnForeground } from "../useRefreshOnForeground";
 import Link from "next/link";
 import { ArrowUpDown, ChevronDown, TrendingUp } from "lucide-react";
@@ -148,8 +149,10 @@ export default function MarketsScreen() {
 
   const ranked = board ? sortRows(board.largest, sortKey) : [];
 
+  const refreshGesture = useRefreshGesture(loadBoard);
+
   return (
-    <PullToRefresh onRefresh={loadBoard}>
+    <PullToRefresh onRefresh={refreshGesture}>
     <main className="min-h-screen md:min-h-[calc(100vh-3.5rem)] px-4 py-5 md:p-8 max-w-5xl mx-auto">
       <div className="flex items-center justify-between gap-3 mb-3">
         <PageLabel icon={TrendingUp}>Markets</PageLabel>

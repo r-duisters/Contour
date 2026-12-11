@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import PullToRefresh from "../PullToRefresh";
+import { useRefreshGesture } from "../useRefreshGesture";
 import { useRefreshOnForeground } from "../useRefreshOnForeground";
 import Link from "next/link";
 import dynamic from "next/dynamic";
@@ -241,8 +242,10 @@ export default function InsightsScreen() {
   const winners = contrib.filter((c) => c.total > 0).slice(0, 5);
   const losers = [...contrib].reverse().filter((c) => c.total < 0).slice(0, 5);
 
+  const refreshGesture = useRefreshGesture(reload);
+
   return (
-    <PullToRefresh onRefresh={reload}>
+    <PullToRefresh onRefresh={refreshGesture}>
     <main className="min-h-screen md:min-h-[calc(100vh-3.5rem)] px-3 py-4 md:p-8 max-w-5xl mx-auto">
       <div className="flex items-center gap-2 mb-4 md:mb-6">
         <PageLabel icon={BarChart3}>Insights</PageLabel>
