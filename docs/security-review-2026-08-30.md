@@ -151,6 +151,18 @@ documentation says, and the documentation is the part that is wrong.
 - The background runner does the same, every 30 minutes, with the app closed —
   reaching `api.binance.com`, `query1.finance.yahoo.com` and
   `finance.yahoo.com`.
+- **Since 2026-12-12 it also happens before the person has authenticated.**
+  The device asks for the last-seen portfolio's valuation and day changes as
+  soon as SQLite opens, which is during the launch animation and while the
+  lock is still on screen. No new host and no new field: the same two requests
+  the portfolio screen made a second later, moved earlier so the screen opens
+  on prices instead of filling in. What changed is the timing, and it is
+  written here because "the app fetches prices when you open it" and "the app
+  fetches prices while it is still locked" are different sentences to a person
+  deciding whether to trust it. A locked phone whose owner never authenticates
+  has still named its tickers; the background runner already did that every
+  half hour with the app closed, so this widens no exposure that was not
+  already there.
 
 The full egress list from the shipped bundle is `api.binance.com`,
 `query1`/`query2`/`feeds`/`fc.finance.yahoo.com`, `api.coingecko.com`,

@@ -155,48 +155,47 @@ reasoning for each rather than repeating it here:
 | `fetchPricesSafe` / `fetchDailyStats` cache by the exact set asked for, so any two overlapping callers share nothing | The per-pair fix needs negative caching, and a negative must not be written when the network was refused (issue #23) or a blocked network poisons 30 s of "absent" for every pair |
 | Device startup: the database open and the synchronous cache hydrate both gate the splash | Unmeasured on hardware. The entry above applies — measure before fixing |
 
-**Coming back from an asset page blanks the per-row figures, reported on the
-device 2026-12-12.** Roy: opening a holding and returning to the portfolio
-re-fetches everything, and the profit-and-loss figures for every asset
-disappear while it does. Three findings, all read off the code rather than
-guessed:
+**The row figures and the launch warm are done (2026-12-12).** Roy reported
+both from the device: coming back from an asset page blanked every row's
+profit-and-loss figure, and the portfolio spent its first second filling in.
+Built as approach A of
+`docs/superpowers/specs/2026-12-12-price-cache-and-warm-design.md` —
+`changes-cache.ts` plus `useCachedChanges`, keyed by portfolio *and* range with
+a 15-minute ceiling, and `warmPrices`, which the device fires when SQLite opens
+and therefore while the lock is still up. The new egress timing is in
+`docs/security-review-2026-08-30.md` under M1.
 
-- **The screen clears them on purpose.** `PortfolioScreen` calls
-  `setAssetChanges({})` and `setSeries(null)` before each fetch, and the
-  comment says why: a figure left on screen while the range changes would be a
-  figure from the wrong window. So the blank is a correct answer to a real
-  hazard, and any cache that replaces it has to be keyed by **(portfolio,
-  range)** and carry its age, or it trades a blank for a wrong number — which
-  is worse.
-- **The asymmetry is the actual bug.** The valuation beside those figures does
-  keep its last value: `useCachedValuation` shows last night's numbers with an
-  `at` note while the request runs. The totals therefore survive the remount
-  and the per-row changes do not, which is exactly what a person sees. The
-  pattern to copy already exists in this repository; the row figures were
-  simply never given it.
-- **The data layer has a hard cliff, not a max age.** `chg:` buckets the
-  current time into the cache *key*
-  (`chg:${symbol}:${range}:${Math.floor(Date.now() / 900_000)}`), and
-  `fetchDailyStats` does the same at 300_000. A bucketed key cannot serve a
-  stale value: when the bucket flips there is no entry at all, for everyone at
-  once. `peek` in `packages/core/src/cache.ts` is the primitive for serving the
-  previous bucket while revalidating, and nothing uses it for this yet.
+One bounded imperfection was accepted rather than engineered around: an
+equity's day change is measured against the previous close, which moves at the
+exchange's open, so for up to 15 minutes after an open a remembered row can
+show a change against the previous session's baseline. Per-exchange market
+calendars are something this app deliberately does not have, and the error is
+bounded by the overnight gap.
 
-Roy also asked for **price refreshing to start at launch, before the person has
-authenticated**, so the portfolio is warm when it appears. The shape is
-available: `BiometricLock` is outermost and SQLite already opens underneath the
-entrance (`docs/android-launch.md`), so there is a ~940 ms window doing nothing
-else. Two things whoever picks it up has to settle first:
+**Still open: approach B, the data layer's own stale reads.** The deferred half
+of that design, and the one Roy asked to keep in view rather than lose. What A
+did not touch:
 
-- **The order is forced.** Pricing a portfolio means naming it, so the holdings
-  have to be read before any request can be made — the DB open gates the
-  warming, and the warming cannot overlap it.
-- **It phones out while the phone is still locked**, naming every held ticker.
-  That is consistent with the direction in CLAUDE.md and with the background
-  runner, which already does exactly this every half hour with the app closed —
-  but it is a stronger claim than "the app fetches prices when you open it",
-  and it belongs in `docs/security-review-2026-08-30.md`'s egress list rather
-  than being left for someone to discover.
+- `cached()` is binary — fresh or absent. `peek` respects expiry too, so
+  nothing in the data layer can serve a *stale but usable* value. The piece is
+  a read that returns `{value, at}` regardless of expiry, and lets the caller
+  judge the age the way the screen now does.
+- `chg:` and `daily:` bucket the clock into the cache **key**
+  (`chg:${symbol}:${range}:${Math.floor(Date.now() / 900_000)}`, and 300_000
+  for the day stats). A bucketed key is a cliff rather than a max age: when the
+  bucket flips there is no entry at all, for every caller at once. De-bucketing
+  them and letting the TTL expire an entry is the other half.
+- The payoff is the screens A left alone — the asset page, insights and markets
+  blank the same way the portfolio used to, because the fix A shipped is a
+  screen-level cache rather than a shared one.
+- The risk, and the reason it was deferred: the bucketed key is currently what
+  *forces* a periodic refresh. Replacing that with TTL semantics is where a
+  "prices stopped updating" bug would come from, in the cache every source
+  uses. Measure A on the device first — warming may make the other screens'
+  blanking rare enough that this is not worth its risk.
+
+Whatever is decided, the day-boundary policy cannot move down there: a generic
+cache cannot know about market days, so the age rule stays with the screen.
 
 **`cached()` is no longer a Phase 4 risk.** It was an unbounded `Map` with
 time-bucketed keys and no eviction, which was fine on a server that restarts

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import MarkTile from "@/components/MarkTile";
 import Button from "@/components/Button";
 import { DataClientProvider } from "@/data/client/context";
@@ -14,6 +14,9 @@ import type { DataClient } from "@/data/client/data-client";
 // directly, which also makes it obvious which side of the seam a file is on.
 import { client } from "../lib/deps";
 import { attachCacheStore, flushCache } from "@/lib/cache";
+import { warmPrices } from "@/data/client/warm-prices";
+import { KEYS, readKey } from "@/lib/storage-keys";
+import { RANGE_KEYS, type RangeKey } from "@/lib/ranges";
 import { BREATH_DELAY_MS, SPLASH_DISC_PX } from "@/components/lock-timing";
 
 /**
@@ -70,6 +73,40 @@ export default function Providers({ children }: { children: ReactNode }) {
       .catch(() => { if (!cancelled) setFailed(true); });
     return () => { cancelled = true; };
   }, [attempt]);
+
+  /*
+   * Prices start arriving while the lock is still up.
+   *
+   * The portfolio used to spend its first second filling in, because nothing
+   * asked for a price until the screen that draws them had mounted — and that
+   * is after the person has authenticated. The entrance is ~940ms of doing
+   * nothing else, so the requests go out into it and the screen's own calls
+   * resolve from the cache instead of the network.
+   *
+   * The order is forced and cannot be overlapped: pricing a portfolio means
+   * naming it, so the holdings have to be read before a request can be made,
+   * and the database open gates that. This hangs off the open for that reason
+   * rather than off the first paint.
+   *
+   * Nothing is awaited and no result is kept — see `warmPrices`, which cannot
+   * reject. A wrong guess at the portfolio costs one wasted request; no
+   * remembered portfolio means a first run, where there is nothing to warm.
+   *
+   * The ref is against React's development double-effect, which would
+   * otherwise send the whole set twice on every launch in a dev build.
+   */
+  const warmed = useRef(false);
+  useEffect(() => {
+    if (!ready || warmed.current) return;
+    const portfolioId = readKey(KEYS.lastPortfolio);
+    if (!portfolioId) return;
+    warmed.current = true;
+    const stored = readKey(KEYS.rangePortfolio);
+    const range = (RANGE_KEYS as readonly string[]).includes(stored ?? "")
+      ? (stored as RangeKey)
+      : "1d";
+    void warmPrices(ready, portfolioId, range);
+  }, [ready]);
 
   /*
    * The splash held still, not a second screen.

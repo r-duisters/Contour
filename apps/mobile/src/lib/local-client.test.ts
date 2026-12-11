@@ -3,7 +3,7 @@ import { invalidate } from "@/core/cache";
 import { NotFoundError } from "@/data/errors";
 import type { Net } from "@/data/ports/net";
 import type { Store } from "@/data/ports/store";
-import { FakeNet } from "@/data/testing/fake-net";
+import { FakeNet, type FakeNetInstance } from "@/data/testing/fake-net";
 import { MemoryStore } from "@/data/testing/memory-store";
 import {
   BROKEN_PORTFOLIO_ID,
@@ -13,6 +13,7 @@ import {
   TRANSACTION_ID,
   runDataClientContract,
 } from "@/data/client/client-contract";
+import { warmPrices } from "@/data/client/warm-prices";
 import { LocalClient } from "./local-client";
 
 /**
@@ -118,7 +119,10 @@ function seededStore(): Store {
  * 0.5 BTC at 40 000 plus 2 ETH at 2 000. `valuation` is a real call here, so
  * the number has to come out of the arithmetic rather than out of the fixture.
  */
-function seededNet(): Net {
+// `FakeNetInstance` rather than `Net`, so a test can count what was fetched.
+// Narrowing it to the port hid `calls`, and the one claim the warm has to
+// support is about how many requests reach the wire.
+function seededNet(): FakeNetInstance {
   const prices: Record<string, number> = { BTCUSDT: 40_000, ETHUSDT: 2_000 };
   return FakeNet({
     "api.binance.com/api/v3/ticker/price": (url: string) => {
@@ -355,5 +359,24 @@ describe("LocalClient with the price feed offline", () => {
     // into a rejection would replace a readable portfolio with a message.
     await expect(LocalClient(seededStore(), offline()).getPortfolio(PORTFOLIO_ID)).resolves
       .toMatchObject({ id: PORTFOLIO_ID });
+  });
+});
+
+describe("warming the prices before anyone has authenticated", () => {
+  beforeEach(() => invalidate());
+
+  it("leaves the screen's own requests nothing to fetch", async () => {
+    // The whole justification for warming under the lock. If the requests the
+    // screen makes after it opens still reach the network, the warm bought
+    // nothing but a second round of egress.
+    const net = seededNet();
+    const client = LocalClient(seededStore(), net);
+    await warmPrices(client, PORTFOLIO_ID, "1d");
+    const after = net.calls.length;
+    expect(after).toBeGreaterThan(0);
+
+    await client.getValuation(PORTFOLIO_ID);
+    await client.getChanges(PORTFOLIO_ID, "1d");
+    expect(net.calls.length).toBe(after);
   });
 });
