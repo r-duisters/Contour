@@ -135,6 +135,26 @@ Half the screen will be instant and half will wait on a mobile connection.
 **Still unmeasured on hardware.** The APK now exists, so this is measurable
 rather than predicted, and the measurement is the next step — not a fix.
 
+**The portfolio screen's latency, partly fixed on 2026-12-11.** Roy reported
+that prices and the per-row +/- figures took seconds to appear on the phone.
+Three causes were structural and are fixed (PR #26): `valuation` ran five
+network legs in sequence where two would do, the valuation and `changes` each
+fetched the same rolling-24h window under different cache keys, and the
+pull-to-refresh gesture cleared no cache so it could not refresh anything.
+Measured 1509 ms to 604 ms for the valuation at 300 ms a leg, and 2112 ms to
+906 ms including the row figures.
+
+Four were deliberately left, and
+`docs/superpowers/specs/2026-12-11-android-price-latency-design.md` carries the
+reasoning for each rather than repeating it here:
+
+| Left undone | Why it was left |
+|---|---|
+| The row figures at `1d` are a second request for data the valuation already holds (`dayChange`, and `prevClose` for shares) | Changes what a row's percentage means at the default range |
+| `PortfolioScreen`'s `primed` gate serialises the chart and the row figures behind the valuation | Its justification is single-threaded server contention, which does not exist on the device — but removing it changes both builds |
+| `fetchPricesSafe` / `fetchDailyStats` cache by the exact set asked for, so any two overlapping callers share nothing | The per-pair fix needs negative caching, and a negative must not be written when the network was refused (issue #23) or a blocked network poisons 30 s of "absent" for every pair |
+| Device startup: the database open and the synchronous cache hydrate both gate the splash | Unmeasured on hardware. The entry above applies — measure before fixing |
+
 **`cached()` is no longer a Phase 4 risk.** It was an unbounded `Map` with
 time-bucketed keys and no eviction, which was fine on a server that restarts
 and would have grown for as long as the app stayed installed. It now holds a
