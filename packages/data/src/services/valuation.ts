@@ -22,7 +22,8 @@ import { makeEquitySource } from "../sources/equity";
 import { fetchEcbRates } from "../sources/fx";
 import { getPortfolio } from "./portfolios";
 import {
-  displayContext, displayContextAt, fetchCrypto24hAgo, fetchEquityPricesUsd, ledgerRates,
+  displayContext, displayContextAt, displayRate, displaySettings,
+  fetchCrypto24hAgo, fetchEquityPricesUsd, ledgerRates,
 } from "./pricing";
 
 const DAY_MS = 86_400_000;
@@ -113,31 +114,33 @@ export type Valuation = {
  */
 export async function valuation(store: Store, net: Net, id: string): Promise<Valuation> {
   const portfolio = await getPortfolio(store, id);
-  const { currency, toDisplay, displayUsd, equityProvider, equityApiKey, privateCoinPrices } =
-    await displayContext(store, net);
+  // The local half of the display context. The rate half is a network request
+  // and is asked for below, beside the prices rather than in front of them.
+  const { currency, equityProvider, equityApiKey, privateCoinPrices } =
+    await displaySettings(store);
 
   const assetRows = portfolio.transactions.filter((t) => t.assetType !== "cash");
-  const rates = await ledgerRates(net, currency, assetRows);
-  const txs = toDisplayTxs(assetRows, currency, toDisplay, rates);
 
-  // The same positions costed in the currency they are stored in. Dividing one
-  // cost basis by the other gives the rate each position was acquired at,
-  // which is the only thing standing between "it went up 40%" and "it went up
-  // 30% and the dollar did the rest".
-  //
-  // Only when `rates` is non-null: without dated rates the display cost was
-  // struck at *today's* rate, which would make the acquisition rate today's
-  // rate and the currency effect exactly zero — a confident wrong answer where
-  // null is the true one.
-  const usdCost = rates
-    ? new Map(computeHoldings(toUsdTxs(assetRows)).map((h) => [h.symbol, h.costBasis]))
-    : null;
+  /*
+   * The same positions costed in the currency they are stored in, and — the
+   * reason it is computed here rather than after the rates arrive — the set of
+   * symbols worth asking a price for.
+   *
+   * Nothing about *which* symbols are held, or how many units, depends on an
+   * exchange rate: `toUsdTxs` and `toDisplayTxs` are both 1:1 maps that carry
+   * `symbol`, `side`, `quantity` and `time` through untouched and differ only
+   * in `price` and `fee`, and `computeHoldings`' quantity arithmetic reads
+   * only quantities. Its closing filter can drop a row for a zero
+   * `realizedPnl` or `fees`, which *are* rate-dependent — but only ever a row
+   * whose quantity is already at zero, which `held` excludes anyway. So the
+   * two agree on the held set exactly, and the price requests need not wait.
+   */
+  const usdHoldings = computeHoldings(toUsdTxs(assetRows));
 
   const equitySymbols = new Set(
     portfolio.transactions.filter((t) => t.assetType === "equity").map((t) => t.symbol),
   );
-  const holdings = computeHoldings(txs);
-  const held = holdings.filter((h) => h.quantity > 0).map((h) => h.symbol);
+  const held = usdHoldings.filter((h) => h.quantity > 0).map((h) => h.symbol);
   const cryptoSymbols = held.filter((s) => !equitySymbols.has(s));
   const heldEquities = held.filter((s) => equitySymbols.has(s));
 
@@ -145,15 +148,68 @@ export async function valuation(store: Store, net: Net, id: string): Promise<Val
   // the rename is pending, and Binance only knows the pair.
   const pairOf = new Map(cryptoSymbols.map((s) => [s, pricingPair(s)]));
 
-  const [cryptoPrices, equityPrices, cryptoDayAgo] = await Promise.all([
+  /*
+   * Every crypto pair the ledger mentions, held or closed — deliberately a
+   * superset of `pairOf`.
+   *
+   * `fetchDailyStats` caches by the exact set it was asked for, so two callers
+   * wanting overlapping sets miss each other entirely (`binance.ts` says so in
+   * as many words). `changes` asks for this set, so asking for the held subset
+   * here meant the portfolio screen made the same request twice on every
+   * refresh. Matching the sets makes the second one a cache hit, and the
+   * closed pairs cost about 293 bytes each inside a request that was already
+   * batched — no extra latency at all.
+   */
+  const dayStatPairs = [
+    ...new Set(
+      assetRows.filter((t) => !equitySymbols.has(t.symbol)).map((t) => pricingPair(t.symbol)),
+    ),
+  ];
+
+  /*
+   * One fan-out, not a queue.
+   *
+   * Only the first two of these feed anything below, and neither feeds the
+   * other four: the rates *convert* prices that have already arrived. Run in
+   * sequence — which is what this was — a phone paid two to four round trips
+   * before Binance was asked anything, and the screen stayed blank for the sum
+   * of every leg rather than the longest one.
+   */
+  const [
+    { toDisplay, displayUsd },
+    rates,
+    cryptoPrices,
+    equityPrices,
+    cryptoDayAgo,
+    cashHoldings,
+  ] = await Promise.all([
+    displayRate(net, currency),
+    ledgerRates(net, currency, assetRows),
     // `privateCoinPrices` asks Binance for the whole board instead of for
     // these pairs, so the request names no portfolio. Off by default; see
     // `Settings.privateCoinPrices`. The equity call has no equivalent — Yahoo
     // publishes no endpoint that returns every share.
     fetchPricesSafe(net, [...pairOf.values()], privateCoinPrices),
     fetchEquityPricesUsd(net, heldEquities, equityProvider, equityApiKey),
-    fetchCrypto24hAgo(net, [...pairOf.values()], privateCoinPrices),
+    fetchCrypto24hAgo(net, dayStatPairs, privateCoinPrices),
+    valueCash(net, portfolio.transactions, currency),
   ]);
+
+  const txs = toDisplayTxs(assetRows, currency, toDisplay, rates);
+  const holdings = computeHoldings(txs);
+
+  // Dividing one cost basis by the other gives the rate each position was
+  // acquired at, which is the only thing standing between "it went up 40%" and
+  // "it went up 30% and the dollar did the rest".
+  //
+  // Only when `rates` is non-null: without dated rates the display cost was
+  // struck at *today's* rate, which would make the acquisition rate today's
+  // rate and the currency effect exactly zero — a confident wrong answer where
+  // null is the true one.
+  const usdCost = rates
+    ? new Map(usdHoldings.map((h) => [h.symbol, h.costBasis]))
+    : null;
+
   const prices: Record<string, number> = {};
   const prevCloses: Record<string, number> = {};
   for (const [symbol, pair] of pairOf) {
@@ -166,8 +222,6 @@ export async function valuation(store: Store, net: Net, id: string): Promise<Val
     prices[sym] = q.price * toDisplay;
     if (q.prevClose !== undefined) prevCloses[sym] = q.prevClose * toDisplay;
   }
-
-  const cashHoldings = await valueCash(net, portfolio.transactions, currency);
 
   const valued: AssetRow[] = valueHoldings(holdings, prices).map((h) => {
     const prev = prevCloses[h.symbol];
@@ -268,18 +322,24 @@ export async function currentCashRates(
   currencies: string[],
   currency: DisplayCurrency,
 ): Promise<Map<string, number>> {
-  const rates = new Map<string, number>();
-  for (const cur of currencies) {
-    if (cur === currency) { rates.set(cur, 1); continue; }
-    try {
-      const window = await fetchEcbRates(net, cur, currency, Date.now() - 10 * DAY_MS, Date.now());
-      const r = rateOn(window, Date.now());
-      if (r) rates.set(cur, r);
-    } catch {
-      // leave it out rather than guess
-    }
-  }
-  return rates;
+  // At once, not one after another. Each currency's lookup is independent of
+  // every other's, and awaiting inside the loop made a portfolio holding
+  // euros, pounds and dollars wait three round trips to learn three numbers
+  // that were always going to be asked for.
+  const found = await Promise.all(
+    currencies.map(async (cur): Promise<readonly [string, number] | null> => {
+      if (cur === currency) return [cur, 1] as const;
+      try {
+        const window = await fetchEcbRates(net, cur, currency, Date.now() - 10 * DAY_MS, Date.now());
+        const r = rateOn(window, Date.now());
+        return r ? ([cur, r] as const) : null;
+      } catch {
+        // leave it out rather than guess
+        return null;
+      }
+    }),
+  );
+  return new Map(found.filter((e): e is readonly [string, number] => e !== null));
 }
 
 /** Cash balances: deposits and withdrawals, less what trades spent. */

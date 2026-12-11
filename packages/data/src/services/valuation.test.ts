@@ -486,3 +486,155 @@ describe("insights", () => {
     expect(net.calls).toEqual([]);
   });
 });
+
+/**
+ * The valuation's requests overlap rather than queue.
+ *
+ * Every figure here is already covered by the suites above; what these pin is
+ * the *shape of the waiting*. The exchange-rate lookups and the cash rates do
+ * not feed the price requests — they convert what the price requests return —
+ * so a valuation that awaits them first spends two to four extra round trips
+ * before asking Binance anything, which on a phone is seconds of blank screen.
+ *
+ * Each test blocks the leg that used to come first until the leg that used to
+ * come second has been asked for. On today's serial code that is a deadlock,
+ * so the race below fails with the sentence naming what waited; concurrent
+ * code finishes immediately.
+ */
+describe("valuation request concurrency", () => {
+  /** Rejects with `why` if `work` has not settled within a generous window. */
+  function withinTick<T>(work: Promise<T>, why: string): Promise<T> {
+    return Promise.race([
+      work,
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error(why)), 2_000)),
+    ]);
+  }
+
+  it("asks Binance for prices without waiting for the exchange rate", async () => {
+    const now = Date.now();
+    let pricesAsked!: () => void;
+    const pricesRequested = new Promise<void>((resolve) => { pricesAsked = resolve; });
+
+    const store = MemoryStore({
+      settings: { displayCurrency: "EUR" },
+      portfolios: [{
+        id: "p1",
+        name: "Main",
+        transactions: [tx({ symbol: "BTCUSDT", quantity: 1, price: 10_000 })],
+      }],
+    });
+    const net = FakeNet({
+      // Both FX legs withhold their answer until a price has been asked for.
+      [EURUSD_LATEST]: async () => {
+        await pricesRequested;
+        return { rates: { USD: 1.1 } };
+      },
+      "api.frankfurter.dev/v1/": async (url: string) => {
+        await pricesRequested;
+        return ecbRange({ USDEUR: 0.9 }, () => now)(url);
+      },
+      "api.binance.com/api/v3/ticker/price": (url: string) => {
+        pricesAsked();
+        return binanceTicker({ BTCUSDT: 20_000 })(url);
+      },
+      "api.binance.com/api/v3/ticker/24hr": binanceDailyStats({ BTCUSDT: 19_000 }),
+    });
+
+    const out = await withinTick(
+      valuation(store, net, "p1"),
+      "the price request waited for the exchange-rate lookups",
+    );
+
+    // The rate still applies to the figure: concurrency must not cost the
+    // conversion. 20,000 USD at 1.1 USD per EUR.
+    expect(out.holdings[0]!.price).toBeCloseTo(20_000 / 1.1, 8);
+    expect(out.currency).toBe("EUR");
+  });
+
+  it("asks for cash rates without waiting for the prices", async () => {
+    const now = Date.now();
+    let cashAsked!: () => void;
+    const cashRequested = new Promise<void>((resolve) => { cashAsked = resolve; });
+
+    const store = MemoryStore({
+      settings: { displayCurrency: "EUR" },
+      portfolios: [{
+        id: "p1",
+        name: "Main",
+        transactions: [
+          tx({ symbol: "BTCUSDT", quantity: 1, price: 10_000 }),
+          // A cash balance, whose rate `valueCash` fetches. Priced in GBP so
+          // its lookup is its own request rather than a `rates` cache hit.
+          tx({
+            symbol: "GBP", assetType: "cash", quantity: 500, price: 1,
+            nativeCurrency: "GBP", nativePrice: 1,
+          }),
+        ],
+      }],
+    });
+    const net = FakeNet({
+      // The price legs withhold until the cash rate has been asked for, which
+      // is the reverse of the order the code used to run them in.
+      "api.binance.com/api/v3/ticker/price": async (url: string) => {
+        await cashRequested;
+        return binanceTicker({ BTCUSDT: 20_000 })(url);
+      },
+      "api.binance.com/api/v3/ticker/24hr": async (url: string) => {
+        await cashRequested;
+        return binanceDailyStats({ BTCUSDT: 19_000 })(url);
+      },
+      [EURUSD_LATEST]: { rates: { USD: 1.1 } },
+      "api.frankfurter.dev/v1/": (url: string) => {
+        if (new URL(url).searchParams.get("base") === "GBP") cashAsked();
+        return ecbRange({ USDEUR: 0.9, GBPEUR: 1.15 }, () => now)(url);
+      },
+    });
+
+    const out = await withinTick(
+      valuation(store, net, "p1"),
+      "the cash rate waited for the price requests",
+    );
+
+    const gbp = out.holdings.find((h) => h.symbol === "GBP");
+    expect(gbp?.value).toBeCloseTo(500 * 1.15, 8);
+    expect(out.totals.cash).toBeCloseTo(500 * 1.15, 8);
+  });
+
+  it("asks for several cash currencies at once", async () => {
+    const now = Date.now();
+    const seen = new Set<string>();
+    let release!: () => void;
+    const bothSeen = new Promise<void>((resolve) => { release = resolve; });
+
+    const store = MemoryStore({
+      settings: { displayCurrency: "USD" },
+      portfolios: [{
+        id: "p1",
+        name: "Main",
+        transactions: [
+          tx({ symbol: "EUR", assetType: "cash", quantity: 100, price: 1, nativeCurrency: "EUR", nativePrice: 1 }),
+          tx({ symbol: "GBP", assetType: "cash", quantity: 200, price: 1, nativeCurrency: "GBP", nativePrice: 1 }),
+        ],
+      }],
+    });
+    const net = FakeNet({
+      // Neither currency is answered until both have been asked for: a loop
+      // that awaits each rate before requesting the next can never get here.
+      "api.frankfurter.dev/v1/": async (url: string) => {
+        const base = new URL(url).searchParams.get("base")!;
+        seen.add(base);
+        if (seen.size === 2) release();
+        await bothSeen;
+        return ecbRange({ EURUSD: 1.1, GBPUSD: 1.25 }, () => now)(url);
+      },
+    });
+
+    const out = await withinTick(
+      valuation(store, net, "p1"),
+      "the cash currencies were fetched one after another",
+    );
+
+    expect(out.holdings.find((h) => h.symbol === "EUR")?.value).toBeCloseTo(110, 8);
+    expect(out.holdings.find((h) => h.symbol === "GBP")?.value).toBeCloseTo(250, 8);
+  });
+});

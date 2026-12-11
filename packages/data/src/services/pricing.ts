@@ -35,13 +35,22 @@ export type DisplayContext = {
  * `displayContext` builds on it for "latest"; Task 4's `snapshot` conversion
  * needs a point-in-time rate instead and can build a `displayContextAt(date)`
  * on the same settings read without re-copying it.
+ *
+ * Exported because `valuation` needs the two halves apart. This half is a
+ * local read and answers in microseconds; the other half is a network request.
+ * Taking them together forced every price request to queue behind an exchange
+ * rate that none of them needs in order to be *sent* — which on a phone is a
+ * round trip of blank screen for nothing. A caller that wants both still asks
+ * for `displayContext` and is unaffected.
  */
-async function settingsPart(store: Store): Promise<{
+export type DisplaySettings = {
   currency: DisplayCurrency;
   equityProvider: string;
   equityApiKey: string | null;
   privateCoinPrices: boolean;
-}> {
+};
+
+export async function displaySettings(store: Store): Promise<DisplaySettings> {
   const settings = await store.settings.get();
   return {
     currency: settings.displayCurrency,
@@ -101,7 +110,30 @@ async function datedToDisplay(
  * case the relabelling in `valuation` still exists for.
  */
 export async function displayContext(store: Store, net: Net): Promise<DisplayContext> {
-  const { currency, equityProvider, equityApiKey, privateCoinPrices } = await settingsPart(store);
+  const settings = await displaySettings(store);
+  const rate = await displayRate(net, settings.currency);
+  return { ...settings, ...rate };
+}
+
+/** What `displayContext` learns from the network, for a caller that wants only that. */
+export type DisplayRate = {
+  /** Multiply a USD figure by this to get the display currency. */
+  toDisplay: number;
+  /** USD per 1 unit of the display currency; 1 when displaying USD. */
+  displayUsd: number;
+};
+
+/**
+ * Today's rate between USD and the display currency: the network half of
+ * `displayContext`, split out so it can be asked for *beside* the prices
+ * rather than before them.
+ *
+ * Both halves of the fallback described above live here, because both are
+ * network: the spot lookup, and the dated series when the spot lookup fails.
+ * The order is unchanged — the dated series is consulted only once
+ * `fetchLatestUsdPer` has already come back with nothing.
+ */
+export async function displayRate(net: Net, currency: DisplayCurrency): Promise<DisplayRate> {
   let displayUsd = (await fetchLatestUsdPer(net, currency)) ?? 0;
   let toDisplay = displayUsd > 0 ? 1 / displayUsd : 1;
 
@@ -113,14 +145,14 @@ export async function displayContext(store: Store, net: Net): Promise<DisplayCon
     }
   }
 
-  return { currency, toDisplay, displayUsd, equityProvider, equityApiKey, privateCoinPrices };
+  return { toDisplay, displayUsd };
 }
 
 /**
  * The same context as `displayContext`, but for a past date: `snapshot` values
  * a portfolio as it stood on one day, and re-converting that day's figures at
  * today's rate would misstate them by however much the currency pair has moved
- * since. It shares `settingsPart` with the live variant so the two can never
+ * since. It shares `displaySettings` with the live variant so the two can never
  * disagree about which currency is being displayed.
  *
  * `toDisplay` falls back to **1**, not 0, when the rate lookup fails — the
@@ -141,7 +173,7 @@ export async function displayContextAt(
   net: Net,
   at: number,
 ): Promise<DatedDisplayContext> {
-  const { currency, equityProvider, equityApiKey } = await settingsPart(store);
+  const { currency, equityProvider, equityApiKey } = await displaySettings(store);
   const toDisplay = (await datedToDisplay(net, currency, at)) ?? 1;
   return { currency, toDisplay, equityProvider, equityApiKey };
 }
