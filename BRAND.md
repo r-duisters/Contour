@@ -51,8 +51,10 @@ screen, and `scripts/generate-icons.mjs` for every icon file. Change one and run
 `node scripts/generate-icons.mjs` to redraw the rest.
 
 **The disc is 112dp on every entrance surface** — the Android splash, the app's
-own splash, the lock screen — so opening the app is one picture that moves
-rather than four that replace each other. Holding the system splash to that size
+own splash, the lock screen — and in one place, the screen's centre, because
+Android's splash puts it there and cannot be argued out of it. So opening the
+app is one picture rather than four that replace each other, and the mark does
+not move at all. Holding the system splash to that size
 takes a trick that is invisible in the artwork and easy to delete by accident;
 `docs/android-launch.md` has the measurements and the reasoning, and is required
 reading before changing any icon file.
@@ -579,6 +581,29 @@ chose. The rules that keep it from becoming a general licence:
 `packages/ui/src/pull-to-refresh.ts` holds the thresholds and the reasoning.
 A second gesture wanting the same exemption needs its own argument, not this
 one.
+
+**The launch is the one entrance that animates**, and it is an exception for a
+reason no other screen can borrow: a person opening the app is already looking
+at a picture the system drew, and something has to get from that picture to the
+app. The rule above — no entrance animations — is what stops every *other*
+screen arguing it is special. This one is not styling; it is a handover.
+
+What keeps it from becoming a licence:
+
+- **The mark does not move, change size, or change shape.** Android fixes the
+  first frame, so the only honest motion is in what surrounds the mark: the
+  backdrop fading up, and one beat of light on the disc. Anything that animates
+  the mark's own geometry has to begin from a state other than "finished",
+  which is the jump this rule exists to prevent.
+- **It runs once, on a cold start only.** Returning from another app replays
+  nothing; `BiometricLock` takes that path straight to `unlock`.
+- **It is over in 740ms**, and the fingerprint prompt is requested at exactly
+  that moment — the animation may never be the reason a person waits.
+- **Under `prefers-reduced-motion` it does not play, and does not charge.**
+  Both the motion and the wait collapse; `splashFloor` holds that.
+
+`docs/android-launch.md` has the measurements and the four pictures. A second
+screen wanting an entrance needs its own argument, not this one.
 
 Hover-only affordances must be `md:`-gated. There is no hover on the phone,
 which is the primary target.

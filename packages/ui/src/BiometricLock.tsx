@@ -7,9 +7,9 @@ import TradingBackdrop from "@/components/TradingBackdrop";
 import {
   ENTRANCE_EASE,
   LOCK_DISC_PX,
-  SETTLE_SCALE,
-  SETTLE_DELAY_MS,
-  SETTLE_MS,
+  HOLD_MS,
+  GROUND_MS,
+  BLOOM_MS,
   BREATH_DELAY_MS,
   TITLE_DELAY_MS,
   TITLE_MS,
@@ -207,8 +207,15 @@ function Overlay({
   const working = state === "checking" || state === "splash" || state === "prompting";
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col items-center justify-start pt-[14vh] p-8"
+      className="fixed inset-0 z-50 flex flex-col items-center justify-start p-8"
       style={{
+        // The disc sits on the screen's centre line, because that is where
+        // Android's splash leaves it and our first painted frame has to be the
+        // one it handed over. Half the disc above the line, half below, so the
+        // column starts half a disc short of the middle; the name and caption
+        // flow down from there. Written from LOCK_DISC_PX rather than typed as
+        // a number, since the two have to agree or the handover jumps.
+        paddingTop: `calc(50vh - ${LOCK_DISC_PX / 2}px)`,
         opacity: closing ? 0 : 1,
         // Scaling up a touch as it goes makes the lock read as lifting away
         // from the app rather than simply switching off.
@@ -227,7 +234,7 @@ function Overlay({
           jolt on the frame `checking` became `splash`. */}
       <div className="fixed inset-0 bg-neutral-950" />
       {state !== "checking" && (
-        <div className="lock-anim fixed inset-0" style={{ animation: "lock-fade 520ms ease-out both" }}>
+        <div className="lock-anim fixed inset-0" style={{ animation: `lock-fade ${GROUND_MS}ms ${ENTRANCE_EASE} both` }}>
           <TradingBackdrop />
         </div>
       )}
@@ -246,30 +253,32 @@ function Overlay({
           to   { opacity: 1; transform: none; }
         }
         /*
-          The disc's journey. It starts where the splash left it — screen
-          centre — and ends where the lock wants it. 36vh is the distance
-          between the two centres: the block's top is at 14vh and the disc is
-          112px tall, so its centre rests at 14vh + 56px, against 50vh.
+          The disc no longer travels, and there is no keyframe here for it.
 
-          It does not shrink, and the scale here is deliberately a no-op:
-          SETTLE_SCALE is SPLASH_DISC_PX over LOCK_DISC_PX, which is exactly 1
-          now that every picture in the launch is 112dp. The system splash
-          *was* argued down to that size — docs/android-launch.md has the
-          invisible ground circle that did it — so there is nothing left for
-          the travel to absorb. The factor stays in the keyframe anyway: if the
-          two sizes ever diverge again the movement takes up the difference
-          instead of the handover jumping. Scaling is about the element's
-          centre and translation is applied first, so the two compose without
-          the offset changing.
+          It used to: Android's splash left the mark at the screen's centre,
+          the lock wanted it at 14vh, and 900ms of easing carried it between
+          the two. The journey was the entrance. What it also was, on any
+          screen where our first paint beat the splash's release or the
+          geometry drifted, was a 300px snap — and the picture it snapped away
+          from was the one the handover work had spent so long making
+          identical. Keeping the mark where it was handed over removes the
+          whole class of fault rather than tuning it.
 
-          The curve is ENTRANCE_EASE, and the whole sequence's timing lives in
-          lock-timing.ts beside the splash it has to fit inside. Backticks are
-          not available in here: this comment sits inside a template literal,
-          and one closes it.
+          What arrives instead is the light. lock-bloom is the opacity of a
+          second, stronger glow behind the disc, so the disc's own resting
+          shadow is never touched and nothing animates a box-shadow on the CPU
+          during the first second of a cold start. It is shorter than the
+          ground's fade on purpose: finishing inside it makes the two one
+          movement, where finishing after it would make them a sequence.
+
+          Timings live in lock-timing.ts beside the splash they have to fit
+          inside. Backticks are not available in here: this comment sits inside
+          a template literal, and one closes it.
         */
-        @keyframes lock-settle {
-          from { transform: translateY(calc(36vh - 56px)) scale(var(--settle-scale)); }
-          to   { transform: none; }
+        @keyframes lock-bloom {
+          0%   { opacity: 0; }
+          35%  { opacity: 1; }
+          100% { opacity: 0; }
         }
         @media (prefers-reduced-motion: reduce) {
           .lock-anim { animation: none !important; }
@@ -277,16 +286,24 @@ function Overlay({
       `}</style>
 
       <div className="relative z-10 flex flex-col items-center gap-6 text-center">
-        <div
-          className="lock-anim relative flex items-center justify-center"
-          style={entrance
-            ? {
-                animation: `lock-settle ${SETTLE_MS}ms ${ENTRANCE_EASE} both`,
-                animationDelay: `${SETTLE_DELAY_MS}ms`,
-                ["--settle-scale" as string]: SETTLE_SCALE,
-              }
-            : undefined}
-        >
+        <div className="relative flex items-center justify-center">
+          {/* The bloom. Behind the disc in paint order, the same size as it, and
+              invisible unless its animation is running — the inline `opacity: 0`
+              is what reduced motion falls back to, since suppressing the
+              animation would otherwise leave a permanent halo. */}
+          {entrance && (
+            <span
+              aria-hidden
+              className="lock-anim absolute rounded-full"
+              style={{
+                width: LOCK_DISC_PX,
+                height: LOCK_DISC_PX,
+                boxShadow: "0 0 120px rgba(37,99,235,0.95)",
+                opacity: 0,
+                animation: `lock-bloom ${BLOOM_MS}ms ease-out ${HOLD_MS}ms both`,
+              }}
+            />
+          )}
           {/* A ring that breathes while the prompt is up, so a slow sensor
               still looks like the app is doing something. Not during
               `checking`: that frame is the system splash's handover and the
@@ -311,8 +328,8 @@ function Overlay({
               boxShadow: "0 0 60px rgba(37,99,235,0.45)",
             }}
           >
-            {/* Still and opaque for the whole flight; breathing once it has
-                landed. On a re-lock there is no flight, so it breathes at
+            {/* Still and opaque until the ground has arrived, then breathing.
+                On a re-lock there is nothing to arrive, so it breathes at
                 once — `BREATH_DELAY_MS` has the measurements. */}
             <ContourMark
               size={Math.round(LOCK_DISC_PX * 0.86)}
@@ -322,10 +339,10 @@ function Overlay({
           </span>
         </div>
 
-        {/* Held back until the mark has arrived. The name appearing beside a
-            disc still in flight read as two things happening at once; waiting
-            makes the movement the sentence and the name its full stop. On a
-            re-lock there is no movement to wait for, so it simply rises. */}
+        {/* Held back until the ground has arrived. The name appearing while the
+            screen is still assembling read as two things happening at once;
+            waiting makes the arrival the sentence and the name its full stop.
+            On a re-lock there is nothing to wait for, so it simply rises. */}
         <div
           className="lock-anim"
           style={entrance
@@ -359,10 +376,19 @@ function Overlay({
         third is where both arguments point. Positioned against the overlay
         rather than stacked in the column, so the mark's resting place does not
         move when this appears.
+
+        18vh was still too high. On a Samsung the under-glass reader sits lower
+        than that — measured on a real device, not read off a spec — which put
+        our target above the sensor a thumb was reaching for, and a target that
+        is not where the hardware is teaches the wrong gesture. 10vh puts the
+        button's centre about four fifths of the way down the screen. It is one
+        number for every phone and cannot be right on all of them: Android
+        exposes no sensor location to a WebView, so this is the lower of two
+        guesses rather than an answer.
       */}
       {!working && (
         <div
-          className="lock-anim absolute inset-x-0 bottom-[18vh] z-10 flex flex-col items-center gap-3 px-8 text-center"
+          className="lock-anim absolute inset-x-0 bottom-[10vh] z-10 flex flex-col items-center gap-3 px-8 text-center"
           style={{ animation: "lock-rise 400ms ease-out both" }}
         >
           <button

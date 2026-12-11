@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   ARRIVAL_MS,
+  BLOOM_MS,
   BREATH_DELAY_MS,
+  GROUND_MS,
+  HOLD_MS,
   LOCK_DISC_PX,
   MIN_SPLASH_MS,
-  SETTLE_SCALE,
   SPLASH_DISC_PX,
-  SETTLE_DELAY_MS,
-  SETTLE_MS,
   TITLE_DELAY_MS,
   remainingSplash,
   splashFloor,
@@ -48,38 +48,44 @@ describe("remainingSplash", () => {
  * stays one.
  */
 describe("the entrance fits the splash", () => {
-  it("requests the prompt the moment the mark lands, and not a frame before", () => {
-    // Waiting longer than the travel is dead time: the sheet spends its own
-    // quarter second sliding up, and the title fades in underneath it. Waiting
-    // *less* puts the sheet over a mark still in flight — the original bug.
-    expect(MIN_SPLASH_MS).toBe(SETTLE_DELAY_MS + SETTLE_MS);
+  it("requests the prompt the moment the entrance lands, and not a frame before", () => {
+    expect(MIN_SPLASH_MS).toBe(HOLD_MS + GROUND_MS);
   });
 
-  it("starts the name only once the mark has stopped moving", () => {
-    expect(TITLE_DELAY_MS).toBe(SETTLE_DELAY_MS + SETTLE_MS);
+  it("starts the name only once the ground has arrived", () => {
+    expect(TITLE_DELAY_MS).toBe(ARRIVAL_MS);
   });
 
-  it("holds the mark still before moving it", () => {
-    expect(SETTLE_DELAY_MS).toBeGreaterThan(0);
+  it("holds the screen still before anything arrives", () => {
+    expect(HOLD_MS).toBeGreaterThan(0);
+  });
+
+  it("keeps the bloom inside the ground, so the two are one movement", () => {
+    // Longer than the ground and the bloom becomes a third event after it,
+    // which is the entrance this one was chosen over. Equal is allowed; the
+    // bloom may end with the ground, never after it.
+    expect(BLOOM_MS).toBeLessThanOrEqual(GROUND_MS);
+  });
+
+  it("is shorter than the travelling entrance it replaced", () => {
+    // The old sum was a 220ms hold plus a 900ms travel. Nothing travels now,
+    // so a thumb reaches a live sensor sooner; if this ever stops being true,
+    // the entrance has grown a beat back and the cost is a slower launch.
+    expect(MIN_SPLASH_MS).toBeLessThan(220 + 900);
   });
 });
 
 /**
- * The entrance's two disc sizes, and the one that is not ours to choose.
+ * The entrance's geometry, and the one number that is not ours to choose.
  *
  * `SPLASH_DISC_PX` is whatever Android's splash icon canvas renders at; the
  * app matches it so the handover shows the same picture. If someone "tidies"
- * the app's splash back to 112 to match the lock, the jump of two fifths comes
- * back and nothing else would notice.
+ * the app's splash to a different size, the jump of two fifths comes back and
+ * nothing else would notice.
  */
 describe("the entrance's geometry", () => {
-  it("shrinks the mark by exactly the difference between the two sizes", () => {
-    expect(SETTLE_SCALE).toBeCloseTo(SPLASH_DISC_PX / LOCK_DISC_PX, 10);
-  });
-
-  it("has nothing left to shrink, because every picture is one size", () => {
+  it("draws one disc at one size in every picture of the launch", () => {
     expect(SPLASH_DISC_PX).toBe(LOCK_DISC_PX);
-    expect(SETTLE_SCALE).toBe(1);
   });
 });
 
@@ -100,10 +106,10 @@ describe("reduced motion", () => {
   });
 
   it("keeps the hold that makes a splash read as a splash, and nothing else", () => {
-    // `SETTLE_DELAY_MS` rather than a new number: it is already defined as the
-    // beat long enough to be a splash rather than a start gun, and it is what
-    // is left of the entrance once the travel is removed.
-    expect(splashFloor(true)).toBe(SETTLE_DELAY_MS);
+    // `HOLD_MS` rather than a new number: it is already defined as the beat
+    // long enough to be a splash rather than a start gun, and it is what is
+    // left of the entrance once the arriving is removed.
+    expect(splashFloor(true)).toBe(HOLD_MS);
   });
 
   it("owes the full entrance when motion is allowed", () => {
@@ -111,7 +117,7 @@ describe("reduced motion", () => {
   });
 
   it("shortens the wait that is actually served", () => {
-    expect(remainingSplash(1_000, 1_000, splashFloor(true))).toBe(SETTLE_DELAY_MS);
+    expect(remainingSplash(1_000, 1_000, splashFloor(true))).toBe(HOLD_MS);
   });
 });
 
@@ -119,16 +125,14 @@ describe("reduced motion", () => {
  * The breath cannot run while the mark is travelling.
  *
  * `breathe` is a 2.6s loop that dilates the mark to 1.09 and drops it to 0.72
- * opacity at its midpoint, and it used to start at mount — so at the 1,120ms
- * the travel ends it was 86% of the way into its first half. Eased, that put
- * the mark at about 1.086 scale and 0.73 opacity on the exact frame the
- * entrance treats as its full stop, and it then deflated underneath the title
- * fading in. Nothing chose that; two clocks started together and never looked
- * at each other.
+ * opacity at its midpoint, and it used to start at mount — so whenever the
+ * entrance ended, the breath was wherever its own clock had got to. Nothing
+ * chose that frame: two clocks started together and never looked at each
+ * other.
  */
-describe("the breath waits for the mark to land", () => {
-  it("never breathes while the mark is in flight", () => {
-    expect(BREATH_DELAY_MS).toBeGreaterThanOrEqual(SETTLE_DELAY_MS + SETTLE_MS);
+describe("the breath waits for the entrance", () => {
+  it("never breathes while the entrance is still arriving", () => {
+    expect(BREATH_DELAY_MS).toBeGreaterThanOrEqual(HOLD_MS + GROUND_MS);
   });
 
   it("starts at the arrival, with the title", () => {

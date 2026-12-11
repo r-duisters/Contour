@@ -16,11 +16,12 @@ Where something is inferred rather than measured, it says so.
 | 1 | The launcher icon, on the home screen and expanding as the window opens | `mipmap-anydpi-v26/ic_launcher.xml` → `@color/contour_blue` + `drawable/ic_launcher_mark.xml` |
 | 2 | Android's splash screen | `AppTheme.NoActionBarLaunch` → `windowSplashScreenAnimatedIcon` = `drawable/contour_splash_icon.xml` |
 | 3 | The app's own splash, while SQLite opens | `apps/mobile/src/app/providers.tsx`, `MarkTile size={SPLASH_DISC_PX}` |
-| 4 | The lock screen, where the mark travels to its resting place | `packages/ui/src/BiometricLock.tsx`, `LOCK_DISC_PX` |
+| 4 | The lock screen, where the mark stays put and the market arrives behind it | `packages/ui/src/BiometricLock.tsx`, `LOCK_DISC_PX` |
 
-All four now draw a **112dp** blue disc with the mark at 86% of it. That is
-`MarkTile`'s rule, and the point of the whole exercise: the entrance is one
-picture that moves, not four that replace each other.
+All four now draw a **112dp** blue disc with the mark at 86% of it, **in the
+same place** — the screen's centre. That is `MarkTile`'s rule plus the one
+constraint Android does not let go of, and together they are the point of the
+whole exercise: the entrance is one picture, not four that replace each other.
 
 **Pictures 3 and 4 swapped depth on 2026-09-06.** The lock used to mount
 inside `Providers`, so a cold start paid for the SQLite open (picture 3) and
@@ -32,9 +33,61 @@ unlock. The lock's `checking` frame is therefore the WebView's first paint,
 which is what the splash release below hands over to; it draws exactly the
 splash picture (ground plus centred disc, no ring, no backdrop) so the cut
 stays invisible. In the same change the fingerprint prompt moved earlier:
-`MIN_SPLASH_MS` is now hold + travel — the sheet is *requested* the moment
-the mark lands and slides up while the title fades in, where it used to wait
-out the title and a rest beat (~800ms of stillness) first.
+`MIN_SPLASH_MS` is the entrance's own length — the sheet is *requested* the
+moment the entrance lands and slides up while the title fades in, where it
+used to wait out the title and a rest beat (~800ms of stillness) first.
+
+## The mark does not move, and that is the rule
+
+**Android leaves the mark at the screen's exact centre, and our first painted
+frame has to be the one it handed over.** Measured on the S24: the splash disc
+is 112.0dp at 3x and its centre is at (539.5, 1169.5) of 1080×2340 — dead
+centre, to the pixel.
+
+Until 2026-12-12 the lock drew its disc at `pt-[14vh]` and carried it up from
+the centre with a 900ms keyframe, so the entrance was a journey of about 300px
+on this screen. The journey looked well enough when the handover was perfect.
+What it meant was that **the resting place and the handed-over place were
+different numbers**, and every frame in between existed only to disguise that.
+Anything that broke the disguise — a late splash release, a first paint slower
+than the 2.5s cap, a viewport the `vh` arithmetic was not tuned for — showed
+the mark jumping before any animation started.
+
+So the lock's resting place is now the centre, written as
+`calc(50vh - LOCK_DISC_PX/2)` from the constant rather than typed, and the
+entrance is the *world* arriving instead of the mark: the backdrop fades up
+over `GROUND_MS`, the disc brightens once with it over `BLOOM_MS`, and the
+name follows at `ARRIVAL_MS`. Pictures 2, 3 and 4 are now the same picture.
+
+Three consequences worth knowing:
+
+- **The entrance is 380ms shorter** (740ms against 1,120ms), so the sheet is
+  requested that much sooner and a thumb reaches a live sensor sooner.
+- **The mark's interior still cannot animate on entry.** Anything that changes
+  its shape, thickness or completeness has to begin from a state other than
+  "finished", and Android has already shown it finished. A self-drawing line
+  was considered and is impossible for this reason. The breath is the one
+  exception, and only because its first frame — `scale(1) opacity(1)` — is the
+  static icon exactly.
+- **Landscape was never tuned and still is not.** `calc(50vh - 56px)` is right
+  in any orientation, but the column below the disc (name, caption, unlock
+  target) is laid out for portrait, and the manifest neither locks the
+  orientation nor handles it specially.
+
+## Where the fingerprint target sits
+
+The unlock button is positioned against the overlay at `bottom-[10vh]`, not
+stacked under the caption, so the mark's resting place does not move when it
+appears. It was `18vh` until 2026-12-12 and that was **too high on a Samsung**,
+where the under-glass reader sits lower than that: the app was drawing a target
+above the sensor the thumb was actually reaching for.
+
+`10vh` puts the button's centre about four fifths of the way down the screen.
+It is one number for every phone and cannot be right on all of them — **Android
+exposes no sensor location to a WebView**, and a phone that reads from the back
+has no on-screen location at all. The lower of the two guesses is the better
+one: on a rear-reader phone the target is still within a thumb's reach, where
+on an under-glass phone being too high puts it somewhere the hardware is not.
 
 ## What cannot be changed
 
@@ -165,7 +218,14 @@ of reasoning had got wrong twice.
   background stays the blue; the foreground stays the mark alone; the round and
   square legacy bitmaps are not the same file again.
 - `packages/ui/src/lock-timing.test.ts` — the entrance fits inside the splash it
-  plays over, and `SPLASH_DISC_PX` still agrees with `LOCK_DISC_PX`.
+  plays over, the bloom finishes inside the ground, and `SPLASH_DISC_PX` still
+  agrees with `LOCK_DISC_PX`.
+- `packages/ui/src/entrance-geometry.test.ts` — the mark's resting place is the
+  centre line, written from `LOCK_DISC_PX`; nothing travels; the app's own
+  splash centres the same way; and the bloom is invisible when reduced motion
+  suppresses its animation. It reads the source, because there is no component
+  test stack here and no emulator — and because the entrance it replaced would
+  fail no other test if it came back.
 - `scripts/generate-icons.mjs` is the only place the mark's geometry is drawn.
   Both Android vectors are generated from it; the tests read the generated
   files, not the generator, because a commit that edits the generator without
