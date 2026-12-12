@@ -411,3 +411,37 @@ repository is public at `github.com/r-duisters/Contour` and the licence file is
 AGPL-3.0. It is there because it is the only line in the film a sceptical
 viewer can check for themselves, which is what makes the privacy claim worth
 more than a promise.
+
+### The splash, and why it could not simply be held longer
+
+The splash reads as a still, but it is not: the disc is static for about 0.6 s
+and then blooms a blue glow as Android hands over to the app. Freezing a frame
+in the middle of that bloom would have been visible. There is also no more of
+it — `b0-splash` has 1.13 s of real splash before a black frame and the
+empty-state flash that `docs/carried-forward.md` tracks as #37.
+
+So the cut holds the **opening still frame** for a second with `tpad`, then lets
+the real bloom play out at full speed: 2.1 s, all of it genuine footage, with
+the only invented part being a repeat of a frame that was already motionless.
+
+Frame 0 is also deliberately not a fade-up from black. The first frame is the
+poster on every player, and `check` fails a film whose first frame is empty.
+
+### Blur crossfades, not dissolves
+
+The beats used to hard-cut. They now blur-crossfade over 0.30 s, which was not
+the first thing tried: a plain opacity dissolve between two holdings lists is
+unreadable mush, because both layers stay sharp and you see double text at the
+same size in the same place. Defocusing both layers while they trade places is
+what makes the overlap read as a transition rather than a fault — it is the
+catalog's "blur crossfade", and it exists for exactly this case.
+
+Outgoing and incoming animate at the same instant. A fade-out followed by a
+fade-in is a cut with a dip in it, not a transition.
+
+The 2% scale shift happens only under 18 px of blur, so the rule that the
+footage is never scaled still holds where it matters: every frame a viewer
+actually reads is unscaled and pixel-crisp.
+
+**The end card dips rather than blurs.** It is a different kind of surface and
+should arrive clean.
