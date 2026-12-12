@@ -8,6 +8,7 @@ import Button from "../Button";
 import MarkTile from "../MarkTile";
 import CurrencyField from "../CurrencyField";
 import TradingBackdrop from "../TradingBackdrop";
+import { seedExamplePortfolio } from "@/data/client/seed-example";
 import ImportSources from "../ImportSources";
 import { field } from "../field";
 import { importKindOf } from "../setup-steps";
@@ -177,6 +178,36 @@ export default function SetupScreen({ onDone }: { onDone: () => void }) {
     finish();
   }
 
+  /**
+   * Fill a separate portfolio with somebody else's holdings, so the app has
+   * something to show before you have anything in it.
+   *
+   * It ends the wizard rather than walking on to the notifications step, and
+   * that is the whole decision here. The big-moves switch arms a rule against
+   * the portfolio the wizard just made and resolves it against whatever is
+   * held at the time of each check — armed against the example, it would
+   * notify somebody about moves in assets they do not own, and they would
+   * have no way to tell the alert was not about their own money. The file
+   * already takes this line for the empty case one screen down: an app with
+   * nothing in it has nothing to report, and an app with somebody else's
+   * holdings in it has nothing to report about you.
+   */
+  async function seedExample() {
+    setError(null);
+    setBusy("Building an example…");
+    try {
+      const ref = await seedExamplePortfolio(client);
+      setPortfolioId(ref.id);
+      setBusy(null);
+      finish();
+    } catch (e) {
+      // The rates come over the network, so no signal means no example. Say
+      // so; a half-built one is never left behind to find later.
+      setError((e as Error).message);
+      setBusy(null);
+    }
+  }
+
   async function importFile(file: File, format?: FormatId) {
     setError(null);
     const text = await file.text();
@@ -274,6 +305,18 @@ export default function SetupScreen({ onDone }: { onDone: () => void }) {
                   <p className="text-xs text-neutral-500 text-center">
                     The file is read on this phone. Nothing is uploaded.
                   </p>
+                  <button
+                    type="button"
+                    onClick={() => void seedExample()}
+                    disabled={busy !== null}
+                    className="w-full rounded-xl border border-neutral-800 px-4 py-3 text-left transition-colors hover:border-neutral-700 disabled:opacity-50"
+                  >
+                    <span className="block text-sm">Have a look round first</span>
+                    <span className="block text-xs text-neutral-500 mt-0.5">
+                      A separate example portfolio, at prices that really happened. Delete
+                      it whenever you like.
+                    </span>
+                  </button>
                 </div>
               )}
 
