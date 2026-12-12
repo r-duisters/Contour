@@ -773,6 +773,13 @@ describe("valuing a portfolio with no network (#33)", () => {
     // `+$33.81 +0.11% today` beside figures that were not today's.
     expect(out.holdings.find((h) => h.symbol === "ETH")?.dayChange).toBeNull();
     expect(out.holdings.find((h) => h.symbol === "AAPL")?.dayChange).toBeNull();
+    /*
+     * And so the total has nothing to average. `covered` exists to say how
+     * many holdings a day figure speaks for, so a partly-stale portfolio
+     * still reports honestly; with every row stale there is no figure at all,
+     * rather than one computed over nothing.
+     */
+    expect(out.totals.dayChange).toBeNull();
   });
 
   it("keeps the company name, which never needed the network", async () => {
