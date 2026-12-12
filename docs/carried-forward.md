@@ -125,6 +125,31 @@ does not re-derive them:
 
 ## Untested on a device
 
+### #33's offline valuation is verified; its other two symptoms are not
+
+Checked 12 December 2026 on Roy's Samsung, build 498009, against his own
+euro-denominated portfolio. Airplane mode, force-stop, relaunch: **the
+portfolio reads the old prices and does not collapse to the cash sum.** The
+valuation layer falls back to the last known quote.
+
+Record the procedure, because the obvious one gives a false negative:
+`PERSIST_VERSION` went 2 to 3 (`packages/core/src/cache.ts:116`), so the cache
+is empty on the first launch after an upgrade. Going offline straight after
+installing shows nothing, correctly, and looks exactly like the bug. Warm the
+cache with one online launch first.
+
+Still unconfirmed on hardware, and both are in frame in every offline shot the
+capture will produce:
+
+- whether display names still degrade to `AAPL — AAPL` offline, which is in
+  #33's own title;
+- whether anything says the values are old. `StaleNote` renders
+  `text-neutral-500`, not the `text-amber-500` the adjacent degraded-data line
+  uses, and its copy says "Showing values from … while refreshing…", which is
+  true mid-fetch and false in airplane mode. It also prints the time to the
+  second.
+
+
 The Android back button was fixed by registering an `OnBackPressedCallback` in
 `MainActivity` — Capacitor 8 ships no back handling and `@capacitor/app` is not
 installed, so the system default applied and back finished the activity from
