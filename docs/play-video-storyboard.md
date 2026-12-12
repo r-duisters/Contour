@@ -330,12 +330,12 @@ originals.
 | # | At | Beat | Caption |
 |---|---|---|---|
 | 1 | 0.00 | Splash, the mark on the app's ground | — |
-| 2 | 1.15 | Portfolio: total, all-time, the curve | Everything you own, in one place. |
+| 2 | 1.15 | Portfolio: total, all-time, the curve | Shares, crypto and cash in one total. |
 | 3 | 3.15 | Shares, cash and crypto in one list | ″ |
-| 4 | 6.15 | Offline, rows still priced, airplane glyph | Still works with no signal. |
-| 5 | 10.75 | Bring data in / take data out | Bring your data in. Take it out again. |
-| 6 | 14.75 | One holding's cost, basis, realised, fees | Every cost and fee. |
-| 7 | 17.75 | Values masked, percentages intact | Hide the amounts. |
+| 4 | 6.15 | Offline, rows still priced, airplane glyph | Your portfolio lives on the phone, not a server. |
+| 5 | 10.75 | Bring data in / take data out | Import it, export it. No account needed. |
+| 6 | 14.75 | One holding's cost, basis, realised, fees | Every cost, down to the fee. |
+| 7 | 17.75 | Values masked, percentages intact | Values hidden, percentages kept. |
 | 8 | 19.95 | End card: mark and the name | — |
 
 Three decisions worth keeping:
@@ -353,3 +353,26 @@ Three decisions worth keeping:
 **It has no sound.** There is no licensed track in the project and an unlicensed
 one on a store listing is not worth the risk. A bed can be dropped in as one
 `<audio>` element whenever a licence exists.
+
+### Why the captions read as they do
+
+The first set were five feature labels and nothing accumulated: a viewer at
+second twenty knew no more about what this is than at second three. Worse, the
+strongest claim the app can make was spent as a connectivity footnote — "still
+works with no signal" treats on-device storage as a nice-to-have rather than
+the thing the whole app is built on.
+
+They now carry one argument, and it is **ownership**: it is all your stuff
+(1) → it is on your device, not a server (2) → you can leave with it (3) → it
+is exact (4) → it is private (5).
+
+Two are factual claims rather than descriptions, and both are load-bearing:
+
+- **"not a server"** — true of the device build, which answers every screen
+  from its own SQLite. Prices and logos still leave; values never do.
+- **"No account needed"** — true: no account, no telemetry, no sign-up.
+
+If either ever stops being true, the caption is the first thing to change.
+Also: all five are declarative. The earlier "Hide the amounts." was an
+imperative, which in a trailer reads as an instruction to the viewer rather
+than a description of the app.
