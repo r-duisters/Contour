@@ -97,6 +97,19 @@ zero; that an alert fires within a second of the app opening (Task 11); and
 that a rule left overnight, face-down and off-charge, either arrives or shows
 its silence on the last-checked line (Task 12).
 
+**The emulator cannot verify two things, and both look like app bugs on it.**
+Found 2026-12-12 while fixing the launch step. AVD `contour`
+(`android-36/google_apis`) ships **WebView 133**, and Capacitor's safe-area
+passthrough needs 140 — so the emulator always runs the legacy inset path and
+cannot exercise edge-to-edge at all. **SQLite also fails to open on it**, so
+the app lands on `providers.tsx`'s database-failed screen and no real page
+shell ever renders; a `<main>` measured there is that screen's, not a
+portfolio's. The image has no Play Store, so WebView cannot be updated in
+place — a `google_apis_playstore` image would fix the first and is the obvious
+next move if edge-to-edge needs changing again. The SQLite failure is
+undiagnosed and may be the emulator or may be real. `docs/android-launch.md`
+records both under "Measuring it on the emulator".
+
 ~~The splash-icon sizing rule was measured on one phone.~~ **Settled
 2026-08-30**: an Android 16 emulator at the same 1080×2340 and 480dpi — AOSP
 rather than One UI — draws the disc at 336 device pixels, exactly 112.0dp, and

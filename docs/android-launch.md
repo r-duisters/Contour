@@ -87,22 +87,24 @@ Three consequences worth knowing:
   target) is laid out for portrait, and the manifest neither locks the
   orientation nor handles it specially.
 
-## The step at the handover, and why no constant fixes it
+## The step at the handover, and why no constant fixed it
 
 **Measured 2026-12-12, after Roy reported the mark stepping upwards as the app
-opens.** The splash hands over at the screen's centre; the lock rests at
-`calc(50vh - LOCK_DISC_PX/2)`, which is the centre of the **WebView viewport**.
-Those are the same point only when the viewport is the screen, and it is not.
+opens. Fixed the same day; the measurements stay because they are the argument
+for what was done.**
 
-From the device (S24, three-button navigation), the WebView reports
+The splash hands over at the screen's centre; the lock rests at
+`calc(50vh - LOCK_DISC_PX/2)`, which is the centre of the **WebView viewport**.
+Those are the same point only when the viewport is the screen, and it was not.
+
+From the device (S24, three-button navigation), the WebView reported
 `innerHeight` 697 against `screen.height` 780 CSS pixels: **83 CSS pixels of
-the screen are not in the viewport**, split between the status bar above and
-the navigation bar below. The window is not the problem — `dumpsys window`
-shows the activity's frame as the full `[0,0][1080,2340]`, and `targetSdk` is
-36 — so it is the WebView that is inset, and `env(safe-area-inset-*)` therefore
-read zero: the viewport has already had them taken off, so CSS cannot see them.
-`window.screenY` reports 0 and `visualViewport.offsetTop` likewise, so the
-split cannot be recovered from inside the page either.
+the screen were not in the viewport**, split between the status bar above and
+the navigation bar below. `env(safe-area-inset-*)` read zero at the same time —
+not a contradiction but the same fact twice, since the viewport had already had
+the bars taken off and there was nothing left for CSS to report.
+`window.screenY` and `visualViewport.offsetTop` are both 0 in a WebView, so the
+split could not be recovered from inside the page either.
 
 The disc's centre lands at `top + height/2`, and the screen's is at
 `height_screen/2`, so:
@@ -110,7 +112,7 @@ The disc's centre lands at `top + height/2`, and the screen's is at
 > **step = (navigation bar − status bar) / 2**, positive meaning the mark sits
 > above where Android left it.
 
-Which means **the direction depends on the phone and on the navigation mode**.
+Which means **the direction depended on the phone and on the navigation mode**.
 Measured on the Android 16 emulator at the same 1080×2340 and 480dpi:
 
 | Navigation | Status bar | Navigation bar | Step |
@@ -118,28 +120,108 @@ Measured on the Android 16 emulator at the same 1080×2340 and 480dpi:
 | Three-button | 128px | 144px | **8px up** |
 | Gesture | 128px | 72px | **28px down** |
 
-The same screen, the same build, and the mark jumps the *other way* when the
-person switches how they navigate. Roy's S24 with three-button navigation works
-out at about 20px up — One UI's status bar is shorter than AOSP's, which widens
-the gap.
+The same screen, the same build, and the mark jumped the *other way* when the
+person switched how they navigated. Roy's S24 with three-button navigation
+works out at about 20px up — One UI's status bar is shorter than AOSP's, which
+widens the gap. So no constant nudge could be right: it would have fixed one
+phone in one navigation mode and moved every other case further out.
 
-So a constant nudge cannot be right: it would fix one phone in one navigation
-mode and move the other cases further out. **The fix has to make the viewport
-be the screen** — true edge-to-edge, with `viewport-fit=cover` and
-`safe-area-inset` padding on the chrome that would otherwise sit under a bar.
-Then `50vh` is the screen's centre by construction, on every phone, in every
-navigation mode, in both orientations, and this section stops needing to exist.
-It is also what Android 15 and above expect of an app, so it is owed to the
-Play Store release regardless.
+### What it actually was: Capacitor, not Android
+
+The window was never the problem. `dumpsys window` reports the activity's frame
+as the full `[0,0][1080,2340]` with `EDGE_TO_EDGE_ENFORCED`, and `targetSdk` is
+36. The view tree is full-screen too — all of it except one view:
+
+```
+androidx.coordinatorlayout.widget.CoordinatorLayout{... 0,0-1080,2340}
+  com.getcapacitor.CapacitorWebView{...   0,128-1080,2196}
+```
+
+Inset by exactly the status bar (128) at the top and the navigation bar
+(2340−2196 = 144) at the bottom. **Capacitor was doing that, deliberately.**
+
+Capacitor 8 always registers its own `SystemBars` plugin
+(`Bridge.java` registers it unconditionally; the source is
+`node_modules/@capacitor/android/.../plugin/SystemBars.java`). It installs a
+window-insets listener on the WebView's parent and picks one of two
+behaviours:
+
+- **Passthrough.** The real insets reach the page, `env(safe-area-inset-*)`
+  report them, the WebView fills the screen, and the plugin also injects
+  `--safe-area-inset-*` custom properties. Requires a meta viewport containing
+  `viewport-fit=cover` **and** a WebView at version **140 or newer**.
+- **Legacy.** The plugin pads the WebView's parent by the system bars and
+  injects zeroes, so the viewport is the safe area.
+
+No build before 2026-12-12 set `viewport-fit=cover`, so every one of them took
+the legacy path. **That one missing meta attribute was the whole bug.**
+
+### What was changed, and what deliberately was not
+
+- `apps/mobile/src/app/layout.tsx` sets `viewportFit: "cover"`. That is the
+  switch. `apps/web` does not — a browser manages its own chrome.
+- `apps/mobile`'s `<body>` pads `env(safe-area-inset-top)` and
+  `env(safe-area-inset-bottom)`, and the nine page shells subtract the top
+  inset from their own `min-h`. One place covers the screens and the two
+  full-screen states `providers.tsx` renders instead of them, while leaving
+  `position: fixed` overlays spanning the screen, which is what
+  `BiometricLock`, `TradingBackdrop` and `TabBar` want. Guarded by
+  `packages/ui/src/safe-area.test.ts`.
+- `capacitor.config.ts` sets `SystemBars: { style: "DARK" }` — a dark ground,
+  so the bars get light icons. This fixed a second bug: the plugin derives the
+  appearance from the system's **night mode**, so a phone in light mode drew
+  dark icons over this app's near-black ground.
+- **`BiometricLock` was not touched**, and that is the test of the fix. Its
+  `calc(50vh - LOCK_DISC_PX/2)` was always right; what changed is that `50vh`
+  now measures the screen.
+- **`MainActivity` does not opt the window into edge-to-edge.** This was
+  written, measured, and reverted. Above API 35 Android enforces it already;
+  on API 24 to 34 Capacitor's legacy branch applies *no* padding, so opting in
+  there hands an older phone a full-bleed WebView reporting zero insets —
+  content under the status bar. `apps/mobile/src/app/edge-to-edge.test.ts`
+  pins it as something not to do, with the reason, because it is the obvious
+  thing to add and it is wrong.
+
+### What this means for an older phone
+
+Below WebView 140 the plugin keeps the legacy path, and that is correct rather
+than a limitation to route around: such a WebView reports its safe-area insets
+wrongly (crbug 40699457), so a full-bleed viewport there would be a layout
+fault. Those devices keep exactly the old behaviour — the small step — and
+gain nothing and lose nothing. WebView updates through Play independently of
+the Android version, and 140 shipped in 2025, so the fix reaches almost
+everything current; a device that has not updated degrades quietly.
+
+### Measuring it on the emulator
 
 **There is an emulator on the development machine now** — AVD `contour`,
-`system-images/android-36`, and `/dev/kvm` — so the measurements above were
-taken here rather than off a screen recording. `adb shell dumpsys window | grep
-"type=statusBars frame"` and the same for `navigationBars` give both insets in
-device pixels without the app needing to paint, and
-`cmd overlay enable com.android.internal.systemui.navbar.{threebutton,gestural}`
-switches the mode. Where this file says there is no emulator, it is out of
-date.
+`system-images/android-36`, and `/dev/kvm`. Two things it cannot do, both worth
+knowing before trusting it:
+
+- **Its WebView is 133**, so it runs the legacy path and cannot exercise the
+  fixed one. The only installed image is `android-36/google_apis`, which has no
+  Play Store and therefore no way to update WebView. The passthrough path was
+  verified by reading Capacitor's source; the device is still the acceptance
+  test.
+- **SQLite does not open on it**, so the app lands on `providers.tsx`'s
+  database-failed screen and no real page shell renders. Do not read a `<main>`
+  measurement off it without checking which `<main>` was found.
+
+What it is good for:
+
+- `adb shell dumpsys window | grep "type=statusBars frame"`, and the same for
+  `navigationBars`, give both insets in device pixels without the app needing
+  to paint.
+- `adb shell cmd overlay enable com.android.internal.systemui.navbar.{threebutton,gestural}`
+  switches the navigation mode.
+- `adb shell dumpsys activity top | grep CapacitorWebView` shows whether the
+  WebView is inset, which is the one-line answer to "which path am I on".
+- The page itself is reachable over the WebView's devtools socket:
+  `adb forward tcp:9222 localabstract:webview_devtools_remote_<pid>` (the pid
+  is in `adb shell cat /proc/net/unix`), then CDP `Runtime.evaluate` against
+  the target listed at `http://localhost:9222/json`. Playwright's
+  `connect_over_cdp` does **not** work — it needs browser-context management a
+  WebView does not implement — so drive the page target's websocket directly.
 
 ## Where the fingerprint target sits
 
@@ -260,10 +342,12 @@ beneath — and what is beneath is the same mark at the same size in the same
 place, so the dissolve read as a flicker. A cut between identical frames is
 invisible.
 
-## Measuring it again
+## Measuring it from a screen recording
 
-There is no device or emulator on the development machine, so every number here
-came from a screen recording. `ffmpeg` is not installed either; Chrome decodes
+The timings below predate the emulator — see "Measuring it on the emulator"
+above for what that can and cannot answer — and a recording is still the only
+way to measure the *handover*, because an emulator's splash timing is not a
+phone's. Every number in this section came from one. `ffmpeg` is not installed either; Chrome decodes
 the video instead. The method, in case it is needed again:
 
 1. Serve the `.mp4` over the scratchpad's static server and open it in headless
@@ -291,8 +375,17 @@ of reasoning had got wrong twice.
   centre line, written from `LOCK_DISC_PX`; nothing travels; the app's own
   splash centres the same way; and the bloom is invisible when reduced motion
   suppresses its animation. It reads the source, because there is no component
-  test stack here and no emulator — and because the entrance it replaced would
-  fail no other test if it came back.
+  test stack here — and because the entrance it replaced would fail no other
+  test if it came back.
+- `packages/ui/src/safe-area.test.ts` — `apps/mobile`'s `<body>` still pads
+  both insets and all nine page shells still subtract the top one. Either half
+  alone is useless: padding with no inset to read does nothing, and an inset
+  nobody pads puts content under a bar.
+- `apps/mobile/src/app/edge-to-edge.test.ts` — the meta viewport still says
+  `viewport-fit=cover`, which is the single attribute the whole fix rests on;
+  the bars are still told they sit on a dark ground; and `MainActivity` still
+  does **not** opt the window into edge-to-edge, which is the plausible-looking
+  addition that breaks API 24 to 34.
 - `scripts/generate-icons.mjs` is the only place the mark's geometry is drawn.
   Both Android vectors are generated from it; the tests read the generated
   files, not the generator, because a commit that edits the generator without

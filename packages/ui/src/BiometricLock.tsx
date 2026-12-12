@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Fingerprint } from "lucide-react";
 import ContourMark from "@/components/ContourMark";
 import TradingBackdrop from "@/components/TradingBackdrop";
-import LaunchMetrics from "./LaunchMetrics";
 import {
   ENTRANCE_EASE,
   LOCK_DISC_PX,
@@ -233,8 +232,6 @@ function Overlay({
           the market fading in over it is a fade rather than a swap — the two
           used to replace each other outright and the backdrop arrived as a
           jolt on the frame `checking` became `splash`. */}
-      {/* TEMPORARY: launch-geometry readout. Remove with LaunchMetrics.tsx. */}
-      <LaunchMetrics />
       <div className="fixed inset-0 bg-neutral-950" />
       {/* Mounted from the first frame, and invisible until `HOLD_MS` has
           passed, because `both` holds the `from` keyframe through the delay.
