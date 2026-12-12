@@ -32,6 +32,48 @@ first three are the ones that change the structure:
 - Do not repeat what the short description, screenshots and feature graphic
   already say — Play may show them side by side.
 
+## What comparable listings actually do
+
+Checked 12 December 2026, by reading each listing's own markup for the preview
+video Play attaches to it. Play puts a "Play trailer" button over the feature
+graphic when a listing has one, and the YouTube id sits beside the package
+name — so this distinguishes a listing's own video from the ones belonging to
+the similar apps further down the page, which is what a naive look would count.
+
+| Listing | Preview video |
+|---|---|
+| Delta by eToro (`io.getdelta.android`, 1M+) | none |
+| getquin (`com.getquin.app`, 100k+) | none |
+| Parqet (`com.parqet`, 100k+) | none |
+| Stock Events (`app.stockevents.android`, 500k+) | none |
+| Proton Pass (`proton.android.pass`) | none |
+| Obsidian (`md.obsidian`, 5M+) | none — 20 screenshots and no video |
+| CoinStats (`com.coinstats.crypto.portfolio`, 1M+) | yes, **20 seconds** |
+| Headspace (`com.getsomeheadspace.android`) | yes, **126 seconds** |
+
+**Most of this category does not ship one at all.** Four direct competitors and
+two of the best-known privacy-first apps have no preview video. Whatever we
+make is therefore the only moving thing on any of these pages — an argument for
+making it, and an argument against spending a fortnight on it.
+
+**The one direct competitor who did, made it twenty seconds.** CoinStats'
+"Track all your wallets & exchanges from one place" (2022) runs 0:20 and
+carries no caption track at all, including none auto-generated — which on
+YouTube means no detected speech, so it is music or silence with on-screen type.
+Both of those choices are the ones below, arrived at independently.
+
+**Headspace is the mistake to avoid**, and it is instructive because the money
+was not the problem. "Using the Headspace App" runs 2:06, is narrated, and is
+plainly a help video pointed at the listing rather than a store asset: 96 of
+its 126 seconds are past the autoplay cutoff and will be seen by almost nobody.
+That is the same error the capture brief's 45-to-60-second plan was about to
+make, at twice the length.
+
+The discovery content *around* these apps is not short at all — the top YouTube
+results for Delta, getquin and Parqet are reviewer videos of 8 to 25 minutes,
+none of them made by the developer. Useful to know, and a separate job from
+this one.
+
 ## The one disagreement with the capture brief
 
 `CAPTURE-BRIEF.md` calls beat 9 — the airplane-mode shot — "the pitch", and
