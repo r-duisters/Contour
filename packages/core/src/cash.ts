@@ -3,11 +3,20 @@ export type CashRelevantTx = {
   side: string;
   quantity: number;
   /**
-   * Withheld from the amount. Optional because every caller predating income
-   * passed rows whose fee was zero; a dividend's withholding is the only
-   * non-zero value this has ever seen.
+   * Withheld from the amount, on the USD rail like every stored row's `fee`.
+   * Optional because every caller predating income passed rows whose fee was
+   * zero; a dividend's withholding is the only non-zero value this has seen.
+   *
+   * **Not what a balance subtracts** — see `nativeFee`.
    */
   fee?: number;
+  /**
+   * The same withholding in the row's own currency, which is the one a balance
+   * is in. `quantity` is native, so netting `fee` against it mixes units: a
+   * euro balance computed that way moves when the dollar moves. Falls back to
+   * `fee` when absent, which is right for the dollar rows that is true of.
+   */
+  nativeFee?: number | null;
   /**
    * Currency of the movement; for cash rows this is the currency itself.
    * Undefined as well as null, so a freshly parsed `ParsedTx` — where an
@@ -36,10 +45,11 @@ export function cashBalances(txs: CashRelevantTx[]): Record<string, number> {
     if (t.assetType !== "cash") continue;
     const currency = t.nativeCurrency;
     if (!currency) continue;
-    // Net of any fee. A dividend carries a withholding, recorded as `fee` so
-    // the gross stays visible; every other cash row has fee 0, so this is a
-    // no-op everywhere except the rows income introduced.
-    const credit = t.quantity - (t.fee ?? 0);
+    // Net of any fee. A dividend carries a withholding, recorded so the gross
+    // stays visible; every other cash row has fee 0, so this is a no-op
+    // everywhere except the rows income introduced. Native, not `fee`: both
+    // sides of this subtraction have to be in the same currency.
+    const credit = t.quantity - (t.nativeFee ?? t.fee ?? 0);
     const signed =
       t.side === "transfer_in" || t.side === "buy" || t.side === "income"
         ? credit
@@ -83,7 +93,7 @@ export function cashBalancesOver(
       const m = moves[i]!;
       const signed =
         m.side === "transfer_in" || m.side === "buy" || m.side === "income"
-          ? m.quantity - (m.fee ?? 0)
+          ? m.quantity - (m.nativeFee ?? m.fee ?? 0)
           : -m.quantity;
       running[m.nativeCurrency!] = (running[m.nativeCurrency!] ?? 0) + signed;
       i++;

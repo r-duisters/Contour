@@ -14,6 +14,32 @@ describe("cashBalances", () => {
     expect(cashBalances([cash("transfer_in", 1000), cash("transfer_out", 250)])).toEqual({ EUR: 750 });
   });
 
+  /*
+    A euro withholding must come off a euro balance. `fee` is the USD rail —
+    every stored row carries its figure converted — so subtracting it from a
+    native quantity mixes units, and the balance then drifts with the exchange
+    rate. A euro balance that moves when the dollar moves is nonsense.
+  */
+  it("nets a withholding in its own currency, not in dollars", () => {
+    const dividend: CashRelevantTx = {
+      assetType: "cash", side: "income", quantity: 20,
+      nativeCurrency: "EUR", nativeFee: 3, fee: 3.2565,
+    };
+    expect(cashBalances([cash("transfer_in", 5000), dividend])).toEqual({ EUR: 5017 });
+  });
+
+  it("nets it in its own currency over time too", () => {
+    const dividend = {
+      assetType: "cash", side: "income", quantity: 20,
+      nativeCurrency: "EUR", nativeFee: 3, fee: 3.2565, time: 2,
+    };
+    const out = cashBalancesOver(
+      [{ ...cash("transfer_in", 5000), time: 1 }, dividend],
+      [1, 2],
+    );
+    expect(out).toEqual([{ EUR: 5000 }, { EUR: 5017 }]);
+  });
+
   it("leaves asset trades alone: the export records their cash leg separately", () => {
     const out = cashBalances([
       cash("transfer_in", 10000),
