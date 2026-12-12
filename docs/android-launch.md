@@ -182,6 +182,39 @@ the legacy path. **That one missing meta attribute was the whole bug.**
   pins it as something not to do, with the reason, because it is the obvious
   thing to add and it is wrong.
 
+### What an Android 14 phone needed on top, and how it was found
+
+The first pass concluded that a window opt-in helps at no API level, because
+Capacitor's legacy branch pads nothing below API 35. True, and the wrong
+conclusion: `shouldPassthroughInsets` tests the WebView version and
+`viewport-fit=cover` and **carries no SDK guard at all**, while the padding
+branch is guarded on 35. So an API 24-34 phone with a current WebView takes the
+passthrough branch with the window still fitting the bars.
+
+A probe on an Android 14 emulator settled what that does. It printed:
+
+```
+sdk=34  bars=0,128,0,63  decorH=2400  contentH=2209  contentTop=0
+```
+
+Both halves are true at once: the framework reports 128/63px of system-bar
+inset **and** `android.R.id.content` is already 2400-128-63 tall. The page was
+being handed insets for bars it was already clear of — ~73 CSS px of empty
+ground, every shell that much short, and the launch step made *worse* than the
+20px one being fixed, because `50vh` is half a viewport that no longer reaches
+the top of the screen.
+
+`MainActivity.optInToEdgeToEdgeWhereAndroidWillNot()` is the fix, guarded on
+`SDK_INT < 35` **and** WebView major >= 140. Drop either guard and it is a bug:
+without the version check, content under the status bar on an old WebView;
+without the SDK check, redundant.
+
+The emulator proves the fix negatively and that is worth saying plainly: its
+WebView is 113, so the guard does not fire there and what was verified is that
+**today's behaviour is unchanged** (`CapacitorWebView` still `0,0-1080,2209`).
+The passthrough path itself needs a phone below API 35 with WebView >= 140,
+which no image here provides.
+
 ### What this means for an older phone
 
 Below WebView 140 the plugin keeps the legacy path, and that is correct rather

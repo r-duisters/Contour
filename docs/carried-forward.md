@@ -97,30 +97,32 @@ zero; that an alert fires within a second of the app opening (Task 11); and
 that a rule left overnight, face-down and off-charge, either arrives or shows
 its silence on the last-checked line (Task 12).
 
-**Unsettled: edge-to-edge on Android 7-14 with a current WebView.** Raised by
-the whole-branch review 2026-12-12 and not resolved. Capacitor's
-`shouldPassthroughInsets` tests only `webViewMajorVersion >= 140 &&
-hasViewportCover` — **no SDK guard** — while the branch that pads the WebView's
-parent is guarded on API 35. So on API 24-34 the plugin passes real insets to
-the page while the window is still fitting the system bars, because nothing
-opts it in. If non-zero system-bar insets are dispatched under
-`decorFitsSystemWindows(true)` on R+, the result is a double count: the WebView
-is already laid out inside the safe area *and* `env(safe-area-inset-*)` report
-the bars, giving an empty 43px band under the status bar, shells ~91px short,
-and the launch step **not** fixed. If they arrive zeroed, that configuration is
-simply unchanged and fine.
+**Settled, and it was the bad case: edge-to-edge on Android 7-14 needs a
+guarded window opt-in.** Raised by the whole-branch review 2026-12-12 as
+unverified, measured the same day on an Android 14 emulator, fixed.
+`getInsets(Type.systemBars())` returns **128/63px while the window still fits
+system windows**, and `android.R.id.content` is already 2400-128-63 tall — both
+at once. Capacitor's `shouldPassthroughInsets` carries no SDK guard, so on API
+24-34 with a current WebView the page was handed insets for bars it was already
+clear of: ~73 CSS px of empty ground, every shell that much short, and the
+launch step made *worse* than the one the change removes, because the lock's
+`50vh` is half a viewport that no longer reaches the top of the screen.
 
-Android 14 with an up-to-date WebView is a very common phone, so this is worth
-settling before a wide release — though the bad case is cosmetic (an empty band
-and the old step) rather than broken layout, so it is not a blocker. **The
-check:** any API 30-34 device or image with WebView >= 140 — read
-`window.innerHeight`, `screen.height` and
-`getComputedStyle(document.body).paddingTop`. Equal height and a non-zero
-padding is the good case; `innerHeight` short of `screen.height` *and* a
-non-zero padding is the double count. The fix, if needed, is an opt-in in
-`MainActivity` guarded on both `SDK_INT < 35` and the WebView major version —
-`apps/mobile/src/app/edge-to-edge.test.ts` forbids the *unguarded* call for
-that reason.
+`MainActivity.optInToEdgeToEdgeWhereAndroidWillNot()` opts the window in when
+`SDK_INT < 35` **and** the WebView major is at least 140. Both guards are load
+bearing and `edge-to-edge.test.ts` pins both: without the version check,
+content goes under the status bar on an older WebView (Capacitor's legacy
+branch pads nothing below API 35 and injects zeroes); without the SDK check it
+is redundant. The WebView floor duplicates Capacitor's private constant, which
+is a coupling worth knowing about — if upstream moves it, the symptom is the
+double count above.
+
+**What is still unproven:** the passthrough half. WebView 113 on the API 34
+emulator takes the legacy branch, and the fix was verified there only
+negatively — the guard does not fire and `CapacitorWebView` is still
+`0,0-1080,2209`, i.e. today's behaviour is unregressed. Confirming the fixed
+path needs a device with WebView >= 140 below API 35, which no image here
+provides. Roy's Samsung is API 35+, where Android enforces it anyway.
 
 **The emulator's WebView is too old to test edge-to-edge.** Found 2026-12-12
 while fixing the launch step. AVD `contour` (`android-36/google_apis`) ships

@@ -44,6 +44,8 @@ public class MainActivity extends BridgeActivity {
         SplashScreen splash = SplashScreen.installSplashScreen(this);
         super.onCreate(savedInstanceState);
 
+        optInToEdgeToEdgeWhereAndroidWillNot();
+
         holdSplashUntilWebViewPaints(splash);
         /*
          * Take the splash away without animating it.
@@ -117,6 +119,75 @@ public class MainActivity extends BridgeActivity {
         // navigating the app hours later would be a haunting.
         intent.removeExtra("notificationExtra");
         stashTap(extra);
+    }
+
+    /**
+     * The WebView major version at which Capacitor starts passing real window
+     * insets through to the page.
+     *
+     * Copied from `SystemBars.shouldPassthroughInsets`, which is private. The
+     * duplication is deliberate and is the lesser of two evils: the condition
+     * below has to agree with the plugin's, and there is no way to ask it.
+     * If Capacitor moves this number, the symptom is the one described below —
+     * so it is named here rather than buried in an expression.
+     */
+    private static final int PASSTHROUGH_WEBVIEW_MAJOR = 140;
+
+    /**
+     * Opt the window into edge-to-edge on the versions of Android that do not
+     * do it themselves — but only when Capacitor will actually pass insets
+     * through, because otherwise this is a regression rather than a fix.
+     *
+     * **Measured on an Android 14 emulator, 2026-12-12:**
+     * `getInsets(Type.systemBars())` returns 128/63px *while the window still
+     * fits system windows*, and `android.R.id.content` is already 2400-128-63
+     * tall. Both halves are true at once, and that is the whole problem.
+     *
+     * Capacitor's `shouldPassthroughInsets` tests the WebView version and
+     * `viewport-fit=cover` and **carries no SDK guard**, while the branch that
+     * pads the WebView's parent is guarded on API 35. So on API 24-34 with a
+     * current WebView — Android 14 with an up-to-date WebView is a very common
+     * phone — the page is handed real insets for bars it is already clear of.
+     * It double-counts: ~73 CSS px of empty ground, every shell that much
+     * shorter than it needs, and the launch step this change exists to remove
+     * made *worse* than it was, because the lock's `50vh` is half a viewport
+     * that no longer reaches the top of the screen.
+     *
+     * Opting the window in makes the WebView full-bleed, so the insets the
+     * plugin reports are the ones the page must actually subtract — the same
+     * state API 35 enforces by itself.
+     *
+     * **Both conditions are load bearing.** Without the version check this
+     * puts content under the status bar on a phone with an older WebView,
+     * because Capacitor's legacy branch applies no padding below API 35 and
+     * injects zeroes — which is exactly why the first attempt at this was
+     * reverted on 2026-12-12 and why `edge-to-edge.test.ts` forbids the
+     * unguarded call. Without the SDK check it is merely redundant.
+     */
+    private void optInToEdgeToEdgeWhereAndroidWillNot() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) return;
+        if (webViewMajorVersion() < PASSTHROUGH_WEBVIEW_MAJOR) return;
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+    }
+
+    /**
+     * The installed WebView's major version, or 0 when it cannot be read.
+     *
+     * Zero is the safe answer: it fails the check above, so an unreadable
+     * version leaves the window exactly as it is today rather than guessing.
+     * `getCurrentWebViewPackage` is API 26+, and a phone below that is far
+     * below the passthrough floor anyway.
+     */
+    private int webViewMajorVersion() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return 0;
+        try {
+            android.content.pm.PackageInfo info = WebView.getCurrentWebViewPackage();
+            if (info == null || info.versionName == null) return 0;
+            String major = info.versionName.split("\\.")[0];
+            return Integer.parseInt(major);
+        } catch (Exception e) {
+            return 0;
+        }
     }
 
     /** A warm tap: the activity already runs, so onCreate never fires again. */

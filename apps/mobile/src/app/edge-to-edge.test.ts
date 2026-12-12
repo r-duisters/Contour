@@ -62,33 +62,44 @@ describe("the viewport is the screen", () => {
   });
 
   /**
-   * The two must not both try to own the window.
+   * The window opt-in is required below API 35, and only under a guard.
    *
-   * `MainActivity` opting the window into edge-to-edge looks like the obvious
-   * companion to `cover`, and the unguarded form is a regression: on API 24 to
-   * 34 Capacitor's legacy branch applies no padding at all
-   * (`SystemBars.java` guards `v.setPadding(...)` on `VANILLA_ICE_CREAM`), so
-   * an older phone with an older WebView would get a full-bleed WebView
-   * reporting zero insets — content under the status bar. Above API 35 Android
-   * enforces edge-to-edge already and the call is redundant.
+   * It looked like the obvious companion to `cover` and was reverted on
+   * 2026-12-12 as a regression, because Capacitor's legacy branch applies no
+   * padding below API 35 (`SystemBars.java` guards `v.setPadding(...)` on
+   * `VANILLA_ICE_CREAM`) and injects zeroes — so a phone with an older WebView
+   * would get a full-bleed WebView reporting no insets, i.e. content under the
+   * status bar. That reasoning was right about the legacy branch and wrong to
+   * conclude "never", because `shouldPassthroughInsets` carries no SDK guard.
    *
-   * **This is narrower than "never".** `shouldPassthroughInsets` carries no SDK
-   * guard, so an API 24-34 phone with a *current* WebView takes the
-   * passthrough branch while the window still fits the system bars — and
-   * Android 14 with an up-to-date WebView is a very common phone. Whether that
-   * double-counts is unsettled: it depends on whether non-zero system-bar
-   * insets are dispatched under `decorFitsSystemWindows(true)` on R+, which
-   * needs an API 30-34 device with WebView >= 140 to answer and cannot be
-   * reproduced on this machine (the only emulator image ships WebView 133).
-   * `docs/carried-forward.md` carries the check. If it does double-count, the
-   * fix is an opt-in guarded on *both* `SDK_INT < 35` and the WebView version
-   * — so this assertion forbids the unguarded call, which is wrong at every
-   * API level, and not the mechanism.
+   * **Measured on an Android 14 emulator rather than argued:**
+   * `getInsets(Type.systemBars())` returns 128/63px *while the window still
+   * fits system windows*, and `android.R.id.content` is already 2400-128-63
+   * tall. So with a current WebView the page is handed insets for bars it is
+   * already clear of and double-counts them — ~73 CSS px of empty ground,
+   * every shell that much short, and the launch step made worse than before.
+   *
+   * Hence both conditions, and this pins both. Either alone is a bug: without
+   * the version check, content under the status bar on an older WebView;
+   * without the SDK check, a redundant call where Android already enforces it.
    */
-  it("MainActivity does not fight Capacitor for the window", () => {
+  it("opts the window in only below API 35 and only on a passthrough WebView", () => {
     const src = read("android/app/src/main/java/app/contour/local/MainActivity.java");
-    expect(src, "see this test's comment: this breaks API 24-34 on older WebViews")
-      .not.toContain("setDecorFitsSystemWindows");
+    expect(src).toContain("setDecorFitsSystemWindows");
+    expect(src, "the SDK guard: at and above 35 Android enforces edge-to-edge itself")
+      .toContain("Build.VERSION_CODES.VANILLA_ICE_CREAM");
+    expect(src, "the WebView guard: below the floor Capacitor injects zeroes")
+      .toContain("PASSTHROUGH_WEBVIEW_MAJOR");
+  });
+
+  /**
+   * Appearance stays the plugin's job. `SystemBars.setStyle` derives it from
+   * the system night mode and re-applies on every configuration change, so a
+   * flag set here is overwritten — which is why the fix was
+   * `SystemBars: { style: "DARK" }` and not a window flag.
+   */
+  it("does not set the bars' appearance by hand", () => {
+    const src = read("android/app/src/main/java/app/contour/local/MainActivity.java");
     expect(src, "the bars' appearance belongs in capacitor.config.ts, which survives a configuration change")
       .not.toContain("setAppearanceLight");
   });
