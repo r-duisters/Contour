@@ -22,6 +22,8 @@ const SCREENS = {
   "Insights": "./screens/InsightsScreen.tsx",
   "the ledger": "./screens/LedgerScreen.tsx",
   "Portfolio data": "./PortfolioManager.tsx",
+  // Missed by the first pass, and it had the same `list[0]` fallback.
+  "an asset's own page": "./screens/AssetScreen.tsx",
 } as const;
 
 describe("every screen that shows a portfolio uses the shared selection", () => {

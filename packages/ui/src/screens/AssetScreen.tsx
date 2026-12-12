@@ -1,6 +1,7 @@
 "use client";
 
 import { use, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { pickPortfolio } from "@/core/portfolio-selection";
 import PullToRefresh from "../PullToRefresh";
 import { useRefreshGesture } from "../useRefreshGesture";
 import { useRefreshOnForeground } from "../useRefreshOnForeground";
@@ -30,7 +31,7 @@ import { useFitChart } from "@/components/useFitChart";
 import { shapePoints, thinKeepingExtremes } from "@/lib/chart-data";
 import { iconButton } from "@/components/icon-button";
 import { useStoredRange } from "@/components/useStoredRange";
-import { KEYS } from "@/lib/storage-keys";
+import { KEYS, readKey } from "@/lib/storage-keys";
 import { useCachedValuation, useLastPortfolio } from "@/components/useCachedValuation";
 import StaleNote from "@/components/StaleNote";
 import { usePrivacy } from "@/components/usePrivacy";
@@ -121,6 +122,8 @@ export default function AssetScreen({
    */
   const [nativeClose, setNativeClose] = useState<{ value: number; currency: string } | null>(null);
   const [portfolioId, setPortfolioId] = useState<string | null>(null);
+  // Named in the add sheet, so a trade cannot be filed somewhere unseen.
+  const [portfolioName, setPortfolioName] = useState<string | null>(null);
   const hideAmounts = usePrivacy();
   const [range, setRange, rangeReady] = useStoredRange<RangeKey>(
     KEYS.rangeAsset, "1y", RANGE_KEYS,
@@ -210,10 +213,16 @@ export default function AssetScreen({
       // once deleted a real transaction. The list is still fetched, both to
       // validate the parameter and to serve a direct visit that carries none.
       const list = await client.listPortfolios().catch(() => null);
+      // An explicit `?portfolio=` wins — a link names what it meant. Failing
+      // that, the portfolio the person chose, through the shared rule: this
+      // read `list[0]`, which is the same bug #27 was about, one screen the
+      // first pass missed.
       const wanted = wantedId && list?.some((p) => p.id === wantedId) ? wantedId : undefined;
-      const id: string | undefined = wanted ?? list?.[0]?.id;
+      const id = wanted
+        ?? (list ? pickPortfolio(readKey(KEYS.lastPortfolio), list.map((p) => p.id)) ?? undefined : undefined);
       if (!id || cancelled) { setHolding(null); return; }
       setPortfolioId(id);
+      setPortfolioName(list?.find((p) => p.id === id)?.name ?? null);
 
       const [val, detail] = await Promise.all([
         client.getValuation(id).catch(() => null),
@@ -473,7 +482,8 @@ export default function AssetScreen({
               ledger, AMD reads 457.58 natively and €389.13 on the holding —
               the same asset, differing by the exchange rate. */}
           <TxForm onSubmit={addTransaction} error={formError} lockedSymbol={symbol}
-                  assetType={resolvedType} livePrice={nativeClose?.value ?? null} />
+                  assetType={resolvedType} livePrice={nativeClose?.value ?? null}
+                  destination={portfolioName} />
         </div>
       </Sheet>
 

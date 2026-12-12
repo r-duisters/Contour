@@ -65,6 +65,7 @@ function fmtQuote(n: number): string {
  */
 export default function TxForm({
   onSubmit, error, lockedSymbol, livePrice, assetType = "crypto", initial, original, onSave, onDelete,
+  destination,
 }: {
   /**
    * The add path only. In edit mode this is never called: the form hands the
@@ -75,6 +76,22 @@ export default function TxForm({
    */
   onSubmit?: (tx: NewTx) => void;
   error: string | null;
+  /**
+   * The portfolio this will be written to, named.
+   *
+   * The sheet used to show "Add a transaction / Trade / Cash / Choose symbol /
+   * Buy" and nothing identifying the destination — the only clue was the
+   * header behind it. That was survivable while a person had one portfolio.
+   * With a sample portfolio selected it is a data-loss path: the likeliest
+   * next action for somebody who has just looked round is entering their own
+   * holdings, which filed real trades among seventeen invented rows, and the
+   * obvious cleanup — deleting the sample — then destroyed them (issue #32).
+   *
+   * It lives on the form rather than in the two sheets so a third call site
+   * cannot forget it. Absent in edit mode, where the row already belongs
+   * somewhere and the question does not arise.
+   */
+  destination?: string | null;
   lockedSymbol?: string;
   livePrice?: number | null;
   /** Decides whether the price currency is a choice or the venue's. */
@@ -359,6 +376,15 @@ export default function TxForm({
   // null whenever the form's mode disagrees with the row's kind, so a picker
   // here would let a person switch it and see Save go dead with no reason
   // given. Without the picker that disagreement cannot be reached.
+  // Above the fields, because it answers a question the person has before they
+  // start typing rather than after. Only on the add path: an edit's row
+  // already belongs somewhere.
+  const destinationNote = destination && !editing && (
+    <p className="text-xs text-neutral-500 mb-2">
+      Saving to <span className="text-neutral-300">{destination}</span>
+    </p>
+  );
+
   const modePicker = !lockedSymbol && !editing && (
     <Segmented
       className="mb-3"
@@ -410,6 +436,7 @@ export default function TxForm({
     // never wraps it.
     return (
       <div className="mb-4">
+        {destinationNote}
         {modePicker}
         <div className="flex gap-2 flex-wrap items-center mb-2">
           {symbolControl}{sideSelect}{quoteSelect}{whenInput}
@@ -474,7 +501,8 @@ export default function TxForm({
 
   return (
     <div className="mb-4">
-      {modePicker}
+      {destinationNote}
+        {modePicker}
       <div className="flex gap-2 flex-wrap items-center">
         {symbolControl}{sideSelect}
         <input className={`${input} w-32`} value={quantity} onChange={(e) => setQuantity(e.target.value)}

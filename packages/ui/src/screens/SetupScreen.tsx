@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePortfolioSelection } from "@/components/useCachedValuation";
 import { useDataClient } from "@/data/client/context";
 import { asDisplayCurrency, type DisplayCurrency } from "@/lib/currencies";
 import { KEYS } from "@/lib/storage-keys";
 import Button from "../Button";
 import MarkTile from "../MarkTile";
+import { BREATH_DELAY_MS } from "@/components/lock-timing";
 import CurrencyField from "../CurrencyField";
 import TradingBackdrop from "../TradingBackdrop";
 import BatteryGuidance from "@/components/BatteryGuidance";
@@ -70,6 +72,9 @@ export default function SetupScreen({ onDone }: { onDone: () => void }) {
   const [error, setError] = useState<string | null>(null);
   /** Set once data has landed somewhere; what a portfolio-wide rule names. */
   const [portfolioId, setPortfolioId] = useState<string | null>(null);
+  // Only `select` is needed: the wizard has no switcher, it just has to say
+  // which portfolio the app should open on afterwards.
+  const { select } = usePortfolioSelection();
   const [bigMoves, setBigMoves] = useState(true);
   /** Which build this is, for the one paragraph whose truth differs. */
   const [onDevice, setOnDevice] = useState(false);
@@ -229,9 +234,16 @@ export default function SetupScreen({ onDone }: { onDone: () => void }) {
         setBusy(null);
         return;
       }
-      // Theirs is the selection, so the next thing they add goes to the right
-      // place. The sample is there to look at, not to be typed into.
+      // The sample is the selection, because the button promised to show the
+      // app working and their own portfolio is empty — landing on $0.00
+      // delivers neither (issue #32). Theirs exists and is one dropdown away.
+      //
+      // The risk this reverses is real and is handled where it actually bites:
+      // the add-transaction sheet now names the portfolio it will write to, so
+      // a first real trade cannot land among seventeen invented rows without
+      // saying so. Hiding the sample was the wrong cure.
       setPortfolioId(mine.id);
+      select(sample.id);
       setBusy(null);
       finish();
     } catch (e) {
@@ -295,7 +307,25 @@ export default function SetupScreen({ onDone }: { onDone: () => void }) {
 
       <div className="relative z-10 flex flex-col items-center gap-6 text-center w-full max-w-sm">
         {/* The ring turns on the step a person waits at, and only there. */}
-        <MarkTile size={112} glow ring={busy !== null} />
+        <MarkTile
+          size={112}
+          glow
+          ring={busy !== null}
+          /*
+            Breathing, like the splash and the lock that hand over to this
+            screen. It rendered the same mark without the prop, so it sat
+            still through all four steps (issue #29).
+
+            `BREATH_DELAY_MS` rather than a literal, so the phase matches the
+            screen handing over by construction rather than by two numbers
+            agreeing: the handover is separated by a frame or two of black,
+            which is exactly when a phase jump is visible. Reduced motion is
+            already handled by the `.breath` rule, so turning this on is not
+            an accessibility regression.
+          */
+          breathing
+          breathDelayMs={BREATH_DELAY_MS}
+        />
 
         <div>
           <p className="text-2xl font-semibold tracking-wide">Contour</p>

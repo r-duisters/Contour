@@ -500,7 +500,8 @@ export default function PortfolioScreen() {
 
               <Sheet open={addOpen} onClose={() => setAddOpen(false)} title="Add a transaction">
                 <div className="p-3">
-                  <TxForm onSubmit={addTransaction} error={formError} />
+                  <TxForm onSubmit={addTransaction} error={formError}
+                          destination={portfolios.find((p) => p.id === selectedId)?.name ?? null} />
                 </div>
               </Sheet>
               {/* Rows carry no border or card: the draft separates them with
