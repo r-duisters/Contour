@@ -45,6 +45,39 @@ export function describeLastChecked(at: number | null, now: number): {
 }
 
 /**
+ * How old the prices behind a valuation are, when they are not current.
+ *
+ * Issue #33: offline, every market-priced holding contributed zero and the
+ * portfolio total silently became the cash sum. Holdings are now valued from
+ * the last quote seen for each, which is far more useful — and which makes
+ * this line part of the fix rather than decoration. The figures are money. A
+ * person reading them is owed the knowledge that they are not today's, for the
+ * same reason `describeLastChecked` exists above: an old number shown without
+ * comment cannot be told from a current one.
+ *
+ * Null when `at` is absent, which means every price is fresh and there is
+ * nothing to say.
+ */
+export function describePricesAsOf(at: number | undefined, now: number): string | null {
+  if (at === undefined) return null;
+  const ago = now - at;
+  const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? "" : "s"} ago`;
+  if (ago >= DAY) {
+    const days = Math.floor(ago / DAY);
+    return `Prices from ${days === 1 ? "yesterday" : plural(days, "day")}`;
+  }
+  if (ago >= HOUR) return `Prices from ${plural(Math.floor(ago / HOUR), "hour")}`;
+  if (ago >= MINUTE) return `Prices from ${plural(Math.floor(ago / MINUTE), "minute")}`;
+  /*
+   * Not "just now", which would contradict itself: this function is only
+   * reached when a refresh failed, so a figure seconds old is still the last
+   * one that arrived rather than a current one. "Moments ago" is true without
+   * implying freshness.
+   */
+  return "Prices from moments ago";
+}
+
+/**
  * The current time, as a value a component may read during render.
  *
  * `Date.now()` in render is impure and the React Compiler rejects it, which is
@@ -88,6 +121,25 @@ export default function LastChecked({ at, note }: { at: number | null; note?: st
       {text}
       {note ? ". " : ""}
       <span className="text-neutral-500">{note}</span>
+    </p>
+  );
+}
+
+/**
+ * The amber line a screen draws when its prices are not current (#33).
+ *
+ * Always amber, never neutral: unlike `LastChecked`, which has a fresh state
+ * worth showing in grey, this component only renders at all when something is
+ * degraded. `BRAND.md` gives amber to degraded data.
+ */
+export function PricesAsOf({ at }: { at?: number }) {
+  const now = useNow();
+  if (now === 0) return null;
+  const text = describePricesAsOf(at, now);
+  if (text === null) return null;
+  return (
+    <p className="text-xs text-amber-500 mb-3">
+      {text}. Nothing newer reached this device, so the day&rsquo;s change is left out.
     </p>
   );
 }

@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
-import { attachCacheStore, cacheSize, cached, detachCacheStore, flushCache, invalidate, put } from "./cache";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { attachCacheStore, cacheSize, cached, detachCacheStore, flushCache, invalidate, peek, put, stale, NAME_TTL_MS, STALE_WINDOW_MS } from "./cache";
 
 describe("cached, on a process that does not restart", () => {
   it("stays bounded as time-bucketed keys accumulate", async () => {
@@ -60,16 +60,27 @@ describe("cached, across a restart", () => {
   });
 
   it("does not resurrect an entry whose time was up", async () => {
-    // A TTL means the same thing across a restart as within one; yesterday's
-    // prices coming back to life would be worse than an empty cache.
+    /*
+     * A TTL means the same thing across a restart as within one; yesterday's
+     * prices coming back to life *unlabelled* would be worse than an empty
+     * cache. That guarantee is unchanged by #33 — what changed is that the
+     * entry now survives hydration so `stale()` can reach it. `cached` must
+     * still refuse it, which is what this asserts.
+     *
+     * It used to attach at `Date.now() + 60_000` and let hydration's expiry
+     * filter stand in for time passing. Hydration no longer filters on expiry,
+     * and `cached` reads the wall clock, so the entry has to be genuinely
+     * lapsed against that clock instead.
+     */
     const store = memory();
     invalidate();
     attachCacheStore(store);
-    await cached("price:BTC", 1_000, async () => 100);
+    put("price:BTC", 100, 1_000, Date.now() - 60_000);
+    flushCache();
 
     detachCacheStore();
     invalidate();
-    attachCacheStore(store, Date.now() + 60_000);
+    attachCacheStore(store);
 
     let asked = false;
     const value = await cached("price:BTC", 1_000, async () => { asked = true; return 200; });
@@ -291,17 +302,26 @@ describe("reopening the app later", () => {
   });
 
   it("still refetches once the lifetime is up", async () => {
-    // The TTL is the rule, and it keeps meaning the same thing across a
-    // restart. Removing the bucket must not turn the cache into forever.
+    /*
+     * The TTL is the rule, and it keeps meaning the same thing across a
+     * restart. Removing the bucket must not turn the cache into forever, and
+     * neither must #33's stale window: the entry below is kept on the way in
+     * and `cached` must still decline to serve it.
+     *
+     * Seeded through `put` at a past timestamp rather than by attaching at a
+     * future one. Hydration no longer filters on expiry, so moving only that
+     * clock proves nothing — `cached` compares against the wall clock, so the
+     * entry has to be lapsed against the wall clock.
+     */
     const store = memory();
     invalidate();
     attachCacheStore(store);
-    await cached("klines:BTCUSDT:1d:0", 900_000, async () => ["bars"]);
+    put("klines:BTCUSDT:1d:0", ["bars"], 900_000, Date.now() - 20 * 60_000);
     flushCache();
 
     detachCacheStore();
     invalidate();
-    attachCacheStore(store, Date.now() + 20 * 60_000);
+    attachCacheStore(store);
 
     let refetched = false;
     await cached("klines:BTCUSDT:1d:0", 900_000, async () => { refetched = true; return ["again"]; });
@@ -385,4 +405,130 @@ describe("when the cache writes", () => {
       vi.useRealTimers();
     }
   });
+});
+
+/**
+ * Issue #33. Offline, every market-priced holding fell to `—` and the
+ * portfolio total became exactly the cash sum, because nothing in this file
+ * could read a value whose TTL had lapsed.
+ *
+ * Three things had to change together, and each is pinned below. A TTL and a
+ * max age are different questions: "is this fresh enough to show without
+ * comment" is not "is this the best we have". `cached` still answers only the
+ * first, deliberately — it is load-bearing for the chart and the FX series.
+ */
+describe("serving a lapsed value when there is nothing better (#33)", () => {
+  beforeEach(() => { detachCacheStore(); invalidate(); });
+
+  it("hands back a value past its TTL, with the time it was written", () => {
+    const t0 = 1_000_000;
+    put("prices:BTC", { BTC: 50_000 }, 30_000, t0);
+    // Thirty seconds and one millisecond later: `cached` would refetch.
+    const got = stale<{ BTC: number }>("prices:BTC", 86_400_000, t0 + 30_001);
+    expect(got?.value).toEqual({ BTC: 50_000 });
+    expect(got?.at).toBe(t0);
+  });
+
+  it("refuses a value older than the caller's max age", () => {
+    const t0 = 1_000_000;
+    put("prices:BTC", { BTC: 50_000 }, 30_000, t0);
+    expect(stale("prices:BTC", 60_000, t0 + 60_001)).toBeUndefined();
+  });
+
+  it("still hands back a value that has not lapsed at all", () => {
+    const t0 = 1_000_000;
+    put("k", 1, 30_000, t0);
+    expect(stale<number>("k", 86_400_000, t0 + 10)?.value).toBe(1);
+  });
+
+  /**
+   * `peek` keeps its old meaning. The chart asks "is a wider window already
+   * in memory", and a lapsed window is not an answer to that.
+   */
+  it("leaves peek alone", () => {
+    const t0 = 1_000_000;
+    put("k", 1, 30_000, t0);
+    expect(peek<number>("k", t0 + 30_001)).toBeUndefined();
+  });
+
+  /**
+   * The one that actually fixed the bug. A 30s price TTL means a relaunch is
+   * always past it, so hydration was throwing the price away before any
+   * caller could ask. Expired is no longer the same as worthless.
+   */
+  it("keeps a lapsed entry across a restart", () => {
+    const t0 = 1_000_000;
+    const disk = new Map<string, string>();
+    const host = {
+      getItem: (k: string) => disk.get(k) ?? null,
+      setItem: (k: string, v: string) => { disk.set(k, v); },
+      removeItem: (k: string) => { disk.delete(k); },
+    };
+    attachCacheStore(host, t0);
+    put("prices:BTC", { BTC: 50_000 }, 30_000, t0);
+    flushCache();
+
+    detachCacheStore();
+    invalidate();
+    // A new process, an hour later, with no network.
+    attachCacheStore(host, t0 + 3_600_000);
+    expect(stale<{ BTC: number }>("prices:BTC", 86_400_000, t0 + 3_600_000)?.value)
+      .toEqual({ BTC: 50_000 });
+  });
+
+  it("drops an entry past the stale window on the way in", () => {
+    const t0 = 1_000_000;
+    const disk = new Map<string, string>();
+    const host = {
+      getItem: (k: string) => disk.get(k) ?? null,
+      setItem: (k: string, v: string) => { disk.set(k, v); },
+      removeItem: (k: string) => { disk.delete(k); },
+    };
+    attachCacheStore(host, t0);
+    put("prices:BTC", { BTC: 50_000 }, 30_000, t0);
+    flushCache();
+    detachCacheStore();
+    invalidate();
+    attachCacheStore(host, t0 + STALE_WINDOW_MS + 1);
+    expect(stale("prices:BTC", STALE_WINDOW_MS, t0 + STALE_WINDOW_MS + 1)).toBeUndefined();
+  });
+
+  /**
+   * Eviction used to delete every expired entry whenever the cache grew past
+   * its bound. That would have quietly undone all of the above under memory
+   * pressure — the entries it took first are exactly the ones offline needs.
+   */
+  it("does not purge every lapsed entry the moment the cache overflows", () => {
+    const t0 = 1_000_000;
+    put("wanted", "keep", 30_000, t0);           // lapsed, but recent
+    for (let i = 0; i < 1200; i++) put(`filler:${i}`, i, 600_000, t0 - 1_000_000);
+    put("trigger", 1, 1000, t0);
+    expect(stale<string>("wanted", STALE_WINDOW_MS, t0 + 40_000)?.value).toBe("keep");
+  });
+});
+
+/**
+ * A name has a six-month TTL and must survive a gap longer than the stale
+ * window, or #33's second symptom comes back: every equity falling to its
+ * ticker because the name arrived down a price channel.
+ */
+it("keeps an entry that is still inside its TTL, however old", () => {
+  const t0 = 1_000_000;
+  const disk = new Map<string, string>();
+  const host = {
+    getItem: (k: string) => disk.get(k) ?? null,
+    setItem: (k: string, v: string) => { disk.set(k, v); },
+    removeItem: (k: string) => { disk.delete(k); },
+  };
+  detachCacheStore(); invalidate();
+  attachCacheStore(host, t0);
+  put("name:AAPL", "Apple Inc.", NAME_TTL_MS, t0);
+  put("prices:AAPL", 180, 30_000, t0);
+  flushCache();
+  detachCacheStore(); invalidate();
+
+  // Thirty days later: past the stale window, well inside the name's TTL.
+  attachCacheStore(host, t0 + 30 * 86_400_000);
+  expect(peek<string>("name:AAPL", t0 + 30 * 86_400_000)).toBe("Apple Inc.");
+  expect(stale("prices:AAPL", STALE_WINDOW_MS, t0 + 30 * 86_400_000)).toBeUndefined();
 });

@@ -1,4 +1,4 @@
-import { cached } from "@/core/cache";
+import { cached, NAME_TTL_MS, peek, put, stale, STALE_WINDOW_MS } from "@/core/cache";
 import type { EquityQuote } from "@/core/equity";
 import { type DisplayCurrency, FIAT, needsRate } from "@/core/currencies";
 import { rateOn } from "@/core/fx";
@@ -49,6 +49,42 @@ export type DisplaySettings = {
   equityApiKey: string | null;
   privateCoinPrices: boolean;
 };
+
+/** What `fetchEquityPricesUsd` returns for one symbol. */
+export type EquityPriced = { price: number; prevClose?: number; name?: string; instrumentType?: string };
+
+/**
+ * Keep each priced equity under its own key, and its name under a separate one
+ * with a far longer life.
+ *
+ * A share price is worth remembering for a few days so an offline portfolio
+ * can be drawn; a company name is worth remembering for months, because it does
+ * not change and because arriving down a price channel is the only reason it
+ * ever went missing (#33 symptom 2: `Apple Inc.` became `AAPL`).
+ */
+function rememberEquity(out: Record<string, EquityPriced>): Record<string, EquityPriced> {
+  for (const [symbol, q] of Object.entries(out)) {
+    const key = symbol.toUpperCase();
+    put(`lasteq:${key}`, q, 30_000);
+    if (q.name && q.name.trim()) put(`name:${key}`, q.name.trim(), NAME_TTL_MS);
+  }
+  return out;
+}
+
+/**
+ * The last quote seen for an equity, however old. **Display only** — see
+ * `lastKnownPrice` in `sources/binance.ts` for why nothing that decides
+ * anything may read one.
+ */
+export function lastKnownEquity(symbol: string): { quote: EquityPriced; at: number } | undefined {
+  const hit = stale<EquityPriced>(`lasteq:${symbol.toUpperCase()}`, STALE_WINDOW_MS);
+  return hit ? { quote: hit.value, at: hit.at } : undefined;
+}
+
+/** A remembered company name, independent of whether a price arrived. */
+export function rememberedName(symbol: string): string | undefined {
+  return peek<string>(`name:${symbol.toUpperCase()}`);
+}
 
 export async function displaySettings(store: Store): Promise<DisplaySettings> {
   const settings = await store.settings.get();
@@ -232,6 +268,10 @@ export async function fetchEquityPricesUsd(
   try {
     quotes = await source.quotes(symbols);
   } catch {
+    // Unreachable, refused, or malformed — indistinguishable here, and all
+    // three used to come out as "these shares have no price", which valuation
+    // then read as "these shares are worth nothing" (#33). The caller fills
+    // the gap from `lastKnownEquity` and says how old it is.
     return {};
   }
   const out: Record<string, { price: number; prevClose?: number; name?: string; instrumentType?: string }> = {};
@@ -262,7 +302,7 @@ export async function fetchEquityPricesUsd(
       };
     }
   }
-  return out;
+  return rememberEquity(out);
 }
 
 /** Last fully closed daily candle per symbol — two bars each, fetched in parallel. */

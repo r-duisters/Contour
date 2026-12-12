@@ -1,4 +1,30 @@
-type Entry = { value: unknown; expires: number };
+type Entry = { value: unknown; expires: number; at: number };
+
+/**
+ * How long a lapsed value may still be served when nothing better exists.
+ *
+ * A TTL and a max age answer different questions. The TTL says "fresh enough
+ * to show without comment"; this says "the best we have, and worth showing
+ * labelled". Issue #33 existed because only the first question could be asked:
+ * offline, every market-priced holding fell to `—` and the portfolio total
+ * became exactly the cash sum, while a perfectly serviceable price sat in this
+ * Map thirty seconds past its TTL.
+ *
+ * Seven days is a judgement, not a derivation. Long enough to cover a weekend
+ * away from signal, short enough that nobody mistakes the figure for today's —
+ * and it is only ever *reachable* through `stale()`, whose callers must label
+ * what they draw. Nothing is served silently past its TTL.
+ */
+export const STALE_WINDOW_MS = 7 * 86_400_000;
+
+/**
+ * Long enough that a company name outlives any plausible gap between
+ * launches. A name is static metadata that arrived down a price channel, and
+ * issue #33's second symptom was every equity falling back to its ticker
+ * offline. Entries still inside their TTL are kept regardless of the stale
+ * window above, so this is a retention floor as well as a freshness one.
+ */
+export const NAME_TTL_MS = 180 * 86_400_000;
 
 const store_ = new Map<string, Entry>();
 const inflight = new Map<string, Promise<unknown>>();
@@ -21,8 +47,17 @@ const inflight = new Map<string, Promise<unknown>>();
 const MAX_ENTRIES = 1000;
 
 function evict(now: number): void {
-  for (const [key, entry] of store_) if (entry.expires <= now) store_.delete(key);
+  // Past the stale window an entry is worthless to every caller, so it goes
+  // first. This line used to read `entry.expires <= now`, which took every
+  // lapsed entry on any overflow — exactly the ones an offline launch depends
+  // on, so under memory pressure the #33 fix would have undone itself.
+  for (const [key, entry] of store_) {
+    if (entry.expires <= now && now - entry.at > STALE_WINDOW_MS) store_.delete(key);
+  }
   if (store_.size <= MAX_ENTRIES) return;
+  // Still soonest-to-expire first: that protects immutable history with a long
+  // TTL — the three-year daily FX series above all — which is the most
+  // expensive thing here to refetch. Only the purge changed for #33.
   const byExpiry = [...store_.entries()].sort((a, b) => a[1].expires - b[1].expires);
   for (const [key] of byExpiry.slice(0, store_.size - MAX_ENTRIES)) store_.delete(key);
 }
@@ -42,7 +77,7 @@ export async function cached<T>(key: string, ttlMs: number, fn: () => Promise<T>
   const p = fn()
     .then((value) => {
       const now = Date.now();
-      store_.set(key, { value, expires: now + ttlMs });
+      store_.set(key, { value, expires: now + ttlMs, at: now });
       if (store_.size > MAX_ENTRIES) evict(now);
       persist();
       return value;
@@ -78,7 +113,7 @@ const PERSIST_KEY = "contour:cache";
  * serialises to `{}`. The FX rates came back as an empty object, `.get` was not
  * a function, and every valuation threw.
  */
-const PERSIST_VERSION = 2;
+const PERSIST_VERSION = 3;   // 3: entries carry `at` (#33)
 /**
  * What may be written, per entry and in total.
  *
@@ -101,9 +136,20 @@ let persistent: CacheStore | null = null;
 /**
  * Hydrate from the store and write through to it from now on.
  *
- * Expired entries are dropped on the way in rather than trusted: a TTL means
- * the same thing across a restart as within one, and a cache that resurrects
- * yesterday's prices would be worse than an empty one.
+ * **This used to drop every expired entry on the way in**, reasoning that a
+ * TTL means the same thing across a restart as within one and that "a cache
+ * that resurrects yesterday's prices would be worse than an empty one".
+ *
+ * The first half is still true and `cached()` still enforces it. The second
+ * half was the direct cause of issue #33. A price TTL is thirty seconds, so
+ * *every* relaunch is past it, and this line threw the only prices on the
+ * device away before any caller could ask for them — offline, the portfolio
+ * total silently became the cash sum. Resurrecting yesterday's price
+ * unlabelled would indeed be worse than nothing; keeping it where only
+ * `stale()` can reach it, for a caller that must say how old it is, is the
+ * thing that makes an offline portfolio possible at all.
+ *
+ * So the bound here is the stale window, not the TTL.
  */
 export function attachCacheStore(store: CacheStore, now = Date.now()): void {
   persistent = store;
@@ -116,7 +162,8 @@ export function attachCacheStore(store: CacheStore, now = Date.now()): void {
       return;
     }
     for (const [key, entry] of Object.entries(parsed.entries)) {
-      if (entry && typeof entry.expires === "number" && entry.expires > now) {
+      if (entry && typeof entry.expires === "number" && typeof entry.at === "number"
+          && (entry.expires > now || now - entry.at <= STALE_WINDOW_MS)) {
         store_.set(key, entry);
       }
     }
@@ -230,7 +277,11 @@ function persistNow(): void {
       const value = JSON.stringify(entry.value, replacer);
       if (value.length > MAX_PERSISTED_BYTES) continue;
       if (total + value.length > TOTAL_BUDGET_CHARS) continue;
-      parts.push(`${JSON.stringify(key)}:{"value":${value},"expires":${entry.expires}}`);
+      // `at` travels with the entry: without it the hydrate above cannot tell a
+      // lapsed-but-usable price from an ancient one, and drops both (#33).
+      parts.push(
+        `${JSON.stringify(key)}:{"value":${value},"expires":${entry.expires},"at":${entry.at}}`,
+      );
       total += value.length;
     }
     persistent.setItem(
@@ -260,9 +311,30 @@ export function peek<T>(key: string, now = Date.now()): T | undefined {
   return hit && hit.expires > now ? (hit.value as T) : undefined;
 }
 
+/**
+ * The best value held under a key, lapsed or not, with the time it was written.
+ *
+ * Separate from `peek` on purpose. `peek` answers "is this already here and
+ * usable without comment" — the chart asks it to notice that a wider window is
+ * in memory, and a lapsed window is not an answer to that question. This
+ * answers "is there anything at all", which is what a caller with no network
+ * needs.
+ *
+ * `at` is returned rather than an age so the caller can render the time it
+ * knows the figure from. **A caller that draws this must say how old it is**;
+ * that obligation is the whole reason the two reads are not one function.
+ */
+export function stale<T>(
+  key: string, maxAgeMs: number, now = Date.now(),
+): { value: T; at: number } | undefined {
+  const hit = store_.get(key);
+  if (!hit || now - hit.at > maxAgeMs) return undefined;
+  return { value: hit.value as T, at: hit.at };
+}
+
 /** Store a value a caller computed itself. `cached()`'s other half. */
 export function put<T>(key: string, value: T, ttlMs: number, now = Date.now()): void {
-  store_.set(key, { value, expires: now + ttlMs });
+  store_.set(key, { value, expires: now + ttlMs, at: now });
   if (store_.size > MAX_ENTRIES) evict(now);
   persist();
 }

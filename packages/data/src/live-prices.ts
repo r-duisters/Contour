@@ -67,6 +67,23 @@ export const DURABLE_PREFIXES: Readonly<Record<string, string>> = {
   "h1:": "intraday bars, bucketed every five minutes",
   "series:": "derived from bars already held; recomputing asks nobody and answers the same",
   "snap-eq:": "prices on one named past day",
+  /*
+   * The last-known quote per asset, and the name that came with it (#33).
+   *
+   * These look like live prices and are the opposite: their only purpose is to
+   * outlive the network, so a refresh must not take them. A successful fetch
+   * overwrites each one anyway, which is what "refresh" means here — clearing
+   * them would instead throw away the figures an offline launch draws from,
+   * and a pull while offline would turn a labelled stale portfolio back into
+   * the cash-only total this fixed.
+   *
+   * Named `lastpx:` rather than `price:` because `price:` is also a prefix of
+   * the live `prices:all` and `prices:<set>` keys, which would have quietly
+   * made the whole-board quote durable and unrefreshable.
+   */
+  "lastpx:": "last-known crypto quote; exists to survive a refresh, not to answer one",
+  "lasteq:": "last-known equity quote; same",
+  "name:": "a company name, which does not change and is not a quote",
   "snap-cx:": "prices on one named past day",
   "usdt-symbols": "which pairs exist, not what they cost",
   "quotes:": "which quote assets a base lists",

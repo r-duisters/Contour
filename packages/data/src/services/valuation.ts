@@ -17,13 +17,13 @@ import { computeHoldings, valueHoldings, type ValuedHolding } from "@/core/portf
 import { pricingPair } from "@/core/symbols";
 import type { Net } from "../ports/net";
 import type { Store, Transaction } from "../ports/store";
-import { binanceRefusal, fetchKlinesRange, fetchPricesSafe } from "../sources/binance";
+import { binanceRefusal, fetchKlinesRange, fetchPricesSafe, lastKnownPrice } from "../sources/binance";
 import { makeEquitySource } from "../sources/equity";
 import { fetchEcbRates } from "../sources/fx";
 import { getPortfolio } from "./portfolios";
 import {
   displayContext, displayContextAt, displayRate, displaySettings,
-  fetchCrypto24hAgo, fetchEquityPricesUsd, ledgerRates,
+  fetchCrypto24hAgo, fetchEquityPricesUsd, lastKnownEquity, ledgerRates, rememberedName,
 } from "./pricing";
 
 const DAY_MS = 86_400_000;
@@ -97,6 +97,18 @@ export type Valuation = {
    * amber sentence instead of letting missing prices read as missing assets.
    */
   priceFailure?: { status?: number };
+  /**
+   * When the prices above are not current: the moment the *oldest* of them was
+   * fetched. Absent when every figure is fresh.
+   *
+   * Issue #33 — offline, every market-priced holding contributed zero and the
+   * total silently became the cash sum. A holding is now valued from the last
+   * quote seen for it, which makes the figure useful and makes saying so
+   * mandatory: the screen draws "prices from <when>" whenever this is present.
+   * The oldest rather than the newest, because one sentence covers the whole
+   * screen and it must not claim more freshness than the worst row has.
+   */
+  pricesAsOf?: number;
 };
 
 /**
@@ -223,16 +235,55 @@ export async function valuation(store: Store, net: Net, id: string): Promise<Val
     if (q.prevClose !== undefined) prevCloses[sym] = q.prevClose * toDisplay;
   }
 
+  /*
+   * Nothing answered for these, so fall back to the last quote seen (#33).
+   *
+   * A price that is merely old still values a portfolio; a price treated as
+   * absent values it at zero, which is how the offline total became exactly
+   * the cash sum. The fallback is display-only — `alert-pricing` deliberately
+   * has none, because an alert must never fire on a figure this old.
+   *
+   * `prevCloses` is not filled from it. The day's change is a claim about
+   * today, and a stale price cannot support one; `staleSymbols` drops it below
+   * even where an hour-old daily-stats entry survived, which is why the bug
+   * could show a confident "+0.11% today" beside prices that were not today's.
+   */
+  const staleSymbols = new Set<string>();
+  let oldest: number | null = null;
+  const note = (at: number) => { oldest = oldest === null ? at : Math.min(oldest, at); };
+  for (const [symbol, pair] of pairOf) {
+    if (prices[symbol] !== undefined) continue;
+    const last = lastKnownPrice(pair);
+    if (!last) continue;
+    prices[symbol] = last.price * toDisplay;
+    staleSymbols.add(symbol);
+    note(last.at);
+  }
+  for (const sym of heldEquities) {
+    if (prices[sym] !== undefined) continue;
+    const last = lastKnownEquity(sym);
+    if (!last) continue;
+    prices[sym] = last.quote.price * toDisplay;
+    staleSymbols.add(sym);
+    note(last.at);
+  }
+
   const valued: AssetRow[] = valueHoldings(holdings, prices).map((h) => {
     const prev = prevCloses[h.symbol];
     const dayChange = h.price !== null && prev !== undefined && prev > 0
+      && !staleSymbols.has(h.symbol)
       ? { abs: (h.price - prev) * h.quantity, pct: ((h.price - prev) / prev) * 100 }
       : null;
     const assetType = equitySymbols.has(h.symbol) ? ("equity" as const) : ("crypto" as const);
     return {
       ...h,
       assetType,
-      name: assetName(h.symbol, assetType, equityPrices[h.symbol]?.name),
+      // A company name is static metadata that happens to arrive down a price
+      // channel, so an unreachable host used to cost it: `Apple Inc.` became
+      // `AAPL` (#33). `rememberedName` holds it for months, independently.
+      name: assetName(
+        h.symbol, assetType, equityPrices[h.symbol]?.name ?? rememberedName(h.symbol),
+      ),
       // Carried for the allocation grouping only. Absent for crypto, and for
       // any equity provider that does not report it — those group as shares.
       instrumentType: equityPrices[h.symbol]?.instrumentType,
@@ -317,6 +368,7 @@ export async function valuation(store: Store, net: Net, id: string): Promise<Val
     currency: displayUsd > 0 ? currency : "USD",
     rate: 1,
     ...(refusal ? { priceFailure: { status: refusal.status } } : {}),
+    ...(oldest !== null ? { pricesAsOf: oldest } : {}),
   };
 }
 

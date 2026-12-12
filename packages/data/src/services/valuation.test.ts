@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { invalidate } from "@/core/cache";
 import { NotFoundError } from "../errors";
 import type { NewTransaction } from "../ports/store";
@@ -679,5 +679,115 @@ describe("valuation request concurrency", () => {
 
     expect(out.holdings.find((h) => h.symbol === "EUR")?.value).toBeCloseTo(110, 8);
     expect(out.holdings.find((h) => h.symbol === "GBP")?.value).toBeCloseTo(250, 8);
+  });
+});
+
+/**
+ * Issue #33. Offline, the portfolio total came back as exactly the cash sum:
+ * every market-priced holding showed `—` and contributed zero, equity names
+ * fell back to their tickers, and nothing on the screen said so.
+ *
+ * Each test here values the portfolio twice — once with a network, to fill the
+ * cache the way a real session does, then again with a net that refuses
+ * everything. The second call is the bug.
+ */
+describe("valuing a portfolio with no network (#33)", () => {
+  const holdings = (): NewTransaction[] => [
+    tx({ symbol: "ETH", quantity: 2, price: 1_000 }),
+    tx({ symbol: "AAPL", assetType: "equity", quantity: 10, price: 150 }),
+  ];
+  const online = () => FakeNet({
+    "api.binance.com/api/v3/ticker/price": binanceTicker({ ETHUSDT: 3_000 }),
+    "api.binance.com/api/v3/ticker/24hr": binanceDailyStats({ ETHUSDT: 2_900 }),
+    "chart/AAPL": yahooQuote({
+      regularMarketPrice: 200, chartPreviousClose: 198,
+      currency: "USD", longName: "Apple Inc.",
+    }),
+  });
+  /*
+   * No routes at all: FakeNet throws on any URL it does not know, which is
+   * what a phone with no signal does to every request in this file.
+   */
+  const offline = () => FakeNet({});
+
+  const storeWith = () => MemoryStore({
+    settings: { displayCurrency: "USD" },
+    portfolios: [{ id: "p1", name: "Main", transactions: holdings() }],
+  });
+
+  /*
+   * Only `Date` is faked; the timers the cache uses to schedule a write stay
+   * real. Without this the two calls in each test land in the same
+   * millisecond, the 30-second price cache answers the second one as *fresh*,
+   * and the test passes without the network ever being needed — proving
+   * nothing about offline at all. That is how these tests first passed.
+   */
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-12T12:00:00Z"));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  /*
+   * Thirty-one seconds, chosen rather than rounded.
+   *
+   * It is past the 30-second price TTL and well inside the one-hour TTL on the
+   * daily statistics. So `prevCloses` is still populated from cache while the
+   * price is not — which is exactly the state that produced the bug's
+   * "+$33.81 +0.11% today" beside figures that were not today's. A larger
+   * shift would expire the day figures too and the test would pass whether or
+   * not stale rows are excluded from the day's change.
+   */
+  const aMomentLater = () => vi.setSystemTime(new Date(Date.now() + 31_000));
+
+  it("values both holdings from the last known prices", async () => {
+    const store = storeWith();
+    const first = await valuation(store, online(), "p1");
+    expect(first.totals.value).toBe(8_000);   // 2 × 3000 + 10 × 200
+
+    aMomentLater();
+    const out = await valuation(store, offline(), "p1");
+    expect(out.holdings.find((h) => h.symbol === "ETH")?.price).toBe(3_000);
+    expect(out.holdings.find((h) => h.symbol === "AAPL")?.price).toBe(200);
+    expect(out.totals.value).toBe(8_000);
+  });
+
+  it("says how old the figures are", async () => {
+    const store = storeWith();
+    await valuation(store, online(), "p1");
+    aMomentLater();
+    const out = await valuation(store, offline(), "p1");
+    // A timestamp, not a boolean: the screen draws "prices from <when>".
+    expect(out.pricesAsOf).toBeTypeOf("number");
+    expect(out.pricesAsOf).toBeLessThanOrEqual(Date.now());
+  });
+
+  it("claims nothing about the day's change on a stale price", async () => {
+    const store = storeWith();
+    const first = await valuation(store, online(), "p1");
+    expect(first.holdings.find((h) => h.symbol === "ETH")?.dayChange).not.toBeNull();
+
+    aMomentLater();
+    const out = await valuation(store, offline(), "p1");
+    // A three-day-old price cannot tell you what today did. The bug showed
+    // `+$33.81 +0.11% today` beside figures that were not today's.
+    expect(out.holdings.find((h) => h.symbol === "ETH")?.dayChange).toBeNull();
+    expect(out.holdings.find((h) => h.symbol === "AAPL")?.dayChange).toBeNull();
+  });
+
+  it("keeps the company name, which never needed the network", async () => {
+    const store = storeWith();
+    await valuation(store, online(), "p1");
+    aMomentLater();
+    const out = await valuation(store, offline(), "p1");
+    expect(out.holdings.find((h) => h.symbol === "AAPL")?.name).toBe("Apple Inc.");
+  });
+
+  it("leaves a price it has never seen null, rather than calling it zero", async () => {
+    // No online pass at all: nothing has ever been fetched.
+    const out = await valuation(storeWith(), offline(), "p1");
+    expect(out.holdings.find((h) => h.symbol === "ETH")?.price).toBeNull();
+    expect(out.holdings.find((h) => h.symbol === "ETH")?.value).toBeNull();
+    expect(out.pricesAsOf).toBeUndefined();
   });
 });

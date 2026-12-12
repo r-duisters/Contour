@@ -1,4 +1,4 @@
-import { cached, invalidate, peek, put } from "@/core/cache";
+import { cached, invalidate, peek, put, stale, STALE_WINDOW_MS } from "@/core/cache";
 import { QUOTE_ASSETS } from "@/core/symbols";
 import type { Bar, Timeframe } from "@/core/types";
 import { NetError, type Net } from "../ports/net";
@@ -394,10 +394,44 @@ export function fetchPricesSafe(
   net: Net, symbols: string[], everything = false,
 ): Promise<Record<string, number>> {
   if (symbols.length === 0) return Promise.resolve({});
-  if (everything) return fetchAllPrices(net).then((all) => pick(all, symbols));
-  return cached(`prices:${[...symbols].sort().join(",")}`, 30_000, () =>
-    fetchPricesSafeUncached(net, symbols),
-  );
+  const batch = everything
+    ? fetchAllPrices(net).then((all) => pick(all, symbols))
+    : cached(`prices:${[...symbols].sort().join(",")}`, 30_000, () =>
+        fetchPricesSafeUncached(net, symbols),
+      );
+  return batch.then(remember);
+}
+
+/**
+ * Keep each price under its own key as well as in the batch above.
+ *
+ * The batch key is the whole sorted symbol list, so it stops matching the
+ * moment a holding is added or sold — which makes it useless as the thing an
+ * offline launch falls back to. A per-symbol entry survives that (#33).
+ *
+ * The TTL is the batch's, so these expire on the same schedule and `cached`
+ * will not serve one. Only `lastKnownPrice` reads them, and only past the TTL.
+ */
+function remember(prices: Record<string, number>): Record<string, number> {
+  for (const [symbol, price] of Object.entries(prices)) {
+    put(`lastpx:${symbol.toUpperCase()}`, price, 30_000);
+  }
+  return prices;
+}
+
+/**
+ * The last price seen for a symbol, however old, with when it was seen.
+ *
+ * **For display only.** Valuation calls this so a portfolio can be drawn
+ * without a network; nothing that decides anything may. An alert evaluated
+ * against a three-day-old quote would fire on a market that has not moved
+ * since, which is the failure `CLAUDE.md` singles out as the worst available —
+ * so `alert-pricing` deliberately keeps using `fetchPricesSafe` and gets no
+ * fallback at all.
+ */
+export function lastKnownPrice(symbol: string): { price: number; at: number } | undefined {
+  const hit = stale<number>(`lastpx:${symbol.toUpperCase()}`, STALE_WINDOW_MS);
+  return hit ? { price: hit.value, at: hit.at } : undefined;
 }
 
 /** The requested symbols, out of a whole-board answer. Unknown ones stay absent. */

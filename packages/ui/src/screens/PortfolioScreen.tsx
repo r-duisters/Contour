@@ -30,6 +30,7 @@ import { useCachedSeries } from "@/components/useCachedSeries";
 import { useCachedChanges } from "@/components/useCachedChanges";
 import { pruneRememberedPortfolio } from "@/lib/valuation-cache";
 import StaleNote from "@/components/StaleNote";
+import { PricesAsOf } from "@/components/LastChecked";
 import { RANGE_KEYS, type RangeKey } from "@/lib/ranges";
 import EmptyState from "@/components/EmptyState";
 import type { DisplayCurrency } from "@/lib/currencies";
@@ -88,6 +89,8 @@ type Valuation = {
   /** Set when holdings are unpriced because the price host refused this
       network, not because an asset has no market. See issue #23. */
   priceFailure?: { status?: number };
+  /** Set when the prices are the last ones seen rather than current. See #33. */
+  pricesAsOf?: number;
 };
 
 // Formatting lives in lib/display so hiding amounts applies everywhere at once.
@@ -445,6 +448,14 @@ export default function PortfolioScreen() {
                   {" "}— holdings without a live price are left out of the total.
                 </p>
               )}
+              {/*
+                The other half of that sentence, for the commoner case: the
+                prices arrived, just not recently (#33). A holding valued from
+                a three-day-old quote still belongs in the total — leaving it
+                out is what made the offline total read as the cash sum — but
+                the figure must not pass for today's.
+              */}
+              <PricesAsOf at={valuation?.pricesAsOf} />
               {/* Centred above its chart, the same as the asset page's. */}
               <div className="flex justify-center mb-2">
                 <RangePicker value={range} onChange={setRange} />
