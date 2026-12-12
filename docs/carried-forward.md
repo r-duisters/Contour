@@ -78,8 +78,7 @@ viable alternative to the Home Assistant webhook that was never implemented.
 ### Portfolio's first-run empty state flashes on a configured install
 
 Found 12 December 2026 in the Play capture footage (`b7-currency`), not
-reported from a device. Not filed as an issue — the sandbox refused `gh issue
-create`; file it from the text here.
+reported from a device. Filed as issue #37.
 
 Changing the display currency and returning to Portfolio draws, in order:
 "Nothing here yet. Create a portfolio to start tracking…" on an install with
