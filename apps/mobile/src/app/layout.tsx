@@ -49,7 +49,28 @@ export default function RootLayout({
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">
+      {/*
+        The whole app's clearance from the system bars, in one place.
+
+        This build draws edge to edge, so the viewport is the entire screen and
+        the status bar and navigation bar sit *over* the page rather than beside
+        it. Padding the body is what keeps content out from under them.
+
+        Here rather than on each screen for two reasons. It covers the two
+        full-screen states `providers.tsx` renders *instead of* a screen — the
+        database-failed message and the opening mark — which a per-screen fix
+        would have missed. And it deliberately does not move `position: fixed`
+        overlays, which are positioned against the viewport: `BiometricLock`,
+        `TradingBackdrop` and `TabBar` are meant to span the whole screen, and
+        `TabBar` and `Sheet` already pad their own bottom inset.
+
+        Tailwind sets `box-sizing: border-box`, so the padding is inside
+        `min-h-full` and the body does not overflow by the inset. The shells'
+        own `min-h` subtracts the top inset for the same reason — see
+        `packages/ui/src/safe-area.test.ts`, which is also what stops either
+        half being removed on its own.
+      */}
+      <body className="min-h-full flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
         {/*
           The only lock this build has. There is no password, no passkey, no
           SESSION_SECRET, no /login and no /setup — the server did that, and

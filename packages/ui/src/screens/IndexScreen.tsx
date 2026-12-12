@@ -51,7 +51,7 @@ export default function IndexScreen({ slug }: { slug: string }) {
   }, [client, slug]);
 
   return (
-    <main className="min-h-screen md:min-h-[calc(100vh-3.5rem)] px-4 py-5 md:p-8 max-w-5xl mx-auto">
+    <main className="min-h-[calc(100dvh-env(safe-area-inset-top))] md:min-h-[calc(100vh-3.5rem)] px-4 py-5 md:p-8 max-w-5xl mx-auto">
       <Link href="/markets" className="text-xs text-neutral-400 inline-flex items-center gap-1 mb-4">
         <ArrowLeft size={14} aria-hidden />Markets
       </Link>

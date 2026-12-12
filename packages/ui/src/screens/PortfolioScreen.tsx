@@ -355,7 +355,7 @@ export default function PortfolioScreen() {
 
   return (
     <PullToRefresh onRefresh={refreshGesture}>
-    <main className="min-h-screen md:min-h-[calc(100vh-3.5rem)] px-3 py-4 md:p-8 max-w-5xl mx-auto">
+    <main className="min-h-[calc(100dvh-env(safe-area-inset-top))] md:min-h-[calc(100vh-3.5rem)] px-3 py-4 md:p-8 max-w-5xl mx-auto">
       <div className="flex items-center gap-2 mb-4 md:mb-6">
         <PageLabel icon={Wallet}>Portfolio</PageLabel>
         <span className="flex-1" />

@@ -153,7 +153,7 @@ export default function MarketsScreen() {
 
   return (
     <PullToRefresh onRefresh={refreshGesture}>
-    <main className="min-h-screen md:min-h-[calc(100vh-3.5rem)] px-4 py-5 md:p-8 max-w-5xl mx-auto">
+    <main className="min-h-[calc(100dvh-env(safe-area-inset-top))] md:min-h-[calc(100vh-3.5rem)] px-4 py-5 md:p-8 max-w-5xl mx-auto">
       <div className="flex items-center justify-between gap-3 mb-3">
         <PageLabel icon={TrendingUp}>Markets</PageLabel>
         <span className="flex-1" />

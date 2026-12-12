@@ -168,7 +168,7 @@ export default function AlertsPage() {
   const assetRules = rows.filter((a) => a.symbol);
 
   return (
-    <main className="min-h-screen px-4 py-5 max-w-xl mx-auto">
+    <main className="min-h-[calc(100dvh-env(safe-area-inset-top))] px-4 py-5 max-w-xl mx-auto">
       <div className="flex items-center gap-2 mb-4">
         <PageLabel icon={Bell}>Alerts</PageLabel>
         {/*
