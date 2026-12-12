@@ -104,12 +104,21 @@ glyph is the whole proof — while every other beat needs the tab bar to show
 there is an app around the screen. Padding keeps both and reads as deliberate
 on a dark field.
 
-**Three of the four are under-sampled.** Frames divided by duration:
-`b2-scroll` 30.2fps, `b4-asset` 15.3, `b5-insights` 16.9, `b6-markets` 10.5.
-`adb shell screenrecord` emits a frame when the screen changes, so a slow
-scroll records as a slideshow. Only `b2-scroll` is at rate. The brief already
-names the fix — `scrcpy --record` — and it is now the default, not the
-fallback.
+**The frame rates look alarming and are not.** Frames divided by duration
+gives `b6-markets` 10.5fps, `b7-currency` 1.7 and `b8-privacy` 1.5, which reads
+as a slideshow and is not one: `screenrecord` emits a frame when the screen
+changes, and 92 to 95% of the frames in every clip sit under 50ms from the
+next. The motion is captured at 20 to 60fps throughout. What the low average
+measures is *stillness* — every clip opens with a two-second static hold, and
+most carry another three to four seconds of it in the middle.
+
+That is still worth knowing, because it says how much film there actually is.
+`b4-asset` is 9.7 seconds long and holds about 3 seconds of motion;
+`b7-currency` holds 0.7; `b8-privacy` holds 0.4. The beats below are cut to
+what exists rather than to what the durations suggest, and `screenrecord`
+stays — there is nothing wrong with it. Give the encoder a constant rate on
+the way out (`fps=30`) so the still stretches become duplicate frames rather
+than long-held ones.
 
 **What is in frame that should not be.**
 
@@ -137,6 +146,25 @@ opening frames — *Cash 49.5% / Stocks 36.5% / Crypto 14.0%, top three 62.5% of
 value*. That one is the best-looking screen in the whole capture and nobody
 shot it on purpose.
 
+**The currency switch and privacy mode arrived next, and both work.**
+`b7-currency` turns `$31,197.45` into `€28.836,23` with European separators
+throughout, every row converted, the chart's own axis with it — and takes
+about 700ms end to end. `b8-privacy` masks every value to `•••••` while
+keeping each percentage and each weight (`USD · ••••• · 32.1%`), with the
+layout unmoved, and the toggle relabels itself from "Hide amounts" to
+"Amounts hidden / Percentages still show". Both are better than the storyboard
+assumed. `b5-insights` was sent a second time and is the same bytes as the
+first; there is no new take of it.
+
+**And the currency switch flashes the first-run empty state.** Between the
+save and the converted figures, `PortfolioScreen` draws *"Nothing here yet.
+Create a portfolio to start tracking…"* — measured at 85ms here, followed by
+about 550ms of the old USD figures. The cause is not the currency change:
+`portfolios` is `useState([])` and the empty state is guarded only by
+`!selectedId && portfolios.length === 0`, so it renders in the gap before any
+list resolves. That gap exists on every launch too. It is filed separately;
+for the capture it is one more reason the currency beat is a still.
+
 **All of it predates the fixes.** `b2-scroll` shows the sort control reading
 "gain %" with NVIDIA at +49.6% ranked below Microsoft at +6.0% — issue #36,
 live, in the hero shot. #35's blank dividend row is in the Ledger these clips
@@ -144,11 +172,11 @@ never reach. Whatever else is decided, this footage is a rehearsal: the frames
 that ship come off a build that has both fixes, with the sample portfolio
 removed and re-imported so the euro dividend carries a rate.
 
-## The cut — 20 seconds, portrait
+## The cut — 25 seconds, portrait
 
-Shortened from 28 after watching CoinStats' 0:20 and seeing what the first
-takes actually support. Twenty seconds is the only length in this category with
-evidence behind it, and every second past it is a second nobody sees.
+Opens on the splash and makes room for import and export, both asked for on
+12 December. Twenty-five still sits inside the thirty that autoplay, which is
+the only hard line here.
 
 Captions are sentence case, British spelling, seven words or fewer, one per
 beat, held for the whole beat, lower third, clear of the tab bar, over a short
@@ -156,44 +184,78 @@ bottom-up `#0a0a0a` scrim. `BRAND.md` governs the type.
 
 | # | Time | Clip | On screen | Caption |
 |---|---|---|---|---|
-| 1 | 0:00–0:05 | `b2-scroll` | Portfolio open on the first frame: total, all-time gain, rising chart. Scroll until shares, crypto and cash are in one list. | *Everything you hold, in one list.* |
-| 2 | 0:05–0:09 | `b9-offline`, first half | Airplane glyph in the status bar. Cold start. Every row draws with real values. | *In airplane mode.* |
-| 3 | 0:09–0:13 | `b9-offline`, second half | To the Ledger, one short scroll. The amber "Prices from … ago" line visible throughout. | *No account, no server. It's on the phone.* |
-| 4 | 0:13–0:16 | `b4-asset` (reshoot) | Tap NVDA, let it draw, scroll through to the transaction rows and stop there. | *Down to every trade.* |
-| 5 | 0:16–0:18.5 | `b8-privacy` | Privacy mode on. Every figure masks; nothing moves. | *And a way to look at it in public.* |
-| 6 | 0:18.5–0:20 | — | End card: the mark on `#2563eb`, the word Contour. | — |
+| 1 | 0:00–0:01.5 | `b0-splash` | The mark on `#0a0a0a`, resolving straight into the portfolio. No cut between them — the app's own handoff is the transition. | — |
+| 2 | 0:01.5–0:06 | `b2-scroll` | Total, all-time gain, rising chart. Scroll until shares, crypto and cash are in one list. | *Everything you hold, in one list.* |
+| 3 | 0:06–0:10 | `b9-offline`, first half | Airplane glyph in the status bar. Cold start — the same splash as beat 1, now with the glyph above it. Every row draws with real values. | *In airplane mode.* |
+| 4 | 0:10–0:13.5 | `b9-offline`, second half | To the Ledger, one short scroll. The amber "Prices from … ago" line visible throughout. | *No account, no server. It's on the phone.* |
+| 5 | 0:13.5–0:18 | `b10-import-export` | More → Portfolio data. Pick a Delta CSV, let the rows land in the Ledger. Then the export button, and the share sheet opening. | *Bring your history in. Take it out again.* |
+| 6 | 0:18–0:21 | `b4-asset` (reshoot) | Tap NVDA, let it draw, scroll through to the transaction rows and stop there. | *Down to every trade.* |
+| 7 | 0:21–0:23.5 | `b8-privacy` | Privacy mode on. Every value masks to `•••••`; every percentage stays; nothing moves. | *And a way to look at it in public.* |
+| 8 | 0:23.5–0:25 | — | End card: the mark on `#2563eb`, the word Contour. | — |
 
-**Beats 2 and 3 are the argument.** Beat 1 earns the right to make it and
-beats 4 and 5 show there is a real app underneath. The end card is 1.5
-seconds, so non-UI footage stays near 7% — well inside Play's 20%.
+**The splash costs the most valuable second in the film**, and is worth it
+twice over: it is what the app really does, and it sets up beat 3, where the
+identical sequence replays under an airplane glyph. The viewer recognises the
+second one because they saw the first. Keep it to 1.5 seconds — `b0-splash`
+should be trimmed to the mark and its resolve, not the whole entrance. If it
+ever reads as dead air, cut it to 1.0 and give the time to beat 5.
 
-**Four beats left the cut**, and each for a reason the footage supplied:
-the benchmark (`b5-insights`) and the markets board (`b6-markets`) because
-their screens are wholly red; the timeframe sweep because it is the weakest
-four seconds in a twenty-second film; and the currency switch because
-re-denomination is a thing to read about, not to watch — a figure changing
-from €2,500 to $2,661 means nothing without the sentence that explains it.
-All four become screenshots, where a caption can do the work.
+**Beats 3, 4 and 5 are the argument.** Offline says the data is yours;
+import and export says it stays yours — a portfolio you can walk out with is
+the other half of a portfolio no server holds. Together they are nine of the
+twenty-five seconds, which is the right proportion.
 
-**Cuts, not transitions.** Hard cut everywhere, no device frame. One
-exception: a 4-frame dip to `#0a0a0a` before beat 2, because the viewer has to
-register that the app was restarted.
+**Three beats left the cut**, each for a reason the footage supplied: the
+benchmark and the markets board because their screens are wholly red, and the
+currency switch because re-denomination needs a sentence to mean anything and
+because it flashes the first-run empty state on the way (see above). All three
+become screenshots, where a caption can do the work.
 
-**Show taps on** for beats 4 and 5 (`Developer options → Show taps`). A tap dot
-is not a finger, so Play's rule is untouched. My call; reverse it if it looks
-cheap.
+**Cuts, not transitions.** Hard cut everywhere, no device frame. Beat 1 into
+beat 2 is not a cut at all — let the app's own splash-to-portfolio handoff
+carry it. One dip to `#0a0a0a`, 4 frames, before beat 3, because the viewer has
+to register that the app was restarted.
+
+**Show taps on** for beats 5, 6 and 7 (`Developer options → Show taps`). A tap
+dot is not a finger, so Play's rule is untouched. My call; reverse it if it
+looks cheap.
 
 **Audio.** A quiet bed, no voiceover, no stingers. CoinStats' trailer carries
 no speech at all, auto-captions included, which is the same choice.
 
-**Format.** Capture with `scrcpy --record`, not `screenrecord`. Master at
-1080x1920 / 30fps H.264, each clip scaled to 886x1920 and padded on `#0a0a0a`:
+**Format.** Master at 1080x1920 / 30fps H.264. Each clip scaled to 886x1920 and
+padded on `#0a0a0a`, and forced to a constant rate so the still stretches
+become duplicate frames:
 
 ```
-ffmpeg -i in.mp4 -vf "scale=886:1920,pad=1080:1920:97:0:#0a0a0a,fps=30" -c:v libx264 -crf 18 out.mp4
+ffmpeg -i in.mp4 -vf "scale=886:1920,pad=1080:1920:97:0:#0a0a0a,fps=30" \
+       -c:v libx264 -crf 18 -pix_fmt yuv420p out.mp4
 ```
 
 Upload unlisted, monetisation off, embeddable, bare watch URL into Console.
+
+## The capture list, for whoever shoots it
+
+Everything below comes from the bundled **sample portfolio**, never Roy's own —
+capture brief rule 1.1, and it does not relax for a still. Shoot on a build
+carrying the #35 and #36 fixes, with the sample portfolio removed and
+re-imported so the euro dividend carries a rate.
+
+`adb shell screenrecord` is fine — see the note above about frame rates. Hold
+two seconds of stillness before and after each action; that headroom is what
+the edit cuts into.
+
+| Clip | What to do | Must be in frame |
+|---|---|---|
+| `b0-splash` | Force-stop, then launch. Stop recording once the portfolio has drawn. | The mark, and the handoff into the portfolio with no black gap |
+| `b2-scroll` | Already shot and usable. Reshoot only for the sort-label fix. | Total, all-time gain, and shares + crypto + cash in one list |
+| `b9-offline` | Airplane mode on. Force-stop. Launch. Let the portfolio draw fully, then go to the Ledger and scroll once. | The airplane glyph for the whole clip; real values on every row; the amber "Prices from … ago" line |
+| `b10-import-export` | More → Portfolio data. Import a Delta CSV and let the rows land. Then tap an export and let the share sheet open. | The file picker, the rows arriving, the export button, the share sheet |
+| `b4-asset` | Tap NVDA from the portfolio. Let the page draw. Scroll all the way to the transaction rows and stop on them. | The cost tiles **and** the transaction rows — the previous take never reached them |
+| `b8-privacy` | More → Hide amounts. Close the sheet. Let the masked portfolio sit. | The masked portfolio, held for two seconds. Previous take gave it 0.4s |
+
+Spares worth having: the Insights concentration block (*Balance between
+assets*), and a Ledger scroll that includes the euro dividend row.
 
 ## The screenshots, which carry more weight than the video
 
@@ -214,6 +276,10 @@ Order matters; this is the argument in sequence:
 | 6 | Privacy mode, mid-mask | Memorable, and unlike anything else on the shelf |
 | 7 | Settings → display currency, with the list open | Where the thirty currencies become visible as a fact |
 | 8 | Markets board | Last on purpose: it is the least distinctive thing the app does |
+
+The currency switch earns slot 7 rather than a beat because `€28.836,23` means
+nothing beside `$31,197.45` without the line that explains it — and a caption
+is exactly that line.
 
 Every shot comes from the bundled sample portfolio, never Roy's own — capture
 brief rule 1.1, and it does not relax for a still.

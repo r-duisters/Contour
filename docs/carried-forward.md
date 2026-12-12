@@ -75,6 +75,35 @@ viable alternative to the Home Assistant webhook that was never implemented.
 
 ---
 
+### Portfolio's first-run empty state flashes on a configured install
+
+Found 12 December 2026 in the Play capture footage (`b7-currency`), not
+reported from a device. Not filed as an issue — the sandbox refused `gh issue
+create`; file it from the text here.
+
+Changing the display currency and returning to Portfolio draws, in order:
+"Nothing here yet. Create a portfolio to start tracking…" on an install with
+ten holdings, then the previous currency's figures, then the converted ones.
+Off the recording's frame timestamps the empty state spans 7.089→7.174s — about
+**85ms** — and the stale figures about 550ms after it.
+
+The currency change is not the cause. `PortfolioScreen.tsx:642` guards that
+block with `!selectedId && portfolios.length === 0`, and `portfolios` is
+`useState([])` at line 103, so the condition holds in the gap between mount and
+the list resolving. That gap is on every mount, cold start included, where it
+lands inside the window `docs/android-launch.md` describes. The screen already
+separates degraded data from absent data two branches above — the amber "Could
+not work out what this portfolio is worth" — and this branch never got the same
+treatment.
+
+85ms is brief, and its length is a function of how fast the store answers: a
+cold start, a slower phone or a larger database all stretch it. "Your portfolio
+is gone" is a bad thing to say by accident.
+
+The test: a screen that has not yet resolved its list renders neither the
+first-run empty state nor a holdings table; the same screen, resolved with zero
+portfolios, does.
+
 ## Designed, not built
 
 **Equity alerts.** `docs/superpowers/specs/2026-08-24-asset-actions-design.md`
