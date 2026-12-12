@@ -171,7 +171,7 @@ unconditionally. It did not until 2026-08-23: the properties defaulted to
 white and went dark only under `prefers-color-scheme`, so a machine set to
 light drew every one of these tokens on the wrong ground. This section used to
 claim no component read those properties; `body` did. A light mode is tracked
-as issue #12 and is a palette, not a ground.
+as issue #2 and is a palette, not a ground.
 
 | Role | Token |
 |---|---|
