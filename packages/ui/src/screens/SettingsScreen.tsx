@@ -79,7 +79,7 @@ export default function SettingsScreen() {
   }
 
   return (
-    <main className="min-h-[calc(100dvh-env(safe-area-inset-top))] px-4 py-5 max-w-xl mx-auto">
+    <main className="min-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom))] px-4 py-5 max-w-xl mx-auto">
       <div className="flex items-center gap-2 mb-4">
         <PageLabel icon={SettingsIcon}>Settings</PageLabel>
       </div>

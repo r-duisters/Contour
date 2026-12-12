@@ -89,10 +89,12 @@ export default function RootLayout({
         `TabBar` and `Sheet` already pad their own bottom inset.
 
         Tailwind sets `box-sizing: border-box`, so the padding is inside
-        `min-h-full` and the body does not overflow by the inset. The shells'
-        own `min-h` subtracts the top inset for the same reason — see
-        `packages/ui/src/safe-area.test.ts`, which is also what stops either
-        half being removed on its own.
+        `min-h-full` and the body does not overflow by the insets. The shells'
+        own `min-h` subtracts *both* of them, because a shell that is a whole
+        screen tall sitting between these two paddings is taller than the
+        screen by their sum — see `packages/ui/src/safe-area.test.ts`, which
+        has the measured numbers and is also what stops either half being
+        removed on its own.
       */}
       <body className="min-h-full flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
         {/*

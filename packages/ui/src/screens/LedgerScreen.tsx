@@ -234,7 +234,7 @@ export default function LedgerScreen() {
   const yearMax = Math.max(...byYear.map((y) => Math.abs(y.net)), 1);
 
   return (
-    <main className="min-h-[calc(100dvh-env(safe-area-inset-top))] md:min-h-[calc(100vh-3.5rem)] px-4 py-5 md:p-8 max-w-5xl mx-auto">
+    <main className="min-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom))] md:min-h-[calc(100vh-3.5rem)] px-4 py-5 md:p-8 max-w-5xl mx-auto">
       {/*
         Mobile only, because the parent differs by platform. On a phone the
         Ledger sits behind the More menu and this is the way back. On a desktop

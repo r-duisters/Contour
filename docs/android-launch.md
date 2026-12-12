@@ -203,9 +203,13 @@ knowing before trusting it:
   Play Store and therefore no way to update WebView. The passthrough path was
   verified by reading Capacitor's source; the device is still the acceptance
   test.
-- **SQLite does not open on it**, so the app lands on `providers.tsx`'s
-  database-failed screen and no real page shell renders. Do not read a `<main>`
-  measurement off it without checking which `<main>` was found.
+- **Its database is empty**, so the app opens on the setup wizard, which
+  renders no `<main>` at all — there is no page shell on it to measure until a
+  portfolio is seeded. Always check *which* `<main>` you found before reading a
+  measurement off one: navigating by `location.href` over CDP is a full
+  document load, which trips the duplicate native SQLite connection
+  `providers.tsx` documents, and then the only `<main>` on the page is the
+  database-failed screen's.
 
 What it is good for:
 

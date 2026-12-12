@@ -13,14 +13,23 @@ import { describe, expect, it } from "vitest";
  * overlays alone, which is correct because `BiometricLock`,
  * `TradingBackdrop` and `TabBar` are meant to span the screen.
  *
- * The shells then have to subtract the top inset from their own minimum
+ * The shells then have to subtract **both** insets from their own minimum
  * height, which is the part that is not obvious. `min-h-screen` is `100vh`,
- * and `100vh` is the whole screen — so a `min-h-screen` shell inside a body
- * padded by the top inset is a full screen tall *below* the padding, and a
- * page with less content than that gains the inset as dead scroll at the
- * bottom. Subtracting it costs nothing anywhere the inset is zero, which is
- * every browser: `calc(100dvh - 0px)` is `100dvh`. That is why `apps/web`
- * renders these same files unchanged.
+ * and once the viewport is the screen `100vh` is the *whole* screen — so a
+ * `min-h-screen` shell inside a body padded top and bottom is a full screen
+ * tall *between* the paddings, and a page with less content than that gains
+ * both insets as dead scroll.
+ *
+ * Both, not just the top: that was measured, not reasoned. Modelling the real
+ * structure — body padded by 43px and 48px, the layout's `pb-20` spacer, a
+ * short page — gives 128px of dead scroll subtracting only the top and 80px
+ * subtracting both. 80px is the `pb-20` spacer itself, which is what the page
+ * has today, so subtracting both insets is the expression under which the
+ * insets contribute no scroll at all.
+ *
+ * It costs nothing anywhere the insets are zero, which is every browser:
+ * `calc(100dvh - 0px - 0px)` is `100dvh`. That is why `apps/web` renders
+ * these same files unchanged.
  *
  * Why `dvh` rather than `vh`: they are the same number here (both are the
  * screen once the viewport is the screen), and `dvh` is the one that stays
@@ -37,7 +46,7 @@ import { describe, expect, it } from "vitest";
 const read = (p: string) => readFileSync(new URL(`../../../${p}`, import.meta.url).pathname, "utf8");
 
 /** The one spelling, so nine files cannot disagree about it. */
-const SHELL_MIN_H = "min-h-[calc(100dvh-env(safe-area-inset-top))]";
+const SHELL_MIN_H = "min-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom))]";
 
 /**
  * Every `<main>` the device renders.
