@@ -332,7 +332,7 @@ originals.
 | 1 | 0.00 | Splash, the mark on the app's ground | — |
 | 2 | 1.15 | Portfolio: total, all-time, the curve | Shares, crypto and cash in one total. |
 | 3 | 3.15 | Shares, cash and crypto in one list | ″ |
-| 4 | 6.15 | Offline, rows still priced, airplane glyph | Your portfolio lives on the phone, not a server. |
+| 4 | 6.15 | Offline, rows still priced, airplane glyph | Your numbers never leave the phone. |
 | 5 | 10.75 | Bring data in / take data out | Import it, export it. No account needed. |
 | 6 | 14.75 | One holding's cost, basis, realised, fees | Every cost, down to the fee. |
 | 7 | 17.75 | Values masked, percentages intact | Values hidden, percentages kept. |
@@ -368,11 +368,46 @@ is exact (4) → it is private (5).
 
 Two are factual claims rather than descriptions, and both are load-bearing:
 
-- **"not a server"** — true of the device build, which answers every screen
-  from its own SQLite. Prices and logos still leave; values never do.
+- **"Your numbers never leave the phone"** — checked against the source, not
+  assumed. The device answers every screen from its own SQLite; nothing in
+  `packages/data/src/sources` or `services` POSTs anything. Four hosts are
+  contacted, all reads: Binance, Yahoo, Frankfurter/ECB, CoinGecko. There is no
+  analytics, telemetry or crash-reporting SDK anywhere in the tree — the single
+  grep hit for "firebase" is a comment in `device-alerts.tsx` explaining why FCM
+  is *not* used. **Numbers** is the exact word: values, quantities and cost
+  bases stay; the ticker names go out to fetch prices, and always will.
 - **"No account needed"** — true: no account, no telemetry, no sign-up.
 
 If either ever stops being true, the caption is the first thing to change.
 Also: all five are declarative. The earlier "Hide the amounts." was an
 imperative, which in a trailer reads as an instruction to the viewer rather
 than a description of the app.
+
+### Two moments of motion, and why only two
+
+The footage carries its own movement, so the film adds motion in exactly two
+places, both of which do a job no caption can.
+
+**The ring on the airplane glyph** (6.65 s, held 3 s). Android draws that glyph
+at about 40 px in a 1080 px frame; at the size Play renders a listing card it is
+invisible. The caption claims the numbers stay on the phone and the glyph is the
+only proof on screen, so the proof is pointed at. It arrives once, holds, and
+goes. Overlaying a ring resamples nothing — the rule that the footage is never
+scaled still holds.
+
+**The mark's line drawing itself on** (20.42 s, 0.62 s). The end card used to
+scale a flat PNG up, which is the generic move. The mark is two paths in
+`android/.../ic_launcher_mark.xml` — a closed level curve and a line rising
+inside it — so the film now carries those paths as SVG and draws the line.
+BRAND.md says *the ring stays quiet*; it does, and only the line moves. That
+makes the one authored moment the brand's own idea rather than an imposed one.
+
+The five caption entrances are deliberately identical. They are a subtitle
+system, not five opportunities for invention, and varying them would read as
+decoration.
+
+**"Open source · AGPL-3.0" on the end card** is a fact, not a tagline — the
+repository is public at `github.com/r-duisters/Contour` and the licence file is
+AGPL-3.0. It is there because it is the only line in the film a sceptical
+viewer can check for themselves, which is what makes the privacy claim worth
+more than a promise.
