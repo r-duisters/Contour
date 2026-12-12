@@ -31,6 +31,7 @@ import { useCachedChanges } from "@/components/useCachedChanges";
 import { pruneRememberedPortfolio } from "@/lib/valuation-cache";
 import StaleNote from "@/components/StaleNote";
 import { PricesAsOf } from "@/components/LastChecked";
+import { compareHoldings, SORT_OPTIONS, type SortKey } from "@/components/holding-sort";
 import { RANGE_KEYS, type RangeKey } from "@/lib/ranges";
 import EmptyState from "@/components/EmptyState";
 import type { DisplayCurrency } from "@/lib/currencies";
@@ -54,7 +55,6 @@ type Tx = {
   time: number;
 };
 
-type SortKey = "value" | "pnlPct" | "pnl" | "realized" | "quantity" | "symbol";
 
 type ValuedHolding = {
   symbol: string;
@@ -327,18 +327,12 @@ export default function PortfolioScreen() {
   const closed = allHoldings.filter((h) => h.quantity <= 1e-12);
   const holdings = showClosed ? allHoldings : allHoldings.filter((h) => h.quantity > 1e-12);
   const totalValue = shown?.totals.value ?? 0;
-  const sortedHoldings = [...holdings].sort((a, b) => {
-    const pct = (h: ValuedHolding) =>
-      h.costBasis > 0 && h.unrealizedPnl !== null ? h.unrealizedPnl / h.costBasis : -Infinity;
-    switch (sortKey) {
-      case "symbol": return a.symbol.localeCompare(b.symbol);
-      case "quantity": return b.quantity - a.quantity;
-      case "pnl": return (b.unrealizedPnl ?? -Infinity) - (a.unrealizedPnl ?? -Infinity);
-      case "realized": return b.realizedPnl - a.realizedPnl;
-      case "pnlPct": return pct(b) - pct(a);
-      default: return (b.value ?? -Infinity) - (a.value ?? -Infinity);
-    }
-  });
+  /*
+   * `changesShown` is passed in rather than read inside the comparator so the
+   * order and the percentages on the rows come from one map — issue #36 was
+   * the two coming from different places.
+   */
+  const sortedHoldings = [...holdings].sort(compareHoldings(sortKey, changesShown));
 
   const periodWord = {
     "4h": "past 4 hours", "12h": "past 12 hours",
@@ -499,12 +493,9 @@ export default function PortfolioScreen() {
                     value={sortKey}
                     onChange={(e) => setSortKey(e.target.value as SortKey)}
                   >
-                    <option value="value">value</option>
-                    <option value="pnlPct">gain %</option>
-                    <option value="pnl">unrealised P&L</option>
-                    <option value="realized">realised P&L</option>
-                    <option value="quantity">quantity</option>
-                    <option value="symbol">name</option>
+                    {SORT_OPTIONS.map((o) => (
+                      <option key={o.key} value={o.key}>{o.label}</option>
+                    ))}
                   </select>
                 </label>
               </div>
