@@ -105,7 +105,10 @@ describe("income in the exports", () => {
     { symbol: "SHELL.AS", assetType: "equity", side: "buy", quantity: 100, price: 25,
       fee: 1, time: 1_700_000_000_000, nativeCurrency: "EUR", nativePrice: 23,
       sourceSymbol: null, note: null },
-    { symbol: "EUR", assetType: "cash", side: "income", quantity: 120, price: 0,
+    // Priced at 1: these rows are exported in EUR and the dividend arrived in
+    // euros, so a euro is worth a euro. `price` is per unit for cash as for a
+    // share — see the note on `ghostfolioCsv`.
+    { symbol: "EUR", assetType: "cash", side: "income", quantity: 120, price: 1,
       fee: 0, time: 1_700_100_000_000, nativeCurrency: "EUR", nativePrice: 1,
       sourceSymbol: "SHELL.AS", note: null },
   ];
@@ -125,6 +128,16 @@ describe("income in the exports", () => {
     const cells = ghostfolioCsv(rows, "EUR").trim().split("\r\n")[2]!.split(",");
     expect(cells[3]).toBe("1");    // Quantity
     expect(cells[4]).toBe("120");  // UnitPrice — the amount received
+  });
+
+  it("emits the amount in the currency the file claims", () => {
+    // Issue #35: the same dividend exported in dollars. Its quantity is still
+    // 120 euros; its per-unit price is what carries the conversion, so the
+    // file has to say 132 under a USD header and not 120.
+    const inUsd = [{ ...rows[1]!, price: 1.1 }];
+    const cells = ghostfolioCsv(inUsd, "USD").trim().split("\r\n")[1]!.split(",");
+    expect(Number(cells[4])).toBeCloseTo(132, 6);
+    expect(cells[6]).toBe("USD");
   });
 
   it("still keeps ordinary cash movements out of a holdings import", () => {

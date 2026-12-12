@@ -49,6 +49,64 @@ describe("addTransaction", () => {
     expect(tx.nativeCurrency).toBe("EUR");
   });
 
+  /*
+   * Issue #35. A cash row's `price` is per unit, so for money it is the
+   * exchange rate — which makes `quantity * price` the amount in dollars,
+   * exactly as it is for a share. `inUsd` used to return a cash row
+   * untouched on the reasoning that "EUR 120 is EUR 120"; true of the
+   * balance, and the balance is `quantity`, which nothing here moves.
+   */
+  it("values a EUR dividend per unit, leaving the amount alone", async () => {
+    const store = MemoryStore();
+    const p = await store.portfolios.create("Main");
+    const net = FakeNet({ "symbol=EURUSDT": klines(1.1) });
+
+    const tx = await addTransaction(store, net, p.id, {
+      symbol: "EUR", assetType: "cash" as const, side: "income" as const,
+      quantity: 20, price: 0, fee: 0, time: TRADE,
+      nativeCurrency: "EUR", nativePrice: 1, nativeFee: 3,
+      sourceSymbol: "SHELL.AS", note: null,
+    });
+
+    expect(tx.price).toBeCloseTo(1.1, 10);
+    expect(tx.quantity * tx.price).toBeCloseTo(22, 10);
+    expect(tx.fee).toBeCloseTo(3.3, 10);
+    // The euro balance is still twenty euros.
+    expect(tx.quantity).toBe(20);
+    expect(tx.nativePrice).toBe(1);
+  });
+
+  it("values a EUR deposit the same way", async () => {
+    const store = MemoryStore();
+    const p = await store.portfolios.create("Main");
+    const net = FakeNet({ "symbol=EURUSDT": klines(1.1) });
+
+    const tx = await addTransaction(store, net, p.id, {
+      symbol: "EUR", assetType: "cash" as const, side: "transfer_in" as const,
+      quantity: 500, price: 0, fee: 0, time: TRADE,
+      nativeCurrency: "EUR", nativePrice: 1, nativeFee: 0, note: null,
+    });
+
+    expect(tx.quantity * tx.price).toBeCloseTo(550, 10);
+    expect(tx.quantity).toBe(500);
+  });
+
+  it("asks nobody about a dollar cash row", async () => {
+    const store = MemoryStore();
+    const p = await store.portfolios.create("Main");
+    const net = FakeNet({});
+
+    const tx = await addTransaction(store, net, p.id, {
+      symbol: "USD", assetType: "cash" as const, side: "income" as const,
+      quantity: 3, price: 0, fee: 0, time: TRADE,
+      nativeCurrency: "USD", nativePrice: 1, nativeFee: 0,
+      sourceSymbol: "AAPL", note: null,
+    });
+
+    expect(tx.price).toBe(1);
+    expect(net.calls).toHaveLength(0);
+  });
+
   it("uses the trade's date, not today's", async () => {
     // The whole point of the conversion living here. A trade entered a week
     // late must not be priced at this morning's rate — and a test that scripts
@@ -457,8 +515,19 @@ describe("a manual transaction whose rate cannot be found", () => {
     expect(saved.price).toBe(187.43);
   });
 
-  /** Cash is worth one unit of itself; it never asked for a rate. */
-  it("still stores a cash row with no network", async () => {
+  /*
+   * A cash row is the exception to the refusal above, and the reason is what
+   * the zero would say. On a trade a zero price is a *false* cost basis —
+   * issue #28, a position reading as pure profit — so refusing beats guessing.
+   * A cash row has no cost basis: its balance is `quantity` in its own
+   * currency and is exact whatever the rate did. The missing rate withholds a
+   * display figure rather than inventing a wrong one, and refusing to record
+   * money that actually moved would be the larger harm.
+   *
+   * It does cost the ledger an amount on that row until the row is edited
+   * while a rate is reachable.
+   */
+  it("still stores a cash row with no network, at no per-unit value", async () => {
     const store = MemoryStore();
     const { id } = await store.portfolios.create("Mine");
 
@@ -469,6 +538,7 @@ describe("a manual transaction whose rate cannot be found", () => {
       sourceSymbol: "SHELL.AS", time: Date.parse("2025-09-22T00:00:00Z"), note: null,
     });
     expect(saved.quantity).toBe(14.85);
+    expect(saved.price).toBe(0);
   });
 });
 

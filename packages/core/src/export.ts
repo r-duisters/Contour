@@ -58,6 +58,11 @@ export function transactionsCsv(txs: ExportTx[], currency: string): string {
  * what Ghostfolio's own dividend import expects. Reading `nativePrice` for the
  * unit price would emit 1: for an income row `nativePrice` *is* 1 and the
  * amount lives in `quantity`.
+ *
+ * The amount is `quantity * price`, not `quantity`: a cash row's `quantity` is
+ * in its own currency and its `price` is the rate that puts it in the one the
+ * `Currency` column names. Emitting the bare quantity under that header sent a
+ * euro figure out labelled as dollars (issue #35).
  */
 export function ghostfolioCsv(txs: ExportTx[], currency: string): string {
   const type = (side: string) =>
@@ -76,7 +81,7 @@ export function ghostfolioCsv(txs: ExportTx[], currency: string): string {
         t.side === "income" ? t.sourceSymbol! : t.symbol,
         type(t.side),
         t.side === "income" ? 1 : t.quantity,
-        t.side === "income" ? t.quantity : t.price,
+        t.side === "income" ? t.quantity * t.price : t.price,
         t.fee,
         currency,
       ]),

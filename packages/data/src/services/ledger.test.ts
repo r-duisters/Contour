@@ -224,6 +224,42 @@ describe("displayTransactions", () => {
     expect(transactions[0]).not.toHaveProperty("nativeCurrency");
   });
 
+  it("puts a dividend's amount in the display currency", async () => {
+    /*
+     * Issue #35. The amount a ledger row draws is `quantity * price`, and for
+     * a cash row `quantity` is in the currency `symbol` names while `price` is
+     * the rate that moves it. A dollar dividend of 3 shown in euros is 2.40 at
+     * 0.8, and nothing converts the 3 — that is the balance, and it is still
+     * three dollars.
+     *
+     * This failed as a blank, not a wrong figure: the stored price was zero,
+     * so the product was zero and the row drew an em dash.
+     */
+    const store = eurStore([
+      tx({
+        symbol: "USD",
+        assetType: "cash",
+        side: "income",
+        quantity: 3,
+        price: 1,
+        nativeCurrency: "USD",
+        nativePrice: 1,
+        sourceSymbol: "AAPL",
+        time: MAY_30 + 5000,
+      }),
+    ]);
+    const net = FakeNet({
+      [LATEST]: { rates: { USD: 1.25 } },
+      [RANGE]: range({ [MAY_30]: 0.8 }),
+    });
+
+    const { currency, transactions } = await displayTransactions(store, net, "p1");
+
+    expect(currency).toBe("EUR");
+    expect(transactions[0].quantity * transactions[0].price).toBeCloseTo(2.4, 10);
+    expect(transactions[0].quantity).toBe(3);
+  });
+
   it("throws NotFoundError for a portfolio that does not exist", async () => {
     const net = FakeNet({});
     await expect(displayTransactions(eurStore([]), net, "nope")).rejects.toBeInstanceOf(NotFoundError);

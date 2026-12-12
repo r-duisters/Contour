@@ -279,11 +279,11 @@ describe("contributions — the percentage survives a sale", () => {
 describe("incomeBySource", () => {
   it("groups income by the security that paid it", () => {
     const txs = [
-      { symbol: "EUR", side: "income" as const, quantity: 120, price: 0, fee: 0,
+      { symbol: "EUR", side: "income" as const, quantity: 120, price: 1, fee: 0,
         time: 1, sourceSymbol: "SHELL.AS" },
-      { symbol: "EUR", side: "income" as const, quantity: 80, price: 0, fee: 0,
+      { symbol: "EUR", side: "income" as const, quantity: 80, price: 1, fee: 0,
         time: 2, sourceSymbol: "SHELL.AS" },
-      { symbol: "EUR", side: "income" as const, quantity: 4.5, price: 0, fee: 0,
+      { symbol: "EUR", side: "income" as const, quantity: 4.5, price: 1, fee: 0,
         time: 3, sourceSymbol: null },
     ];
     expect(incomeBySource(txs)).toEqual([
@@ -292,13 +292,30 @@ describe("incomeBySource", () => {
     ]);
   });
 
+  it("totals the amount in the display currency, not the row's own", () => {
+    /*
+     * Issue #35, and the half of it that showed as a wrong number rather than
+     * a blank. The sample's two dividends are 20 EUR and 3 USD; summed as
+     * bare quantities they read as 23 of whatever the display currency is.
+     * Here the euro one carries its rate, so the total is 25 dollars.
+     */
+    const txs = [
+      { symbol: "EUR", side: "income" as const, quantity: 20, price: 1.1, fee: 0,
+        time: 1, sourceSymbol: "SHELL.AS" },
+      { symbol: "USD", side: "income" as const, quantity: 3, price: 1, fee: 0,
+        time: 2, sourceSymbol: "AAPL" },
+    ];
+    const total = incomeBySource(txs).reduce((a, r) => a + r.total, 0);
+    expect(total).toBeCloseTo(25, 10);
+  });
+
   it("keeps unattributed income last however large it is", () => {
     // Bank interest has no source. It belongs at the bottom of a list about
     // which holdings pay, not at the top because it happens to be biggest.
     const txs = [
-      { symbol: "EUR", side: "income" as const, quantity: 5, price: 0, fee: 0,
+      { symbol: "EUR", side: "income" as const, quantity: 5, price: 1, fee: 0,
         time: 1, sourceSymbol: "SHELL.AS" },
-      { symbol: "EUR", side: "income" as const, quantity: 900, price: 0, fee: 0,
+      { symbol: "EUR", side: "income" as const, quantity: 900, price: 1, fee: 0,
         time: 2, sourceSymbol: null },
     ];
     expect(incomeBySource(txs).map((r) => r.symbol)).toEqual(["SHELL.AS", null]);

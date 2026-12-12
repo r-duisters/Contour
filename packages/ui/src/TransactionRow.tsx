@@ -38,6 +38,11 @@ export type TransactionRowProps = {
   realized: number | null;
   /** Shown only where the list mixes assets. */
   ticker?: string;
+  /**
+   * Only "cash" is read, and only to drop the per-unit price from the
+   * sub-line. Absent on the asset page, which never lists a currency.
+   */
+  assetType?: string;
   /** Open the row for correcting. Offered on every row, cash and income included. */
   onEdit?: () => void;
 };
@@ -52,7 +57,7 @@ const VERB: Record<string, string> = {
 };
 
 export default function TransactionRow({
-  side, quantity: qty, price, fee, time, positionAfter, realized, ticker, onEdit,
+  side, quantity: qty, price, fee, time, positionAfter, realized, ticker, assetType, onEdit,
 }: TransactionRowProps) {
   const incoming = side === "buy" || side === "transfer_in" || side === "income";
   const Icon = incoming ? ArrowDownLeft : ArrowUpRight;
@@ -60,6 +65,14 @@ export default function TransactionRow({
   // Income is cash attributed to a security: it moves no units, so "held
   // after" would repeat the line above and mean nothing new.
   const movesPosition = side !== "income";
+  /*
+   * A unit of money has no per-unit price worth reading. `price` on a cash row
+   * is the exchange rate that turns its amount into the display currency — a
+   * real figure, and the one that makes the amount on the right correct, but
+   * "$1.09" beside a dividend says nothing a person wants. On a dollar row it
+   * said "$1.00", which says less.
+   */
+  const perUnit = assetType !== "cash";
 
   return (
     <li className="flex items-center gap-3 py-2.5 group">
@@ -91,7 +104,7 @@ export default function TransactionRow({
           {new Date(time).toLocaleDateString(undefined, {
             year: "numeric", month: "short", day: "numeric",
           })}
-          {price > 0 && <> · {money(price)}</>}
+          {perUnit && price > 0 && <> · {money(price)}</>}
           {fee > 0 && <> · fee {money(fee)}</>}
         </span>
       </span>

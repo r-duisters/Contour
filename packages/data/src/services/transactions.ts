@@ -53,14 +53,22 @@ export async function addTransaction(
  * where that trade-off inverts for the sample.
  */
 async function inUsd(net: Net, tx: NewTransaction): Promise<NewTransaction> {
-  // A cash row is worth one unit of itself: EUR 120 is EUR 120, and its
-  // `nativePrice` of 1 is a statement of that, not a price to convert. Running
-  // it through `usdRateOn` would multiply the amount by the exchange rate and
-  // store a euro balance as a dollar one.
-  if (tx.assetType === "cash") return tx;
   if (!tx.nativeCurrency || tx.nativePrice === null || tx.nativePrice === undefined) return tx;
   const rate = await usdRateOn(net, tx.nativeCurrency, Number(tx.time));
   if (rate === null) {
+    /*
+     * A cash row is the one kind that is stored anyway, and what decides it is
+     * what a zero price would *say*.
+     *
+     * On a trade it would be a false cost basis — issue #28: nothing in the
+     * app contradicts it, so the position reads as profit equal to its whole
+     * value. On a cash row there is no cost basis to falsify. The balance is
+     * `quantity` in the currency `symbol` names, exact whatever the rate did,
+     * and that is what `cashBalances` reads. The zero withholds a display
+     * figure instead of inventing a wrong one, and refusing to record money
+     * that actually moved is the larger harm.
+     */
+    if (tx.assetType === "cash") return tx;
     throw new RequestFailedError(
       `no ${tx.nativeCurrency}/USD rate for ${new Date(Number(tx.time)).toISOString().slice(0, 10)}, so this cannot be stored at a correct cost — try again when you have a connection`,
       "unreachable",
@@ -146,11 +154,22 @@ export async function updateTransaction(
   };
   const merged = { ...row, ...figures };
 
-  // A cash row is worth one unit of itself: EUR 120 is EUR 120, and its
-  // `nativePrice` of 1 is a statement of that, not a price to convert. This is
-  // `inUsd`'s guard, reproduced deliberately and exactly once — `inUsd` above
-  // is the sibling it has to stay in step with, so change one and read the other.
-  if (merged.assetType === "cash") return store.transactions.update(id, figures);
+  /*
+   * A cash row's per-unit figure is the rate on its own date, which this patch
+   * cannot change: `nativePrice` is 1 for every cash row and `figurePatchFrom`
+   * sends only `quantity` for one. Moving the amount leaves the rate correct,
+   * so there is nothing to reconvert and nobody to ask — which is what lets a
+   * balance be corrected in a tunnel.
+   *
+   * Narrowed to that, rather than to the kind of row: a patch that does carry
+   * a `nativePrice` falls through to the conversion below, because skipping it
+   * there would write the new native figure and leave `price` at the old one,
+   * the two-sides-disagreeing row this function exists to prevent. `inUsd`
+   * above establishes the rate when the row is born; keep the two in step.
+   */
+  if (merged.assetType === "cash" && patch.nativePrice === undefined) {
+    return store.transactions.update(id, figures);
+  }
 
   // No native figure at all, on either side: nothing to convert *from*, so the
   // stored USD figures stand and nobody is asked. `inUsd`'s second guard,

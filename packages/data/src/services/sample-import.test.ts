@@ -47,11 +47,17 @@ describe("importing the sample portfolio", () => {
     //
     // Pinned rather than fixed, because the alternative is refusing to import
     // a foreign trade until a network appears, which is worse.
+    //
+    // The fourth warning is the euro dividend. Its amount is the figure a
+    // person reads off the row, and with no rate the ledger has none to draw —
+    // issue #35 arriving by a different route, so the import says it. A euro
+    // *deposit* stays silent: its balance is exact whatever the rate did.
     const { store, id, rows } = await fresh();
     const report = await importDelta(store, FakeNet({}), id, SAMPLE_PORTFOLIO_CSV);
 
-    expect(report.warnings.length).toBe(3);
+    expect(report.warnings.length).toBe(4);
     for (const w of report.warnings) expect(w.reason).toContain("EUR");
+    expect(report.warnings.some((w) => /income/.test(w.reason))).toBe(true);
 
     const transactions = await rows();
     const shell = transactions.find((t: { symbol: string }) => t.symbol === "SHELL.AS")!;

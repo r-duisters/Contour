@@ -107,7 +107,7 @@ describe("the Ghostfolio export carries a dividend", () => {
     const p = await store.portfolios.create("Scratch");
     await store.transactions.add(p.id, {
       symbol: "EUR", assetType: "cash", side: "income", quantity: 120,
-      price: 0, fee: 0, time: 1_700_000_000_000,
+      price: 1, fee: 0, time: 1_700_000_000_000,
       nativeCurrency: "EUR", nativePrice: 1, nativeFee: null,
       sourceSymbol: "SHELL.AS", note: null,
     });
@@ -200,6 +200,66 @@ describe("importDelta", () => {
   it("refuses a portfolio that does not exist", async () => {
     const store = MemoryStore();
     await expect(importDelta(store, importNet(), "nope", CSV)).rejects.toBeInstanceOf(NotFoundError);
+  });
+});
+
+describe("a non-USD cash row gets a dollar value", () => {
+  /*
+   * Issue #35. `quantity * price` is what every reader multiplies to get a
+   * row's worth; for a euro dividend `price` was zero, so the ledger drew an
+   * em dash and the income total counted the euros as dollars.
+   *
+   * The rate is the fixture's 1.10, and both figures are asserted: the amount
+   * and the withholding went in as euros and have to come out as the same
+   * number of dollars.
+   */
+  const DIVIDEND = [
+    "Date,Way,Base amount,Base currency,Quote amount,Quote currency,Fee amount,Fee currency,Exchange",
+    "2025-03-20 10:00:00,DIVIDEND,,SHELL.AS,20,EUR,3,EUR,Euronext Amsterdam",
+    "2024-08-15 14:30:00,DIVIDEND,,AAPL,3,USD,,,Nasdaq",
+    "2024-02-01 12:00:00,DEPOSIT,1000,EUR,,,,,Bitvavo",
+  ].join("\n");
+
+  it("values a euro dividend and its withholding at the rate on its own day", async () => {
+    const { store, id } = await seeded(DIVIDEND);
+    const row = (await store.portfolios.get(id))!.transactions
+      .find((t) => t.sourceSymbol === "SHELL.AS")!;
+    expect(row.price).toBeCloseTo(1.1, 10);
+    expect(row.quantity * row.price).toBeCloseTo(22, 10);
+    expect(row.fee).toBeCloseTo(3.3, 10);
+    // The exact figures stay beside the converted ones, untouched.
+    expect(row.nativePrice).toBe(1);
+    expect(row.nativeFee).toBe(3);
+    expect(row.nativeCurrency).toBe("EUR");
+  });
+
+  it("leaves a dollar dividend at a dollar a dollar", async () => {
+    const { store, id } = await seeded(DIVIDEND);
+    const row = (await store.portfolios.get(id))!.transactions
+      .find((t) => t.sourceSymbol === "AAPL")!;
+    expect(row.price).toBe(1);
+    expect(row.quantity * row.price).toBe(3);
+  });
+
+  it("values a euro deposit too", async () => {
+    const { store, id } = await seeded(DIVIDEND);
+    const row = (await store.portfolios.get(id))!.transactions
+      .find((t) => t.side === "transfer_in" && t.symbol === "EUR")!;
+    expect(row.quantity * row.price).toBeCloseTo(1100, 10);
+    // The balance is still a euro balance: 1,000 of them.
+    expect(row.quantity).toBe(1000);
+  });
+
+  it("says so when there is no rate to value income at", async () => {
+    // A buy with no rate already warns. An income row is money arriving and
+    // its amount is the figure a person reads, so silence there would be a
+    // blank row with no explanation — the shape of issue #35 itself.
+    const csv = [
+      "Date,Way,Base amount,Base currency,Quote amount,Quote currency,Exchange",
+      "2025-03-20 10:00:00,DIVIDEND,,SOMECO,20,JPY,MyVault",
+    ].join("\n");
+    const { report } = await seeded(csv);
+    expect(report.warnings.some((w) => /JPY/.test(w.reason))).toBe(true);
   });
 });
 

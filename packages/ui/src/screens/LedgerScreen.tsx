@@ -53,6 +53,8 @@ type LedgerTx = {
   price: number;
   fee: number;
   time: number;
+  /** Read only to keep an exchange rate off a cash row's sub-line. */
+  assetType: string;
 };
 
 /**
@@ -309,6 +311,7 @@ export default function LedgerScreen() {
                     <TransactionRow
                       key={tx.id}
                       ticker={tx.symbol}
+                      assetType={tx.assetType}
                       side={tx.side}
                       quantity={tx.quantity}
                       price={tx.price}

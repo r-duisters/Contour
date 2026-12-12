@@ -281,19 +281,24 @@ export function allocation(
  * What each holding has paid out, largest first, with unattributed income
  * (bank interest) last under a null symbol.
  *
- * **Amounts are NOT in the display currency, and this is a known bug.** The
- * sentence that used to stand here said `toDisplayTxs` had converted an income
- * row's `quantity`. It has not: `display-tx.ts` copies `quantity` through
- * untouched, which is right for a share count and wrong for money. So a EUR
- * 14.85 dividend is summed as 14.85 and drawn with whatever symbol the display
- * currency uses — "$14.85" in dollars. `ledger.ts` states the position
- * correctly; this file asserted the opposite.
+ * **Amounts are `quantity * price`, not `quantity`.** A cash row's `quantity`
+ * is in the currency `symbol` names and nothing converts it — that is right
+ * for a share count and was wrong for money, so a EUR 14.85 dividend was
+ * summed as 14.85 and drawn as "$14.85". The per-unit `price` is what carries
+ * the currency: for money it is the exchange rate on the row's own date, and
+ * `toDisplayTxs` has already moved it into the display currency like any other
+ * price. Multiplying the pair is therefore the whole conversion, and it is the
+ * same product the ledger row draws.
  *
- * Not fixed here because the fix is not local. A cash row's `quantity` is in
- * *its own* currency (`symbol` names it), so converting needs that currency's
- * dated rate, not the USD rate `toDisplayTxs` already carries. Doing it
- * carelessly in `display-tx.ts` is how a EUR 2,500 purchase once read EUR
- * 2,661.76. See `docs/carried-forward.md`.
+ * This used to say the fix was not local, on the reasoning that converting
+ * needed the row's own currency's dated rate rather than the USD rate
+ * `toDisplayTxs` carries. True, and that rate is recorded when the row is
+ * written — see issue #35 and `delta-csv.ts`'s income branch. It was a hole in
+ * the stored row, not a missing conversion here.
+ *
+ * A row written before that, or written while no rate could be reached, has
+ * `price` 0 and contributes nothing — visibly nothing, rather than a figure in
+ * the wrong unit.
  *
  * This is the only reader of `sourceSymbol` inside the app. Attribution was
  * the whole argument for `income` being a side of its own rather than plain
@@ -306,7 +311,7 @@ export function incomeBySource(
   for (const t of txs) {
     if (t.side !== "income") continue;
     const key = t.sourceSymbol ?? null;
-    by.set(key, (by.get(key) ?? 0) + t.quantity);
+    by.set(key, (by.get(key) ?? 0) + t.quantity * t.price);
   }
   return [...by.entries()]
     .map(([symbol, total]) => ({ symbol, total }))

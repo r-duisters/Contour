@@ -274,6 +274,76 @@ describe("income rows", () => {
     });
   });
 
+  /*
+   * A cash row's USD figure is the exchange rate, not the amount.
+   *
+   * `quantity` holds the amount and `price` is per unit, so a 120.50 EUR
+   * dividend wants `price` = dollars per euro on its own date — which makes
+   * `quantity * price` the USD value, exactly as it is for a share. It used to
+   * be hard-zero, so every reader that multiplied the pair got nothing: the
+   * ledger drew an em dash where the amount should be (issue #35) and the
+   * income total summed euros and dollars as one number.
+   *
+   * The rate itself arrives in `resolvePendingQuotes`, which is why these only
+   * assert the request for it.
+   */
+  it("asks for a rate to put a dollar figure on a non-USD dividend", () => {
+    const csv = [
+      "Date,Type,Base amount,Base currency,Quote amount,Quote currency",
+      "2025-03-20 10:00:00,DIVIDEND,0,SHELL.AS,120.50,EUR",
+    ].join("\n");
+    const { rows } = parseDeltaCsv(csv);
+    expect(rows[0]!.pendingQuote).toEqual({ currency: "EUR", total: 120.5 });
+  });
+
+  it("carries a dividend's withholding in its own currency, for the same rate", () => {
+    // Stored raw, the 3 EUR withheld was drawn as "fee $3.00" beside a blank
+    // amount — the one figure on the row that rendered, in the wrong currency.
+    const csv = [
+      "Date,Type,Base amount,Base currency,Quote amount,Quote currency,Fee amount,Fee currency",
+      "2025-03-20 10:00:00,DIVIDEND,,SHELL.AS,20,EUR,3,EUR",
+    ].join("\n");
+    const { rows } = parseDeltaCsv(csv);
+    expect(rows[0]).toMatchObject({
+      fee: 0,
+      feeRaw: { currency: "EUR", amount: 3 },
+      nativeFee: 3,
+    });
+  });
+
+  it("prices a dollar dividend at once, asking for nothing", () => {
+    const csv = [
+      "Date,Type,Base amount,Base currency,Quote amount,Quote currency,Fee amount,Fee currency",
+      "2023-05-08 15:00:00,DIVIDEND,,AAPL,2.5,USD,0.5,USD",
+    ].join("\n");
+    const { rows } = parseDeltaCsv(csv);
+    expect(rows[0]).toMatchObject({ price: 1, fee: 0.5, nativeFee: 0.5 });
+    expect(rows[0]!.pendingQuote).toBeUndefined();
+  });
+
+  it("asks for a rate on a non-USD deposit too", () => {
+    // Same hole, one row earlier in the sample: the 5,000 EUR deposit had no
+    // dollar value either. It is only less visible because the ledger hides
+    // the oldest rows behind "Show more".
+    const csv = [
+      "Date,Type,Base amount,Base currency",
+      "2024-03-04 10:00:00,DEPOSIT,5000,EUR",
+    ].join("\n");
+    const { rows } = parseDeltaCsv(csv);
+    expect(rows[0]).toMatchObject({ symbol: "EUR", side: "transfer_in", price: 0 });
+    expect(rows[0]!.pendingQuote).toEqual({ currency: "EUR", total: 5000 });
+  });
+
+  it("prices a dollar deposit at one dollar a dollar", () => {
+    const csv = [
+      "Date,Type,Base amount,Base currency",
+      "2024-03-04 10:00:00,DEPOSIT,10000,USD",
+    ].join("\n");
+    const { rows } = parseDeltaCsv(csv);
+    expect(rows[0]).toMatchObject({ symbol: "USD", price: 1 });
+    expect(rows[0]!.pendingQuote).toBeUndefined();
+  });
+
   it("refuses income denominated in something that is not money", () => {
     const csv = [
       "Date,Type,Base amount,Base currency,Quote amount,Quote currency",

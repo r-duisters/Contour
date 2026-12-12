@@ -129,6 +129,16 @@ async function resolvePendingQuotes(net: Net, rows: ParsedTx[]): Promise<Skipped
           line: i + 2, // approximate: original line numbers are lost after parse; index is informative enough
           reason: `no ${r.pendingQuote.currency}USDT market to price ${r.symbol} — imported with price 0`,
         });
+      } else if (r.side === "income") {
+        // Income gets its own sentence because its amount *is* the figure a
+        // person reads off the row. Without a rate the ledger shows no value
+        // at all, which is issue #35 wearing a different cause, so the import
+        // says it rather than leaving a blank to be discovered later. A plain
+        // deposit stays silent: its balance is exact whatever the rate did.
+        warnings.push({
+          line: i + 2,
+          reason: `no ${r.pendingQuote.currency}/USD rate on ${new Date(r.time).toISOString().slice(0, 10)} — this income has no value in the display currency`,
+        });
       }
     }
     if (r.feeRaw && r.fee === 0) {

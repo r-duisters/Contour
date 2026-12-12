@@ -262,6 +262,25 @@ export function parseDeltaCsv(text: string): DeltaImport {
         incomeFeeCurrency === currency && Number.isFinite(incomeFeeAmount) && incomeFeeAmount > 0
           ? incomeFeeAmount
           : 0;
+      /*
+       * `price` is per unit and `quantity` is the amount, so for money the
+       * per-unit figure is the exchange rate: a dollar is worth a dollar, and
+       * a euro is worth whatever it was worth that day. `quantity * price` is
+       * then the USD value, exactly as it is for a share, and the pair can be
+       * converted to any display currency by the one rate every other row
+       * already uses.
+       *
+       * It was hard-zero here, which is issue #35: the ledger multiplies the
+       * pair and drew an em dash where a 20 EUR dividend's amount should be,
+       * while the income total added that 20 to a dollar figure as though the
+       * two were the same unit. A deposit had the same hole and only looked
+       * harmless because nobody reads a per-unit price off a cash row.
+       *
+       * `nativeCurrency`/`nativePrice` do not change: 1 unit of itself is
+       * still the exact figure, and it is what a display in that same currency
+       * reads. This adds the USD pivot beside it, nothing more.
+       */
+      const incomeStable = STABLES.has(currency);
       rows.push({
         symbol: currency,
         assetType: "cash",
@@ -269,11 +288,16 @@ export function parseDeltaCsv(text: string): DeltaImport {
         venue: cell(cols.venue),
         side: "income",
         quantity: amount,
-        price: 0,
-        fee: incomeFee,
+        price: incomeStable ? 1 : 0,
+        ...(incomeStable ? {} : { pendingQuote: { currency, total: amount } }),
+        fee: incomeStable ? incomeFee : 0,
+        ...(incomeStable || incomeFee === 0
+          ? {}
+          : { feeRaw: { currency, amount: incomeFee } }),
         time,
         nativeCurrency: currency,
         nativePrice: 1,
+        nativeFee: incomeFee,
         sourceSymbol: currency === baseCurrency ? undefined : baseCurrency,
       });
       continue;
@@ -326,7 +350,10 @@ export function parseDeltaCsv(text: string): DeltaImport {
     }
 
     if (isCash) {
-      // A cash movement is its own currency: one unit is worth one unit.
+      // A cash movement is its own currency: one unit is worth one unit, which
+      // is what `nativePrice` says. `price` is the same statement in dollars —
+      // see the income branch above for why it is a rate and not a zero.
+      const cashStable = STABLES.has(baseCurrency);
       rows.push({
         symbol: baseCurrency,
         assetType: "cash",
@@ -334,7 +361,8 @@ export function parseDeltaCsv(text: string): DeltaImport {
         venue: cell(cols.venue),
         side,
         quantity,
-        price: 0,
+        price: cashStable ? 1 : 0,
+        ...(cashStable ? {} : { pendingQuote: { currency: baseCurrency, total: quantity } }),
         fee: 0,
         time,
         nativeCurrency: baseCurrency,

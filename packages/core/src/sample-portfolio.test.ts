@@ -92,10 +92,13 @@ describe("the sample portfolio", () => {
     // hardest cash row unexercised.
     const withheld = parsed.rows.find((r) => r.side === "income" && r.nativeCurrency === "EUR");
     expect(withheld).toBeDefined();
-    // The income branch keeps the withholding in `fee` directly rather than in
-    // `feeRaw`, because a cash row has no quote side to convert from.
-    expect(withheld!.fee).toBe(3);
+    // The three euro figures, each in its own place: the gross amount, the
+    // withholding as typed, and the withholding queued for the same rate the
+    // amount gets. `fee` is the converted one and is filled in at import.
     expect(withheld!.quantity).toBe(20);
+    expect(withheld!.nativeFee).toBe(3);
+    expect(withheld!.feeRaw).toEqual({ currency: "EUR", amount: 3 });
+    expect(withheld!.fee).toBe(0);
     expect(withheld!.sourceSymbol).toBe("SHELL.AS");
   });
 
