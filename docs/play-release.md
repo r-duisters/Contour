@@ -126,15 +126,25 @@ month-old screen with a current version number.
 Verify before uploading:
 
 ```bash
-# Signed by your key, not the debug key
-apksigner verify --print-certs android/app/build/outputs/bundle/release/app-release.aab
-# No restricted permission survived the merge
-grep -o 'android.permission.[A-Z_]*' \
+# Signed by your key, not the debug key.
+# jarsigner, NOT apksigner: an AAB is a jar, and apksigner fails on it with
+# "ApkFormatException: Missing AndroidManifest.xml" — it wants an APK's
+# structure. Use apksigner only on android/app/build/outputs/apk/release/.
+jarsigner -verify -verbose:summary \
+  android/app/build/outputs/bundle/release/app-release.aab | tail -3
+# No restricted permission survived the merge.
+# Match `uses-permission` specifically. A bare grep for `android.permission.*`
+# also catches the `android:permission=` attribute that guards a <service>,
+# which is the opposite of a request — it is the permission a *caller* must
+# hold. That form added BIND_JOB_SERVICE (WorkManager's job service) and DUMP
+# to the output, so the list disagreed with the one below and read as two
+# restricted permissions appearing from nowhere.
+grep -o 'uses-permission android:name="android.permission.[A-Z_]*"' \
   android/app/build/intermediates/merged_manifests/release/processReleaseManifest/AndroidManifest.xml \
-  | sort -u
+  | grep -o 'android.permission.[A-Z_]*' | sort -u
 ```
 
-The second list should contain exactly: `ACCESS_NETWORK_STATE`,
+The second list contains exactly these eight, verified 2026-12-12: `ACCESS_NETWORK_STATE`,
 `FOREGROUND_SERVICE`, `INTERNET`, `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`,
 `USE_BIOMETRIC`, `USE_FINGERPRINT`, `WAKE_LOCK`. `FOREGROUND_SERVICE` and
 `USE_FINGERPRINT` come from androidx (WorkManager and androidx.biometric); no
