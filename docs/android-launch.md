@@ -87,6 +87,60 @@ Three consequences worth knowing:
   target) is laid out for portrait, and the manifest neither locks the
   orientation nor handles it specially.
 
+## The step at the handover, and why no constant fixes it
+
+**Measured 2026-12-12, after Roy reported the mark stepping upwards as the app
+opens.** The splash hands over at the screen's centre; the lock rests at
+`calc(50vh - LOCK_DISC_PX/2)`, which is the centre of the **WebView viewport**.
+Those are the same point only when the viewport is the screen, and it is not.
+
+From the device (S24, three-button navigation), the WebView reports
+`innerHeight` 697 against `screen.height` 780 CSS pixels: **83 CSS pixels of
+the screen are not in the viewport**, split between the status bar above and
+the navigation bar below. The window is not the problem — `dumpsys window`
+shows the activity's frame as the full `[0,0][1080,2340]`, and `targetSdk` is
+36 — so it is the WebView that is inset, and `env(safe-area-inset-*)` therefore
+read zero: the viewport has already had them taken off, so CSS cannot see them.
+`window.screenY` reports 0 and `visualViewport.offsetTop` likewise, so the
+split cannot be recovered from inside the page either.
+
+The disc's centre lands at `top + height/2`, and the screen's is at
+`height_screen/2`, so:
+
+> **step = (navigation bar − status bar) / 2**, positive meaning the mark sits
+> above where Android left it.
+
+Which means **the direction depends on the phone and on the navigation mode**.
+Measured on the Android 16 emulator at the same 1080×2340 and 480dpi:
+
+| Navigation | Status bar | Navigation bar | Step |
+|---|---|---|---|
+| Three-button | 128px | 144px | **8px up** |
+| Gesture | 128px | 72px | **28px down** |
+
+The same screen, the same build, and the mark jumps the *other way* when the
+person switches how they navigate. Roy's S24 with three-button navigation works
+out at about 20px up — One UI's status bar is shorter than AOSP's, which widens
+the gap.
+
+So a constant nudge cannot be right: it would fix one phone in one navigation
+mode and move the other cases further out. **The fix has to make the viewport
+be the screen** — true edge-to-edge, with `viewport-fit=cover` and
+`safe-area-inset` padding on the chrome that would otherwise sit under a bar.
+Then `50vh` is the screen's centre by construction, on every phone, in every
+navigation mode, in both orientations, and this section stops needing to exist.
+It is also what Android 15 and above expect of an app, so it is owed to the
+Play Store release regardless.
+
+**There is an emulator on the development machine now** — AVD `contour`,
+`system-images/android-36`, and `/dev/kvm` — so the measurements above were
+taken here rather than off a screen recording. `adb shell dumpsys window | grep
+"type=statusBars frame"` and the same for `navigationBars` give both insets in
+device pixels without the app needing to paint, and
+`cmd overlay enable com.android.internal.systemui.navbar.{threebutton,gestural}`
+switches the mode. Where this file says there is no emulator, it is out of
+date.
+
 ## Where the fingerprint target sits
 
 The unlock button is positioned against the overlay at `bottom-[10vh]`, not
