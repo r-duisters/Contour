@@ -401,7 +401,7 @@ function Overlay({
       */}
       {!working && (
         <div
-          className="lock-anim absolute inset-x-0 bottom-[10vh] z-10 flex flex-col items-center gap-3 px-8 text-center"
+          className="lock-anim absolute inset-x-0 bottom-[calc(10vh+env(safe-area-inset-bottom))] z-10 flex flex-col items-center gap-3 px-8 text-center"
           style={{ animation: "lock-rise 400ms ease-out both" }}
         >
           <button

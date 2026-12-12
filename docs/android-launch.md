@@ -229,13 +229,26 @@ What it is good for:
 
 ## Where the fingerprint target sits
 
-The unlock button is positioned against the overlay at `bottom-[10vh]`, not
-stacked under the caption, so the mark's resting place does not move when it
-appears. It was `18vh` until 2026-12-12 and that was **too high on a Samsung**,
-where the under-glass reader sits lower than that: the app was drawing a target
-above the sensor the thumb was actually reaching for.
+The unlock button is positioned against the overlay at
+`bottom-[calc(10vh+env(safe-area-inset-bottom))]`, not stacked under the
+caption, so the mark's resting place does not move when it appears. It was
+`18vh` until 2026-12-12 and that was **too high on a Samsung**, where the
+under-glass reader sits lower than that: the app was drawing a target above the
+sensor the thumb was actually reaching for.
 
-`10vh` puts the button's centre about four fifths of the way down the screen.
+**The inset in that expression is not decoration, and it was nearly missed.**
+`10vh` was measured when the viewport was the safe area, so it meant "a tenth
+of the way up from the top of the navigation bar". Edge-to-edge made `vh` the
+whole screen, which silently slid the button about 40px further down — the
+measurement was taken on one definition of `vh` and then quietly read against
+another. Adding the bottom inset back restores the distance that was actually
+measured. The lesson generalises: "`BiometricLock` was not changed" is not the
+same as "`BiometricLock` still does what it did", because changing what a unit
+*means* changes every use of it. The disc's `50vh` wanted the new meaning; this
+did not.
+
+`10vh` above the navigation bar puts the button's centre about four fifths of
+the way down the screen.
 It is one number for every phone and cannot be right on all of them — **Android
 exposes no sensor location to a WebView**, and a phone that reads from the back
 has no on-screen location at all. The lower of the two guesses is the better

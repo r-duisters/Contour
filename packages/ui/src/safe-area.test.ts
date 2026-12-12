@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 /**
@@ -94,5 +94,64 @@ describe("the page shells leave room for the system bars", () => {
     expect(body, "apps/mobile's <body> has lost its className").toBeTruthy();
     expect(body, "content would draw under the status bar").toContain("pt-[env(safe-area-inset-top)]");
     expect(body, "content would draw under the navigation bar").toContain("pb-[env(safe-area-inset-bottom)]");
+  });
+});
+
+/**
+ * Nothing the device renders may size itself to the raw screen.
+ *
+ * The list above is hand written, and the `min-h-screen` ban in it is scoped
+ * to `<main>`. Both of those exemptions let a real bug through:
+ * `SetupScreen.tsx` sizes its own wrapper `div` — not a `<main>` — and is not
+ * a page shell, so neither assertion looked at it. On a fresh install at
+ * insets 43/48 it stood 91px taller than the body it sits in, scrolled on
+ * every step of the wizard, and centred its mark 42px *below* where Android's
+ * splash had just drawn it — twice the step this whole change exists to
+ * remove, on the one launch a new person is most likely to be watching.
+ *
+ * So this scan replaces the judgement about which files matter with a rule:
+ * inside `packages/ui/src` and `apps/mobile/src`, `100vh` is never the right
+ * height, because the body those files render into is inset on all four
+ * sides. `apps/web`'s own pages are deliberately not scanned — a browser
+ * reports no insets and manages its own chrome.
+ */
+describe("nothing the device renders measures the raw screen", () => {
+  const ROOTS = ["packages/ui/src", "apps/mobile/src"];
+
+  /** Tailwind's `h-screen`/`min-h-screen`, and a hand-written `100vh`. */
+  const BANNED = /\b(?:min-)?h-screen\b|height:\s*100vh/;
+
+  function sources(): string[] {
+    const out: string[] = [];
+    const walk = (dir: string) => {
+      for (const entry of readdirSync(new URL(`../../../${dir}`, import.meta.url).pathname, { withFileTypes: true })) {
+        const path = `${dir}/${entry.name}`;
+        if (entry.isDirectory()) walk(path);
+        else if (/\.tsx?$/.test(entry.name) && !/\.test\./.test(entry.name)) out.push(path);
+      }
+    };
+    ROOTS.forEach(walk);
+    return out;
+  }
+
+  it("finds files to check at all", () => {
+    expect(sources().length).toBeGreaterThan(40);
+  });
+
+  it("never sizes an element to the full screen", () => {
+    const offenders = sources().filter((f) => BANNED.test(read(f)));
+    expect(offenders, `these measure the screen rather than the usable area: ${offenders.join(", ")}`)
+      .toEqual([]);
+  });
+
+  /**
+   * The exception, asserted as one: the shells' `md:` height is allowed its
+   * `100vh` because `md` is a width no phone reaches in portrait, and the
+   * desktop it does describe has no insets. Pinned so the regex above is not
+   * quietly widened to permit the portrait case too.
+   */
+  it("allows 100vh only behind the md: breakpoint", () => {
+    const shell = read("packages/ui/src/screens/PortfolioScreen.tsx");
+    expect(shell).toContain("md:min-h-[calc(100vh-3.5rem)]");
   });
 });

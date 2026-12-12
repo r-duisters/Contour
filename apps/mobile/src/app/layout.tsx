@@ -88,6 +88,13 @@ export default function RootLayout({
         `TradingBackdrop` and `TabBar` are meant to span the whole screen, and
         `TabBar` and `Sheet` already pad their own bottom inset.
 
+        All four sides, not just the two that a portrait phone has. Rotated to
+        landscape the navigation bar moves to a side, and the legacy inset path
+        used to pad the WebView's parent on every side — so dropping left and
+        right here put the right-hand column of every table (Markets' figures,
+        the asset page's buttons) under the navigation bar, where a tap never
+        reaches the app at all.
+
         Tailwind sets `box-sizing: border-box`, so the padding is inside
         `min-h-full` and the body does not overflow by the insets. The shells'
         own `min-h` subtracts *both* of them, because a shell that is a whole
@@ -96,7 +103,7 @@ export default function RootLayout({
         has the measured numbers and is also what stops either half being
         removed on its own.
       */}
-      <body className="min-h-full flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+      <body className="min-h-full flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
         {/*
           The only lock this build has. There is no password, no passkey, no
           SESSION_SECRET, no /login and no /setup — the server did that, and

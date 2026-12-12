@@ -222,7 +222,7 @@ export default function SetupScreen({ onDone }: { onDone: () => void }) {
     : "How should Contour reach you?";
 
   return (
-    <div className="relative min-h-screen flex items-center justify-center px-6 py-10">
+    <div className="relative min-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex items-center justify-center px-6 py-10">
       {/* The same flat ground and moving market as the lock and login, so all
           three entrances to the app look like one app. */}
       <div className="absolute inset-0 bg-neutral-950" />

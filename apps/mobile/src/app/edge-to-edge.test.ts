@@ -65,12 +65,25 @@ describe("the viewport is the screen", () => {
    * The two must not both try to own the window.
    *
    * `MainActivity` opting the window into edge-to-edge looks like the obvious
-   * companion to `cover`, and it is a regression: on API 24 to 34 Capacitor's
-   * listener applies no padding at all in its legacy branch, so an older
-   * phone with an older WebView would get a full-bleed WebView reporting zero
-   * insets — content under the status bar. Above API 35 Android already
-   * enforces edge-to-edge and the call is redundant. There is no API level
-   * where it helps.
+   * companion to `cover`, and the unguarded form is a regression: on API 24 to
+   * 34 Capacitor's legacy branch applies no padding at all
+   * (`SystemBars.java` guards `v.setPadding(...)` on `VANILLA_ICE_CREAM`), so
+   * an older phone with an older WebView would get a full-bleed WebView
+   * reporting zero insets — content under the status bar. Above API 35 Android
+   * enforces edge-to-edge already and the call is redundant.
+   *
+   * **This is narrower than "never".** `shouldPassthroughInsets` carries no SDK
+   * guard, so an API 24-34 phone with a *current* WebView takes the
+   * passthrough branch while the window still fits the system bars — and
+   * Android 14 with an up-to-date WebView is a very common phone. Whether that
+   * double-counts is unsettled: it depends on whether non-zero system-bar
+   * insets are dispatched under `decorFitsSystemWindows(true)` on R+, which
+   * needs an API 30-34 device with WebView >= 140 to answer and cannot be
+   * reproduced on this machine (the only emulator image ships WebView 133).
+   * `docs/carried-forward.md` carries the check. If it does double-count, the
+   * fix is an opt-in guarded on *both* `SDK_INT < 35` and the WebView version
+   * — so this assertion forbids the unguarded call, which is wrong at every
+   * API level, and not the mechanism.
    */
   it("MainActivity does not fight Capacitor for the window", () => {
     const src = read("android/app/src/main/java/app/contour/local/MainActivity.java");

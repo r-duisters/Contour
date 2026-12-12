@@ -97,6 +97,31 @@ zero; that an alert fires within a second of the app opening (Task 11); and
 that a rule left overnight, face-down and off-charge, either arrives or shows
 its silence on the last-checked line (Task 12).
 
+**Unsettled: edge-to-edge on Android 7-14 with a current WebView.** Raised by
+the whole-branch review 2026-12-12 and not resolved. Capacitor's
+`shouldPassthroughInsets` tests only `webViewMajorVersion >= 140 &&
+hasViewportCover` — **no SDK guard** — while the branch that pads the WebView's
+parent is guarded on API 35. So on API 24-34 the plugin passes real insets to
+the page while the window is still fitting the system bars, because nothing
+opts it in. If non-zero system-bar insets are dispatched under
+`decorFitsSystemWindows(true)` on R+, the result is a double count: the WebView
+is already laid out inside the safe area *and* `env(safe-area-inset-*)` report
+the bars, giving an empty 43px band under the status bar, shells ~91px short,
+and the launch step **not** fixed. If they arrive zeroed, that configuration is
+simply unchanged and fine.
+
+Android 14 with an up-to-date WebView is a very common phone, so this is worth
+settling before a wide release — though the bad case is cosmetic (an empty band
+and the old step) rather than broken layout, so it is not a blocker. **The
+check:** any API 30-34 device or image with WebView >= 140 — read
+`window.innerHeight`, `screen.height` and
+`getComputedStyle(document.body).paddingTop`. Equal height and a non-zero
+padding is the good case; `innerHeight` short of `screen.height` *and* a
+non-zero padding is the double count. The fix, if needed, is an opt-in in
+`MainActivity` guarded on both `SDK_INT < 35` and the WebView major version —
+`apps/mobile/src/app/edge-to-edge.test.ts` forbids the *unguarded* call for
+that reason.
+
 **The emulator's WebView is too old to test edge-to-edge.** Found 2026-12-12
 while fixing the launch step. AVD `contour` (`android-36/google_apis`) ships
 **WebView 133**, and Capacitor's safe-area passthrough needs 140 — so it always
