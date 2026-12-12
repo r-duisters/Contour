@@ -333,7 +333,7 @@ originals.
 | 2 | 1.15 | Portfolio: total, all-time, the curve | Shares, crypto and cash in one total. |
 | 3 | 3.15 | Shares, cash and crypto in one list | ″ |
 | 4 | 6.15 | Offline, rows still priced, airplane glyph | Your numbers never leave the phone. |
-| 5 | 10.75 | Bring data in / take data out | Import it, export it. No account needed. |
+| 5 | 10.75 | Bring data in / take data out | Bring it in from anywhere. Take it out again. |
 | 6 | 14.75 | One holding's cost, basis, realised, fees | Every cost, down to the fee. |
 | 7 | 17.75 | Values masked, percentages intact | Values hidden, percentages kept. |
 | 8 | 19.95 | End card: mark and the name | — |
@@ -468,3 +468,24 @@ The panel also sits lower than the old caption line — `bottom: 210px`, just
 above the tab bar. That was not only composition: at the old height the box
 covered **Cost basis $988.00** and **Realised $698.30** on the asset beat,
 which is the one beat whose caption promises exactly those figures.
+
+### The third caption is about lock-in, not about accounts
+
+It read "Import it, export it. No account needed." That is true and it is also
+the smaller claim. The argument this app actually has against a tracker you
+would otherwise use is that **it does not hold your data hostage**: you can
+arrive from Delta, Binance, Coinbase, Kraken, Trading 212 or DEGIRO, and you can
+leave again with a backup or a CSV, and the whole round trip happens on the
+phone.
+
+So the caption is now **"Bring it in from anywhere. Take it out again."** —
+which is the screen's own two headings, `BRING DATA IN` and `TAKE DATA OUT`,
+said back. The beat was already showing the evidence; the caption was naming
+something smaller than what was on screen.
+
+"Lock-in" itself stays out of the copy. It is industry vocabulary for a feeling
+the two sentences above already give someone without a word for it, and the end
+card's `Open source · AGPL-3.0` is the stronger version of the same promise.
+
+"No account needed" is not lost: the beat before it says the numbers never leave
+the phone, which cannot be true of something that has an account.
