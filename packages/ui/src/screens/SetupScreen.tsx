@@ -9,7 +9,7 @@ import MarkTile from "../MarkTile";
 import CurrencyField from "../CurrencyField";
 import TradingBackdrop from "../TradingBackdrop";
 import { BATTERY_GUIDANCE_GENERIC, batteryGuidance } from "@/core/battery-guidance";
-import { seedExamplePortfolio } from "@/data/client/seed-example";
+import { SAMPLE_PORTFOLIO_CSV, SAMPLE_PORTFOLIO_NAME } from "@/core/sample-portfolio";
 import ImportSources from "../ImportSources";
 import { field } from "../field";
 import { importKindOf } from "../setup-steps";
@@ -193,30 +193,43 @@ export default function SetupScreen({ onDone }: { onDone: () => void }) {
   }
 
   /**
-   * Fill a separate portfolio with somebody else's holdings, so the app has
-   * something to show before you have anything in it.
+   * Load the sample portfolio, and make the person's own one too.
    *
-   * It ends the wizard rather than walking on to the notifications step, and
-   * that is the whole decision here. The big-moves switch arms a rule against
-   * the portfolio the wizard just made and resolves it against whatever is
-   * held at the time of each check — armed against the example, it would
-   * notify somebody about moves in assets they do not own, and they would
-   * have no way to tell the alert was not about their own money. The file
-   * already takes this line for the empty case one screen down: an app with
-   * nothing in it has nothing to report, and an app with somebody else's
-   * holdings in it has nothing to report about you.
+   * The sample itself is `sample-portfolio.ts`, which already existed and is
+   * reached from More → Portfolio data. It was not reachable from here, which
+   * is the gap this closes — the screen where somebody is deciding where their
+   * data comes from is the screen where "I have none yet" needs an answer.
+   *
+   * **Two portfolios, and the second one is the point.** Going through
+   * `importCsv` is what the sample was built for (it exercises the importer,
+   * is idempotent because the importer skips rows already held, and reports
+   * rows it could not price). But in the wizard, unlike on the Portfolio data
+   * screen, there is no portfolio of the person's own yet — so leaving only
+   * the sample behind would make it the thing their first real transaction
+   * lands in, mixing invented cost bases with their own money in the one
+   * portfolio they have. The whole argument for a separate sample is that it
+   * cannot mix, and that argument only holds if theirs exists and is the one
+   * selected. So: create theirs, fill the sample, select theirs.
    */
-  async function seedExample() {
+  async function loadSample() {
     setError(null);
-    setBusy("Building an example…");
+    setBusy("Loading the sample…");
     try {
-      const ref = await seedExamplePortfolio(client);
-      setPortfolioId(ref.id);
+      const mine = await client.createPortfolio(name.trim() || "My portfolio");
+      const sample = await client.createPortfolio(SAMPLE_PORTFOLIO_NAME);
+      const report = await client.importCsv(sample.id, SAMPLE_PORTFOLIO_CSV, { format: "delta" });
+      if (report.imported === 0) {
+        // Same rule as a real file: nothing imported is not a success.
+        setError("The sample could not be loaded. Nothing was changed.");
+        setBusy(null);
+        return;
+      }
+      // Theirs is the selection, so the next thing they add goes to the right
+      // place. The sample is there to look at, not to be typed into.
+      setPortfolioId(mine.id);
       setBusy(null);
       finish();
     } catch (e) {
-      // The rates come over the network, so no signal means no example. Say
-      // so; a half-built one is never left behind to find later.
       setError((e as Error).message);
       setBusy(null);
     }
@@ -321,14 +334,14 @@ export default function SetupScreen({ onDone }: { onDone: () => void }) {
                   </p>
                   <button
                     type="button"
-                    onClick={() => void seedExample()}
+                    onClick={() => void loadSample()}
                     disabled={busy !== null}
                     className="w-full rounded-xl border border-neutral-800 px-4 py-3 text-left transition-colors hover:border-neutral-700 disabled:opacity-50"
                   >
-                    <span className="block text-sm">Have a look round first</span>
+                    <span className="block text-sm">Load a sample portfolio</span>
                     <span className="block text-xs text-neutral-500 mt-0.5">
-                      A separate example portfolio, at prices that really happened. Delete
-                      it whenever you like.
+                      Invented transactions in a portfolio of their own, so you can see
+                      the app work. Yours is made too, and stays empty until you fill it.
                     </span>
                   </button>
                 </div>
@@ -382,7 +395,7 @@ export default function SetupScreen({ onDone }: { onDone: () => void }) {
                       <p className="text-xs text-neutral-300">
                         On {guidance.brand}, it is usually here:
                       </p>
-                      <ol className="mt-2 space-y-1">
+                      <ol className="mt-2 space-y-1 list-decimal list-inside">
                         {guidance.steps.map((s) => (
                           <li key={s} className="text-xs text-neutral-500">
                             {s}
@@ -393,8 +406,9 @@ export default function SetupScreen({ onDone }: { onDone: () => void }) {
                         <p className="text-xs text-amber-500 mt-2">{guidance.caveat}</p>
                       )}
                       <p className="text-xs text-neutral-600 mt-2">
-                        Menu names move between Android versions, so these may not match
-                        exactly. Opening the app always brings the checks up to date.
+                        Menu names move between Android versions, and are in English here
+                        whatever your phone is set to, so these may not match exactly.
+                        Opening the app always brings the checks up to date.
                       </p>
                     </div>
                   )}

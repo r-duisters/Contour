@@ -31,6 +31,11 @@ export type ReportEnvironment = {
   version: string;
   /** e.g. "Android 14 (API 34)". Absent in a browser. */
   platform?: string;
+  /**
+   * The APK's versionCode. `version` alone is "0.4.0" for every build made
+   * that day, so a report carrying only it cannot say which one it was.
+   */
+  build?: string;
   /** `Build.MODEL`. Absent in a browser. */
   model?: string;
   /** The installed WebView's version. Absent where it cannot be read. */
@@ -41,7 +46,7 @@ const ISSUES = "https://github.com/r-duisters/Contour/issues/new";
 
 export function reportProblemUrl(env: ReportEnvironment): string {
   const facts = [
-    ["Contour", env.version],
+    ["Contour", env.build ? `${env.version} (build ${env.build})` : env.version],
     ["Platform", env.platform],
     ["Device", env.model],
     ["WebView", env.webView],

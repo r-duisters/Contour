@@ -104,7 +104,7 @@ export async function requestBatteryExemption(): Promise<boolean | null> {
  * draws the generic guidance, which is also what an unrecognised
  * manufacturer gets, so there is one fallback rather than two.
  */
-export async function deviceMake(): Promise<{ manufacturer: string; model: string } | null> {
+export async function deviceMake(): Promise<DeviceMake | null> {
   if (!(await native())) return null;
   try {
     const { registerPlugin } = await import("@capacitor/core");
@@ -115,9 +115,21 @@ export async function deviceMake(): Promise<{ manufacturer: string; model: strin
   }
 }
 
+/** What the device says about itself. Everything here is about the phone. */
+export type DeviceMake = {
+  manufacturer: string;
+  model: string;
+  /** e.g. "14". */
+  release: string;
+  /** API level. */
+  sdk: number;
+  /** versionCode, as a string because it is an identifier, not a quantity. */
+  build: string;
+};
+
 /** The local plugin in `android/app/src/main/java/app/contour/local`. */
 type BatteryOptimization = {
   isExempt(): Promise<{ exempt: boolean }>;
   request(): Promise<{ exempt: boolean }>;
-  deviceMake(): Promise<{ manufacturer: string; model: string }>;
+  deviceMake(): Promise<DeviceMake>;
 };

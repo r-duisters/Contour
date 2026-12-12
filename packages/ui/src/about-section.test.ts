@@ -57,3 +57,32 @@ describe("the About section offers a way to report a problem", () => {
     expect(src).not.toMatch(/reportProblemUrl\([^)]*valuation/i);
   });
 });
+
+describe("the About section offers a way through for people without GitHub", () => {
+  const src = read("packages/ui/src/AboutSection.tsx");
+
+  /**
+   * The spec named this dead end: a GitHub link needs an account, and most
+   * testers will not have one. For them an unexplained link is a brush-off.
+   */
+  it("says an account is needed, rather than letting someone find out", () => {
+    expect(src).toContain("an account is needed");
+  });
+
+  it("gives an address for anyone who has not got one", () => {
+    expect(src).toContain("mailto:Royd891@gmail.com");
+  });
+
+  /** A channel nobody answers is worse than none, so it sets expectations. */
+  it("says what a reply is worth", () => {
+    expect(src).toContain("One person reads these");
+  });
+
+  /**
+   * On the web there is no phone, and the copy used to say "this phone" is
+   * filled in regardless.
+   */
+  it("does not claim to know the phone when there may not be one", () => {
+    expect(src).toContain("on a\n          phone");
+  });
+});

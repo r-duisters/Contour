@@ -14,6 +14,7 @@ const bodyOf = (url: string) => new URL(url).searchParams.get("body") ?? "";
 const FULL: ReportEnvironment = {
   version: "0.4.0",
   platform: "Android 14 (API 34)",
+  build: "497560",
   model: "SM-S921B",
   webView: "140.0.7339.80",
 };
@@ -40,6 +41,23 @@ describe("the report-a-problem link", () => {
     expect(body).toContain("140.0.7339.80");
   });
 
+  /**
+   * The version alone is "0.4.0" for every build made that day, so a report
+   * carrying only it cannot say which one it was. This failed to be caught
+   * before because the test's own fixture supplied a platform string the app
+   * could not produce — the fixture now matches what AboutSection builds.
+   */
+  it("names the build, not just the version", () => {
+    expect(bodyOf(reportProblemUrl(FULL))).toContain("497560");
+  });
+
+  it("omits the build when there is none, without printing an empty bracket", () => {
+    const body = bodyOf(reportProblemUrl({ version: "0.4.0" }));
+    expect(body).toContain("0.4.0");
+    expect(body).not.toContain("build )");
+    expect(body).not.toContain("(build undefined)");
+  });
+
   it("is a valid URL with nothing unescaped in it", () => {
     const url = new URL(reportProblemUrl(FULL));
     expect(url.protocol).toBe("https:");
@@ -62,7 +80,7 @@ describe("the report-a-problem link", () => {
    * This test is here to fail if somebody widens the parameter later.
    */
   it("takes no argument that could describe a portfolio", () => {
-    const allowed = ["version", "platform", "model", "webView"];
+    const allowed = ["version", "build", "platform", "model", "webView"];
     const probe = Object.fromEntries(allowed.map((k) => [k, `SENTINEL_${k}`])) as ReportEnvironment;
     const body = bodyOf(reportProblemUrl(probe));
     // Every value that reaches the URL came from one of the allowed keys.

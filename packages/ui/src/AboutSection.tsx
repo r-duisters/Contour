@@ -46,10 +46,14 @@ export default function AboutSection({ extra }: { extra?: React.ReactNode }) {
       if (cancelled || !make) return;
       setEnv({
         version: APP_VERSION,
+        build: make.build || undefined,
         model: make.model,
-        // The UA is the only place a WebView states its own version, and it
-        // is a fact about the browser rather than about the person.
-        platform: /Android [\d.]+/.exec(navigator.userAgent)?.[0],
+        // The API level comes from the plugin rather than the user agent,
+        // which never states it. It is the half that matters: the open
+        // compatibility question in this app is a WebView version *against*
+        // an API level, and "Android 14" alone cannot answer it.
+        platform: make.release ? `Android ${make.release} (API ${make.sdk})` : undefined,
+        // The user agent is the only place a WebView states its own version.
         webView: /Chrome\/([\d.]+)/.exec(navigator.userAgent)?.[1],
       });
     })();
@@ -103,10 +107,19 @@ export default function AboutSection({ extra }: { extra?: React.ReactNode }) {
       >
         <span className="block text-sm">Report a problem</span>
         <span className="block text-xs text-neutral-500 mt-0.5">
-          Opens an issue with the version and this phone filled in. Nothing about your
-          portfolio is included, and nothing is sent until you press submit.
+          Opens a GitHub issue — an account is needed — with the version and, on a
+          phone, which phone it is. Nothing about your portfolio is included, and
+          nothing is sent until you press submit.
         </span>
       </a>
+
+      <p className="text-xs text-neutral-500 mb-4">
+        No GitHub account? Write to{" "}
+        <a href="mailto:Royd891@gmail.com" className="text-blue-500">
+          Royd891@gmail.com
+        </a>
+        . One person reads these, so a reply may take a while.
+      </p>
 
       {extra}
 

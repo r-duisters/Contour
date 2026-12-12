@@ -15,46 +15,64 @@ function bodyOf(name: string): string {
   throw new Error(`unbalanced braces in ${name}`);
 }
 
-describe("the wizard offers the example portfolio", () => {
-  it("seeds it through the shared seeder, not its own rows", () => {
-    expect(SRC).toContain("seedExamplePortfolio");
+describe("the wizard offers the sample portfolio", () => {
+  /**
+   * The sample already existed — `sample-portfolio.ts`, reachable from More →
+   * Portfolio data. It was not reachable from the wizard, which is the gap
+   * this closes. A second, parallel demo portfolio was written here first and
+   * removed: two features with the same purpose and nearly the same heading
+   * is worse than the gap was.
+   */
+  it("loads the sample that already exists rather than a second one of its own", () => {
+    expect(SRC).toContain("SAMPLE_PORTFOLIO_CSV");
+    expect(SRC, "there must not be a parallel example portfolio")
+      .not.toContain("seedExamplePortfolio");
   });
 
-  it("offers it on the step where somebody is already choosing where data comes from", () => {
+  it("goes in through the importer, as the sample was built to", () => {
+    expect(bodyOf("loadSample")).toContain("importCsv");
+  });
+
+  it("offers it where somebody is already choosing where data comes from", () => {
     const importStep = SRC.slice(SRC.indexOf('{step === "import" &&'), SRC.indexOf('{step === "alerts" &&'));
-    expect(importStep.toLowerCase()).toContain("example");
+    expect(importStep.toLowerCase()).toContain("sample");
   });
 
   /**
-   * It must not walk on to the notifications step.
-   *
-   * The big-moves switch arms a rule against whatever portfolio the wizard
-   * just made, and resolves it against what is held at the time of each
-   * check. Armed against the example, it would notify somebody about moves in
-   * assets they do not own — which is worse than no alert, because they would
-   * have no way to tell it was not theirs.
-   *
-   * The file already sets this precedent for the empty case: "Skipping the
-   * import skips the notifications step too: an app with nothing in it has
-   * nothing to report." An app with somebody else's holdings in it has
-   * nothing to report about *you*.
+   * The wizard has no portfolio of the person's own yet, unlike the Portfolio
+   * data screen the sample was first reached from. Leaving only the sample
+   * behind would make it the thing their first real transaction lands in —
+   * mixing invented cost bases with their own money in the one portfolio they
+   * have, which is exactly what a separate sample exists to prevent.
    */
-  it("finishes instead of offering alerts on holdings nobody owns", () => {
-    const body = bodyOf("seedExample");
-    expect(body).toContain("finish()");
-    expect(body, "an alert armed against the example would be about assets nobody holds")
-      .not.toContain('setStep("alerts")');
+  it("makes the person's own portfolio too, and selects it", () => {
+    const body = bodyOf("loadSample");
+    expect((body.match(/createPortfolio/g) ?? []).length,
+      "one for theirs, one for the sample").toBe(2);
+    expect(body).toContain("setPortfolioId(mine.id)");
   });
 
-  /** A seed needs the network for its dated rates, so it can fail. */
-  it("shows the reason when seeding fails rather than carrying on", () => {
-    const body = bodyOf("seedExample");
+  it("treats an empty import as a failure, as a real file would", () => {
+    expect(bodyOf("loadSample")).toContain("report.imported === 0");
+  });
+
+  /**
+   * It must not walk on to the notifications step. The big-moves switch arms
+   * a rule resolved against whatever is held at each check; armed while the
+   * sample is the only thing with holdings, it would notify somebody about
+   * assets they do not own and nothing would say so.
+   */
+  it("finishes instead of offering alerts", () => {
+    const body = bodyOf("loadSample");
+    expect(body).toContain("finish()");
+    expect(body).not.toContain('setStep("alerts")');
+  });
+
+  it("shows the reason when it fails rather than carrying on", () => {
+    const body = bodyOf("loadSample");
     expect(body).toContain("setError");
     expect(body).toContain("catch");
-  });
-
-  it("says it is working, like every other step does", () => {
-    expect(bodyOf("seedExample")).toContain("setBusy");
+    expect(body).toContain("setBusy");
   });
 });
 

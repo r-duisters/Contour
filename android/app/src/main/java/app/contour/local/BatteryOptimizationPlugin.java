@@ -73,6 +73,19 @@ public class BatteryOptimizationPlugin extends Plugin {
         JSObject result = new JSObject();
         result.put("manufacturer", Build.MANUFACTURER == null ? "" : Build.MANUFACTURER);
         result.put("model", Build.MODEL == null ? "" : Build.MODEL);
+        // The API level and the build number, for a problem report. A report
+        // naming "Android 14" without the API level cannot answer the one
+        // compatibility question this app actually has open, and a report
+        // naming version 0.4.0 cannot say *which* 0.4.0 build it was.
+        result.put("release", Build.VERSION.RELEASE == null ? "" : Build.VERSION.RELEASE);
+        result.put("sdk", Build.VERSION.SDK_INT);
+        try {
+            android.content.pm.PackageInfo pkg = getContext().getPackageManager()
+                .getPackageInfo(getContext().getPackageName(), 0);
+            result.put("build", String.valueOf(pkg.versionCode));
+        } catch (Exception e) {
+            result.put("build", "");
+        }
         call.resolve(result);
     }
 
