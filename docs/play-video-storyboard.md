@@ -316,3 +316,40 @@ brief rule 1.1, and it does not relax for a still.
 3. **Prices are live.** Shoot every beat in one sitting or the figures will
    disagree between cuts.
 4. **The feature graphic is the poster frame** and does not exist yet.
+
+## The cut that exists
+
+Built 12 December 2026 with HyperFrames, from the 498031 emulator footage.
+The project is **`/home/roy/contour-play-trailer`** — outside this repository,
+because it holds ~45 MB of MP4 and the codebase should not. `index.html` is the
+whole composition; `cuts/` holds the seven trimmed beats and `footage/` the
+originals.
+
+**22.6 s, 1080×1920, 30 fps, silent.**
+
+| # | At | Beat | Caption |
+|---|---|---|---|
+| 1 | 0.00 | Splash, the mark on the app's ground | — |
+| 2 | 1.15 | Portfolio: total, all-time, the curve | Everything you own, in one place. |
+| 3 | 3.15 | Shares, cash and crypto in one list | ″ |
+| 4 | 6.15 | Offline, rows still priced, airplane glyph | Still works with no signal. |
+| 5 | 10.75 | Bring data in / take data out | Bring your data in. Take it out again. |
+| 6 | 14.75 | One holding's cost, basis, realised, fees | Every cost and fee. |
+| 7 | 17.75 | Values masked, percentages intact | Hide the amounts. |
+| 8 | 19.95 | End card: mark and the name | — |
+
+Three decisions worth keeping:
+
+- **The footage is never scaled.** A push-in on a screen recording resamples
+  the UI's text and softens it. Hard cuts only; the captions carry the rhythm.
+- **Every beat was re-cut to constant frame rate first.** `screenrecord` writes
+  VFR, and a browser seeking a VFR file lands on the nearest *preceding* frame —
+  which put the More sheet back on screen in the privacy beat, 1.3 s after it
+  had closed. The `cuts/` files are exact; `footage/` is not seekable.
+- **The captions sit inside TikTok's and Reels' bottom safe zone** and say so
+  with `data-layout-allow-safe-zone`. Clearing those zones would push the type
+  over the holdings. This is a Play listing, not a Short.
+
+**It has no sound.** There is no licensed track in the project and an unlicensed
+one on a store listing is not worth the risk. A bed can be dropped in as one
+`<audio>` element whenever a licence exists.
