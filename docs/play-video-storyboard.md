@@ -187,7 +187,7 @@ bottom-up `#0a0a0a` scrim. `BRAND.md` governs the type.
 | 1 | 0:00–0:01.5 | `b0-splash` | The mark on `#0a0a0a`, resolving straight into the portfolio. No cut between them — the app's own handoff is the transition. | — |
 | 2 | 0:01.5–0:06 | `b2-scroll` | Total, all-time gain, rising chart. Scroll until shares, crypto and cash are in one list. | *Everything you hold, in one list.* |
 | 3 | 0:06–0:10 | `b9-offline`, first half | Airplane glyph in the status bar. Cold start — the same splash as beat 1, now with the glyph above it. Every row draws with real values. | *In airplane mode.* |
-| 4 | 0:10–0:13.5 | `b9-offline`, second half | To the Ledger, one short scroll. The amber "Prices from … ago" line visible throughout. | *No account, no server. It's on the phone.* |
+| 4 | 0:10–0:13.5 | `b9-offline`, second half | To the Ledger, one short scroll. The "Prices from … ago" line visible throughout. | *No account, no server. It's on the phone.* |
 | 5 | 0:13.5–0:18 | `b10-import-export` | More → Portfolio data. Pick a Delta CSV, let the rows land in the Ledger. Then the export button, and the share sheet opening. | *Bring your history in. Take it out again.* |
 | 6 | 0:18–0:21 | `b4-asset` (reshoot) | Tap NVDA, let it draw, scroll through to the transaction rows and stop there. | *Down to every trade.* |
 | 7 | 0:21–0:23.5 | `b8-privacy` | Privacy mode on. Every value masks to `•••••`; every percentage stays; nothing moves. | *And a way to look at it in public.* |
@@ -249,7 +249,7 @@ the edit cuts into.
 |---|---|---|
 | `b0-splash` | Force-stop, then launch. Stop recording once the portfolio has drawn. | The mark, and the handoff into the portfolio with no black gap |
 | `b2-scroll` | Already shot and usable. Reshoot only for the sort-label fix. | Total, all-time gain, and shares + crypto + cash in one list |
-| `b9-offline` | Airplane mode on. Force-stop. Launch. Let the portfolio draw fully, then go to the Ledger and scroll once. | The airplane glyph for the whole clip; real values on every row; the amber "Prices from … ago" line |
+| `b9-offline` | Airplane mode on. Force-stop. Launch. Let the portfolio draw fully, then go to the Ledger and scroll once. | The airplane glyph for the whole clip; real values on every row; the "Prices from … ago" line |
 | `b10-import-export` | More → Portfolio data. Import a Delta CSV and let the rows land. Then tap an export and let the share sheet open. | The file picker, the rows arriving, the export button, the share sheet |
 | `b4-asset` | Tap NVDA from the portfolio. Let the page draw. Scroll all the way to the transaction rows and stop on them. | The cost tiles **and** the transaction rows — the previous take never reached them |
 | `b8-privacy` | More → Hide amounts. Close the sheet. Let the masked portfolio sit. | The masked portfolio, held for two seconds. Previous take gave it 0.4s |

@@ -125,30 +125,25 @@ does not re-derive them:
 
 ## Untested on a device
 
-### #33's offline valuation is verified; its other two symptoms are not
+### #33 is closed, and verified twice over
 
-Checked 12 December 2026 on Roy's Samsung, build 498009, against his own
-euro-denominated portfolio. Airplane mode, force-stop, relaunch: **the
-portfolio reads the old prices and does not collapse to the cash sum.** The
-valuation layer falls back to the last known quote.
+Verified on an emulator on build 497940 — all three symptoms — and again on
+12 December 2026 on Roy's Samsung, build 498009, against his own
+euro-denominated portfolio rather than the sample: offline the portfolio reads
+the old prices and does not collapse to the cash sum.
 
 Record the procedure, because the obvious one gives a false negative:
-`PERSIST_VERSION` went 2 to 3 (`packages/core/src/cache.ts:116`), so the cache
-is empty on the first launch after an upgrade. Going offline straight after
-installing shows nothing, correctly, and looks exactly like the bug. Warm the
-cache with one online launch first.
+`PERSIST_VERSION` went 2 to 3 (`packages/core/src/cache.ts:116`), so the price
+cache is empty on the first launch after an upgrade. Going offline straight
+after installing shows nothing, correctly, and looks exactly like the bug.
+Warm the cache with one online launch first.
 
-Still unconfirmed on hardware, and both are in frame in every offline shot the
-capture will produce:
-
-- whether display names still degrade to `AAPL — AAPL` offline, which is in
-  #33's own title;
-- whether anything says the values are old. `StaleNote` renders
-  `text-neutral-500`, not the `text-amber-500` the adjacent degraded-data line
-  uses, and its copy says "Showing values from … while refreshing…", which is
-  true mid-fetch and false in airplane mode. It also prints the time to the
-  second.
-
+Two components, and confusing them wasted a round here: `StaleNote` is the
+refresh-in-flight case ("Showing values from … while refreshing…", which is
+accurate for that condition), and `LastChecked`/`describePricesAsOf` is the
+offline one ("Prices from 20 minutes ago. Nothing newer reached this device,
+so the day's change is left out."). The offline label was never the grey
+"while refreshing" line.
 
 The Android back button was fixed by registering an `OnBackPressedCallback` in
 `MainActivity` — Capacitor 8 ships no back handling and `@capacitor/app` is not

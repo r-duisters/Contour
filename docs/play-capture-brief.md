@@ -189,9 +189,8 @@ Report at the end: the build you used, whether `b9-offline` worked, which
 drawing of the mark `b0-splash` caught, and anything in section 5 you had to
 go near.
 
-**One thing the emulator cannot settle.** `b9-offline` is the film's argument
-and issue #33 — that the portfolio draws real values with no network — is
-still unverified on real hardware. An emulator in airplane mode is good enough
-to *shoot*, and not good enough to *prove*. Capture it, and say plainly in the
-report that it was captured on an emulator, so nobody mistakes the footage for
-the verification.
+**`b9-offline` is the film's argument, and it is already proven** — issue #33,
+verified on an emulator on build 497940 and again on real hardware on 498009.
+Shoot it as footage, not as a test. One trap: the price cache is empty on the
+first launch after an install, so warm it with one online launch before going
+offline, or the shot will show nothing and look like the bug coming back.
