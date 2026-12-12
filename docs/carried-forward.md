@@ -318,10 +318,22 @@ bounded by the overnight gap.
 of that design, and the one Roy asked to keep in view rather than lose. What A
 did not touch:
 
-- `cached()` is binary — fresh or absent. `peek` respects expiry too, so
+- ~~`cached()` is binary — fresh or absent. `peek` respects expiry too, so
   nothing in the data layer can serve a *stale but usable* value. The piece is
   a read that returns `{value, at}` regardless of expiry, and lets the caller
-  judge the age the way the screen now does.
+  judge the age the way the screen now does.~~ **Done** (issue #33, `0110dd8`):
+  `stale(key, maxAgeMs)` returns `{value, at}`, each entry carries its write
+  time, and `STALE_WINDOW_MS` is seven days. `cached()` is untouched and still
+  refuses anything past its TTL, so nothing is served silently.
+
+  This entry was right about the shape and missed the harder half:
+  `attachCacheStore` **discarded every expired entry on hydrate**, on the
+  argument that "a cache that resurrects yesterday's prices would be worse
+  than an empty one". With a 30-second price TTL that is every relaunch, so
+  the stale read alone would have found nothing to read — the prices were
+  already gone before any caller could ask. Anyone doing the `chg:`/`daily:`
+  half below should expect the same: the retention policy and the read policy
+  are two decisions, and only the read one is obvious from the call sites.
 - `chg:` and `daily:` bucket the clock into the cache **key**
   (`chg:${symbol}:${range}:${Math.floor(Date.now() / 900_000)}`, and 300_000
   for the day stats). A bucketed key is a cliff rather than a max age: when the
