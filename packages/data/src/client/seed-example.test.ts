@@ -108,9 +108,10 @@ describe("seeding the example portfolio", () => {
   /** A rollback that itself fails must not hide the reason the seed failed. */
   it("reports the original failure even if the cleanup fails", async () => {
     const h = stubClient({ failOnRow: 2 });
-    (h.client as { deletePortfolio: () => Promise<void> }).deletePortfolio = async () => {
-      throw new Error("cleanup also failed");
-    };
+    (h.client as { deletePortfolio: (id: string) => Promise<void> }).deletePortfolio =
+      async (_id: string) => {
+        throw new Error("cleanup also failed");
+      };
     await expect(seedExamplePortfolio(h.client)).rejects.toThrow("the network went away");
   });
 });
