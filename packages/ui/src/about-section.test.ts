@@ -34,3 +34,26 @@ describe("the About section carries the source offer", () => {
     expect(src).toContain("APP_VERSION");
   });
 });
+
+describe("the About section offers a way to report a problem", () => {
+  const src = read("packages/ui/src/AboutSection.tsx");
+
+  it("builds the link from the shared function, not by hand", () => {
+    expect(src).toContain("reportProblemUrl");
+  });
+
+  /**
+   * Said on the screen, because the guarantee is worth nothing if the person
+   * cannot see it. The structural half is in `report-url.ts`, which has no
+   * parameter a holding could travel through.
+   */
+  it("tells the person what the link will and will not carry", () => {
+    expect(src).toContain("Nothing about your");
+    expect(src.toLowerCase()).toContain("until you press submit");
+  });
+
+  it("passes it no portfolio, because there is nothing to pass", () => {
+    expect(src).not.toMatch(/reportProblemUrl\([^)]*portfolio/i);
+    expect(src).not.toMatch(/reportProblemUrl\([^)]*valuation/i);
+  });
+});

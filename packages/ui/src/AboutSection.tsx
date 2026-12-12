@@ -1,6 +1,9 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { APP_VERSION } from "@/lib/version";
+import { reportProblemUrl, type ReportEnvironment } from "@/core/report-url";
+import { deviceMake } from "./device-notifications";
 
 /**
  * What the app is, who it owes, and under what terms.
@@ -30,6 +33,29 @@ import { APP_VERSION } from "@/lib/version";
  * Android download, and the device has no server to fetch it from.
  */
 export default function AboutSection({ extra }: { extra?: React.ReactNode }) {
+  /*
+   * What the report link carries. The version is known at build time; the
+   * rest has to be asked for, and is absent in a browser — `reportProblemUrl`
+   * simply omits what it is not given, so there is nothing to branch on here.
+   */
+  const [env, setEnv] = useState<ReportEnvironment>({ version: APP_VERSION });
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const make = await deviceMake();
+      if (cancelled || !make) return;
+      setEnv({
+        version: APP_VERSION,
+        model: make.model,
+        // The UA is the only place a WebView states its own version, and it
+        // is a fact about the browser rather than about the person.
+        platform: /Android [\d.]+/.exec(navigator.userAgent)?.[0],
+        webView: /Chrome\/([\d.]+)/.exec(navigator.userAgent)?.[1],
+      });
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
   return (
     <section>
       <h2 className="text-sm font-semibold uppercase tracking-wide text-neutral-400 mb-3">
@@ -68,6 +94,19 @@ export default function AboutSection({ extra }: { extra?: React.ReactNode }) {
           </dd>
         </div>
       </dl>
+
+      <a
+        href={reportProblemUrl(env)}
+        target="_blank"
+        rel="noreferrer noopener"
+        className="block rounded-xl border border-neutral-800 px-4 py-3 mb-4 transition-colors hover:border-neutral-700"
+      >
+        <span className="block text-sm">Report a problem</span>
+        <span className="block text-xs text-neutral-500 mt-0.5">
+          Opens an issue with the version and this phone filled in. Nothing about your
+          portfolio is included, and nothing is sent until you press submit.
+        </span>
+      </a>
 
       {extra}
 
