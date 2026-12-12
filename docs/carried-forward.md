@@ -155,6 +155,45 @@ reasoning for each rather than repeating it here:
 | `fetchPricesSafe` / `fetchDailyStats` cache by the exact set asked for, so any two overlapping callers share nothing | The per-pair fix needs negative caching, and a negative must not be written when the network was refused (issue #23) or a blocked network poisons 30 s of "absent" for every pair |
 | Device startup: the database open and the synchronous cache hydrate both gate the splash | Unmeasured on hardware. The entry above applies — measure before fixing |
 
+**The chart omits a holding it has no history for, and says nothing
+(2026-12-12).** One half is fixed, one half is open.
+
+Roy reported a total of 250,600 under a chart whose whole band sat at
+141,001-142,001 — about 44% of the portfolio missing from the line. The cause
+is general: `portfolioValueSeries` adds nothing for a symbol it has no close
+for (`if (px !== undefined)`), so a holding whose history does not arrive is
+valued at zero at every point while the total above, priced from quotes, still
+counts it. There are three ways in.
+
+- **Fixed: an exchange that has not opened today.** At an intraday range the
+  equity call is `history(symbol, "1d", <intraday interval>)`, and a shut
+  market answers with no bars. The seeding that exists for exactly this seeded
+  from `bars[0]`, so an empty array had nothing to seed from. Overnight in
+  Europe, with coins trading around the clock, the line was the crypto alone.
+  Now seeded flat at the last close from `fetchEquityPricesUsd` — the same
+  function `valuation` prices the total with, so the two agree by construction.
+- **Open: a provider with no `history` method at all.** `TwelveDataSource` and
+  `AlphaVantageSource` implement `quotes` and not `history`, and `series` asks
+  `source.history ? … : []`. On those providers *every* share and ETF is
+  absent from the line at *every* range, permanently. Reproduced in a test
+  (since removed rather than committed red): one coin at 100 plus ten shares
+  at 200 draws a line ending at 100 against a total of 2,100. The intraday fix
+  does not answer this one and should not — flat-lining a year at today's
+  price would be inventing history. Either give the two providers a real
+  `history` (both have time-series endpoints), or fall back to Yahoo's, which
+  needs no key.
+- **Open: a request that simply fails.** `Promise.allSettled` drops a rejected
+  per-symbol history, and a non-USD listing whose ECB rate fetch fails has
+  every row mapped to null by `rateOn`. Both end as a silently shorter line.
+
+**What the open halves share is the silence**, and that is the part worth
+building: when a held symbol contributed no history, the series should say so
+and the screen should name it under the chart, the way a holding with no price
+already reports `price: null` and says so in its row. Roy's preference,
+2026-12-12: draw the line with a note naming what is missing, rather than
+refusing to draw it — a short line still shows the shape of what is there,
+provided it is not pretending to be the whole thing.
+
 **The row figures and the launch warm are done (2026-12-12).** Roy reported
 both from the device: coming back from an asset page blanked every row's
 profit-and-loss figure, and the portfolio spent its first second filling in.

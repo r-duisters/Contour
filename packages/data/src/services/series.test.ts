@@ -648,3 +648,76 @@ describe("changing the chart period", () => {
     expect(calls.n).toBeGreaterThan(afterYear);
   });
 });
+
+describe("the line has to end on the figure printed above it", () => {
+  /**
+   * `BRAND.md`'s rule, and the one a person checks without being asked: the
+   * line ends where the figure printed above it sits.
+   *
+   * It is broken by a holding that produces no price history, because
+   * `portfolioValueSeries` adds nothing for a symbol it has no close for —
+   * `if (px !== undefined)` — at every point, for the whole window. The total
+   * above, which prices from quotes, still counts it. The case below is the
+   * one reported from a phone; the other way in (a provider with no `history`
+   * method at all) is a verified bug in `docs/carried-forward.md`, and its
+   * answer is not this one — flat-lining a year would be inventing history
+   * rather than reporting a closed session.
+   */
+  function mixed(provider: string) {
+    return MemoryStore({
+      settings: { displayCurrency: "USD", equityProvider: provider, equityApiKey: "k" },
+      portfolios: [{
+        id: "p1",
+        name: "Main",
+        transactions: [
+          tx({ time: Date.parse("2020-01-01T00:00:00Z") }),
+          tx({
+            symbol: "AAPL", assetType: "equity", quantity: 10, price: 150,
+            time: Date.parse("2020-01-01T00:00:00Z"),
+          }),
+        ],
+      }],
+    });
+  }
+
+  const mixedNet = () => FakeNet({
+    "api.binance.com/api/v3/klines": binanceKlines(() => FLAT),
+    "api.twelvedata.com/quote": { AAPL: { close: "200", currency: "USD", previous_close: "190" } },
+  });
+
+  /**
+   * The same hole, reached on Yahoo — which does have `history` — by asking
+   * for an intraday window while the exchange is shut.
+   *
+   * At `1d` the equity call is `history(symbol, "1d", <intraday interval>)`,
+   * and a market that has not opened today answers with no bars at all. The
+   * seeding below the fetch exists for exactly this case, but it seeds from
+   * `bars[0]` — so an empty array has nothing to seed *from* and the holding
+   * contributes zero at every point. Overnight in Europe, with coins trading
+   * around the clock, the line is the crypto alone while the figure above it
+   * counts the shares at their last close.
+   */
+  it("holds a closed market's shares at their last close, not at nothing", async () => {
+    const store = mixed("yahoo");
+    const net = FakeNet({
+      "api.binance.com/api/v3/klines": binanceKlines(() => FLAT),
+      // Yahoo's answer for a market that has not opened: no bars in the
+      // session, and the last close in `meta`. Both the history call and the
+      // quote call read this one response, which is why the fix can price the
+      // seed from the same place the total does.
+      "query1.finance.yahoo.com/v8/finance/chart/AAPL": {
+        chart: {
+          result: [{
+            meta: { regularMarketPrice: 200, chartPreviousClose: 190, currency: "USD" },
+            timestamp: [],
+            indicators: { quote: [{ close: [] }] },
+          }],
+        },
+      },
+    });
+    const out = await series(store, net, "p1", "1d");
+    const last = out.series[out.series.length - 1]!.value;
+    expect(last).toBeCloseTo(2100, 6);
+  });
+
+});

@@ -17,7 +17,7 @@ import { fetchKlines, fetchKlinesRange, fetchDailyStats } from "../sources/binan
 import { makeEquitySource } from "../sources/equity";
 import { fetchEcbRates } from "../sources/fx";
 import { getPortfolio } from "./portfolios";
-import { displayContext, ledgerRates } from "./pricing";
+import { displayContext, fetchEquityPricesUsd, ledgerRates } from "./pricing";
 import { currentCashRates } from "./valuation";
 import type { DisplayCurrency } from "@/core/currencies";
 
@@ -254,7 +254,30 @@ async function computeSeries(
   // Intraday: a market that is closed has no bars for the early part of the
   // window. Without a seed those holdings read as worthless until the open,
   // which would show up as a huge fake gain over the day.
+  //
+  // A market that has not opened *at all* today answers with no bars, and the
+  // seeding below seeds from `bars[0]` — so there was nothing to seed from and
+  // the holding contributed zero at every point of the window. Overnight in
+  // Europe, with coins trading around the clock, that drew the crypto alone
+  // under a total that counted the shares: reported from the device on
+  // 2026-12-12 as a line 44% below the figure above it.
+  //
+  // The price comes from `fetchEquityPricesUsd`, which is what `valuation`
+  // prices the total with. Same source, same ECB conversion, so the line ends
+  // on the figure above it by construction rather than by coincidence — and
+  // holding a shut market flat at its last close is not invented history: the
+  // price genuinely did not move while the exchange was closed.
   if (barMs !== DAY_MS) {
+    const shut = [...equitySymbols].filter((s) => (candles[s]?.length ?? 0) === 0);
+    if (shut.length > 0) {
+      const lastClose = await fetchEquityPricesUsd(net, shut, equityProvider, equityApiKey);
+      const slot = Math.floor(windowFrom / barMs) * barMs;
+      for (const s of shut) {
+        const px = lastClose[s]?.price;
+        if (px === undefined) continue;
+        candles[s] = [{ t: slot, o: px, h: px, l: px, c: px, v: 0 }];
+      }
+    }
     for (const bars of Object.values(candles)) {
       const first = bars[0];
       if (first && first.t > windowFrom) {
