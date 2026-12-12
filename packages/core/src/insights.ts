@@ -281,8 +281,19 @@ export function allocation(
  * What each holding has paid out, largest first, with unattributed income
  * (bank interest) last under a null symbol.
  *
- * Amounts are already in the display currency: an income row's `quantity` is
- * the amount and `toDisplayTxs` has converted it, so nothing is re-priced here.
+ * **Amounts are NOT in the display currency, and this is a known bug.** The
+ * sentence that used to stand here said `toDisplayTxs` had converted an income
+ * row's `quantity`. It has not: `display-tx.ts` copies `quantity` through
+ * untouched, which is right for a share count and wrong for money. So a EUR
+ * 14.85 dividend is summed as 14.85 and drawn with whatever symbol the display
+ * currency uses — "$14.85" in dollars. `ledger.ts` states the position
+ * correctly; this file asserted the opposite.
+ *
+ * Not fixed here because the fix is not local. A cash row's `quantity` is in
+ * *its own* currency (`symbol` names it), so converting needs that currency's
+ * dated rate, not the USD rate `toDisplayTxs` already carries. Doing it
+ * carelessly in `display-tx.ts` is how a EUR 2,500 purchase once read EUR
+ * 2,661.76. See `docs/carried-forward.md`.
  *
  * This is the only reader of `sourceSymbol` inside the app. Attribution was
  * the whole argument for `income` being a side of its own rather than plain

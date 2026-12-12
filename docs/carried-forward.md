@@ -1,6 +1,26 @@
 # Carried forward
 
-> **The figures in this document are illustrative.** It described a repair to a
+> **An income row's amount is drawn with the display currency's symbol but not
+converted.** Found by review 2026-12-12, verified, pre-existing and already
+shipped in 0.4.0. `incomeBySource` (`packages/core/src/insights.ts`) sums
+`t.quantity`, and `toDisplayTxs` (`display-tx.ts`) copies `quantity` through
+untouched — correct for a share count, wrong for money. The sample portfolio
+has a EUR 20 Shell dividend, so Insights → "What your holdings paid you" shows
+it as "$20" for anyone whose display currency is dollars. The comment in
+`insights.ts` claimed the opposite and has been corrected to describe the bug;
+`ledger.ts` had it right all along.
+
+**Why it is not a one-liner.** A cash row's `quantity` is denominated in its
+own currency — `symbol` names it, `nativePrice` is 1 — so converting needs
+*that* currency's rate on the row's date, not the USD→display rate
+`toDisplayTxs` already computes for `price`. The likely shape is for
+`toDisplayTxs` to convert `quantity` only for cash rows, using a rate looked
+up from `symbol` rather than from USD, which means it needs a rate table it is
+not currently given. `display-tx.ts` is where a EUR 2,500 purchase once read
+EUR 2,661.76, so this wants a test with two non-USD currencies and a dated
+rate before any edit.
+
+**The figures in this document are illustrative.** It described a repair to a
 > real ledger, and the amounts, quantities and ticker have been replaced with
 > invented ones that preserve the arithmetic the argument depends on. The
 > reasoning is unchanged; the numbers are not anybody's positions.
