@@ -445,3 +445,26 @@ actually reads is unscaled and pixel-crisp.
 
 **The end card dips rather than blurs.** It is a different kind of surface and
 should arrive clean.
+
+### The captions are boxes, not text on a wash
+
+The captions used to be white type on a 760 px gradient scrim. It was the
+half-measure: holdings rows, and their green and red figures, read straight
+through the letters. They now sit in a panel, and two things about it were not
+obvious.
+
+**A near-black panel on a near-black app is not a panel.** The first attempt
+used `rgba(10,10,10,0.93)` — the app's own ground — so only the hairline said
+anything was there. The surface is now `rgba(26,26,26,0.97)`, plainly lighter
+than the app behind it, and it reads as a sheet laid over the screen rather
+than a hole cut in it.
+
+**The width is fixed at 896 px, not hugged to the text.** An inline box that
+hugs its content gives five captions five different widths, and they jump
+about as the film runs. One fixed width makes them one object appearing five
+times.
+
+The panel also sits lower than the old caption line — `bottom: 210px`, just
+above the tab bar. That was not only composition: at the old height the box
+covered **Cost basis $988.00** and **Realised $698.30** on the asset beat,
+which is the one beat whose caption promises exactly those figures.
