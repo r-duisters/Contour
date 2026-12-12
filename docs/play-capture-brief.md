@@ -187,6 +187,34 @@ Also worth knowing:
   panel the first takes used — roughly one row where there were four. Scroll
   further than feels necessary.
 
+## 4b. The 498031 set, and the two frames that must be reshot
+
+The 12 December retakes fixed everything the first pass missed: `b9-offline`
+now holds seven rows with five of them priced under a constant airplane glyph,
+`b8-privacy` ends on the clean masked list with the sheet closed, and the
+Ledger still carries `EUR · Income $21.71 / fee $3.26` — #35 in frame.
+
+**But the whole set was shot on build 498031, which carries the euro-cash
+regression.** Any frame showing a cash row's *native quantity* reads
+`EUR · 5,016.7435` where it should read `EUR · 5,017`. Build 498109 fixes it.
+
+Reshoot on 498109, and only these:
+
+| Deliverable | Why |
+|---|---|
+| `01-portfolio.png` | The Euro cash row is in frame, and this still is first in Play's search results |
+| the offline holdings still | Same row, same problem |
+| `b2-scroll` | Same row, in the clip the film opens on |
+| `b9-offline` | Same row, in the beat that carries the argument |
+
+Everything else stands. Privacy mode masks the quantity, and the Ledger,
+Insights, Markets, settings and asset shots never show it. The total moves by
+about $0.28, which is inside the price drift between any two sessions anyway.
+
+**`Share canceled` is Android's string, not ours** — it appears at the foot of
+`b10-export` after the share sheet is dismissed. Nothing to fix; end the beat
+on the three export options, before the share sheet opens.
+
 ## 5. Do not shoot
 
 - **Any real portfolio.** See 1.1.
