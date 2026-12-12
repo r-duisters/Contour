@@ -25,6 +25,7 @@ import dynamic from "next/dynamic";
 import RangePicker from "@/components/RangePicker";
 import { usePrivacy } from "@/components/usePrivacy";
 import { useCachedValuation } from "@/components/useCachedValuation";
+import { usePortfolioSelection } from "@/components/useCachedValuation";
 import { useCachedSeries } from "@/components/useCachedSeries";
 import { useCachedChanges } from "@/components/useCachedChanges";
 import { pruneRememberedPortfolio } from "@/lib/valuation-cache";
@@ -97,7 +98,9 @@ export default function PortfolioScreen() {
   const client = useDataClient();
   const assetHref = useAssetHref();
   const [portfolios, setPortfolios] = useState<PortfolioRow[]>([]);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Shared with Insights, the ledger and Portfolio data, and persisted, so a
+  // tab change does not revert it. Issue #27.
+  const { selectedId, settle, select } = usePortfolioSelection();
   const [transactions, setTransactions] = useState<Tx[]>([]);
   const [valuation, setValuation] = useState<Valuation | null>(null);
   // Whether the valuation request has settled. The chart and the per-row
@@ -136,8 +139,8 @@ export default function PortfolioScreen() {
     // falling back to its cache cannot tell from "not yet".
     pruneRememberedPortfolio(localStorage, rows.map((p) => p.id), KEYS.lastPortfolio);
     setPortfolios(rows);
-    setSelectedId((cur) => cur ?? rows[0]?.id ?? null);
-  }, [client]);
+    settle(rows.map((p) => p.id));
+  }, [client, settle]);
   useEffect(() => { loadPortfolios(); }, [loadPortfolios]);
 
   // Opening the app should show last night's numbers instantly, then correct
@@ -365,7 +368,7 @@ export default function PortfolioScreen() {
             aria-label="Portfolio"
             className="bg-neutral-900 border border-neutral-800 rounded-full px-3 py-1 text-xs text-neutral-400"
             value={selectedId ?? ""}
-            onChange={(e) => setSelectedId(e.target.value || null)}
+            onChange={(e) => { if (e.target.value) select(e.target.value); }}
           >
             {portfolios.map((p) => (
               <option key={p.id} value={p.id}>{p.name}</option>

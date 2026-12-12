@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { pickPortfolio } from "@/core/portfolio-selection";
+import { KEYS, readKey } from "@/lib/storage-keys";
 import PullToRefresh from "../PullToRefresh";
 import { useRefreshGesture } from "../useRefreshGesture";
 import { useRefreshOnForeground } from "../useRefreshOnForeground";
@@ -90,7 +92,10 @@ export default function InsightsScreen() {
 
   useEffect(() => {
     client.listPortfolios()
-      .then((rows) => setPortfolioId(rows[0]?.id ?? null))
+      // The portfolio the person chose, not whichever came back first. This
+      // read `rows[0]` and so reported zero positions while the portfolio tab
+      // showed a full ledger. Issue #27.
+      .then((rows) => setPortfolioId(pickPortfolio(readKey(KEYS.lastPortfolio), rows.map((p) => p.id))))
       .catch(() => {});
   }, [client]);
 

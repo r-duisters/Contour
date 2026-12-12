@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { usePortfolioSelection } from "@/components/useCachedValuation";
 import { AlertTriangle, Download, FlaskConical, Plus, Trash2 } from "lucide-react";
 import { useDataClient } from "@/data/client/context";
 import { useSaveFile } from "./save-file";
@@ -93,7 +94,11 @@ export default function PortfolioManager() {
   const client = useDataClient();
   const saveFile = useSaveFile();
   const [portfolios, setPortfolios] = useState<PortfolioRow[]>([]);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // The same selection the portfolio tab, Insights and the ledger use. This
+  // screen had a second, independent one: it read `My portfolio (0)` while the
+  // portfolio tab read `Sample portfolio`, and changing it here changed
+  // nothing anywhere else. Issue #27.
+  const { selectedId, settle, select } = usePortfolioSelection();
   const [newName, setNewName] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   /** A previewed import waiting on a decision: the file, and what it found. */
@@ -107,7 +112,7 @@ export default function PortfolioManager() {
     const rows = await client.listPortfolios().catch(() => null);
     if (!rows) return;
     setPortfolios(rows);
-    setSelectedId((cur) => cur ?? rows[0]?.id ?? null);
+    settle(rows.map((p) => p.id));
   }, [client]);
   useEffect(() => { load(); }, [load]);
 
@@ -117,7 +122,7 @@ export default function PortfolioManager() {
       const created = await client.createPortfolio(newName.trim());
       setNewName("");
       await load();
-      setSelectedId(created.id);
+      select(created.id);
       setMsg(`Created "${created.name}".`);
     } catch (e) {
       // Same shape as the import and restore branches below. Without it a
@@ -152,7 +157,7 @@ export default function PortfolioManager() {
         requireRates: true,
       });
       await load();
-      setSelectedId(target.id);
+      select(target.id);
       const held = (await client.getPortfolio(target.id).catch(() => null))?.transactions.length ?? 0;
       setMsg(
         report.imported > 0
@@ -170,7 +175,14 @@ export default function PortfolioManager() {
 
   async function deletePortfolio() {
     if (!selectedId) return;
-    if (!window.confirm("Delete this portfolio and all its transactions?")) return;
+    // Named, because the selector that chose it has usually scrolled off
+    // screen by the time this appears, and "this portfolio" is not something
+    // you can check. Reported alongside issue #27.
+    const target = portfolios.find((p) => p.id === selectedId);
+    const what = target
+      ? `Delete "${target.name}" and all ${target.transactionCount} of its transactions?`
+      : "Delete this portfolio and all its transactions?";
+    if (!window.confirm(what)) return;
     try {
       await client.deletePortfolio(selectedId);
       // The record is gone; what the browser remembers about it must go too.
@@ -178,7 +190,7 @@ export default function PortfolioManager() {
       // valuation, and the fetch that would correct them answers "not found",
       // which those screens read as "not yet" and fall back to the cache for.
       forgetPortfolio(localStorage, selectedId, KEYS.lastPortfolio);
-      setSelectedId(null);
+      // Nothing to select until the reload says what is left.
       await load();
       setMsg("Portfolio deleted.");
     } catch (e) {
@@ -282,7 +294,7 @@ export default function PortfolioManager() {
       const d = await client.restoreBackup(backup);
       setMsg(`Restored ${d.restored} transactions into "${d.name}".`);
       await load();
-      setSelectedId(d.id);
+      select(d.id);
     } catch (e) {
       setMsg(`Restore failed: ${(e as Error).message}`);
     }
@@ -313,7 +325,7 @@ export default function PortfolioManager() {
           <select
             className={`mt-1 ${field()}`}
             value={selectedId ?? ""}
-            onChange={(e) => setSelectedId(e.target.value || null)}
+            onChange={(e) => { if (e.target.value) select(e.target.value); }}
           >
             {portfolios.map((p) => (
               <option key={p.id} value={p.id}>{p.name} ({p.transactionCount})</option>

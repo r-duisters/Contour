@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Valuation as ServiceValuation } from "@/data/services/valuation";
 import { readCachedValuation, writeCachedValuation } from "@/core/valuation-cache";
+import { pickPortfolio } from "@/core/portfolio-selection";
 import { KEYS, readKey } from "@/lib/storage-keys";
 
 /**
@@ -69,4 +70,46 @@ export function useLastPortfolio(): string | null {
   const [id, setId] = useState<string | null>(null);
   useEffect(() => { setId(readKey(KEYS.lastPortfolio)); }, []);
   return id;
+}
+
+/**
+ * The portfolio selection, shared by every screen that shows one.
+ *
+ * `useLastPortfolio` above reads the remembered id and stops there, which left
+ * each screen to decide what to do with it — and three of them decided
+ * differently. Issue #27: the portfolio tab's switcher kept its choice in
+ * component state, so a tab change reverted it; Insights and the Portfolio
+ * data screen each took whichever portfolio the list returned first. With one
+ * portfolio those agree. With a sample portfolio alongside somebody's own they
+ * do not, and the app showed $31,240 of holdings on one tab while Insights
+ * reported zero positions.
+ *
+ * `select` writes the choice down, which is what makes it survive navigation:
+ * a screen is unmounted when its tab goes away, so the only selection that can
+ * outlive that is one in storage. `settle` is for the moment a screen learns
+ * which portfolios exist — the rule itself is `pickPortfolio`, in core, where
+ * it can be tested without React.
+ */
+export function usePortfolioSelection(): {
+  selectedId: string | null;
+  settle: (ids: readonly string[]) => string | null;
+  select: (id: string) => void;
+} {
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  const select = useCallback((id: string) => {
+    setSelectedId(id);
+    try { localStorage.setItem(KEYS.lastPortfolio, id); } catch { /* blocked storage */ }
+  }, []);
+
+  // Reads storage at call time rather than from state: a screen calls this in
+  // the same breath as the list arriving, which can be before an effect that
+  // loaded the remembered id has run.
+  const settle = useCallback((ids: readonly string[]) => {
+    const chosen = pickPortfolio(readKey(KEYS.lastPortfolio), ids);
+    setSelectedId(chosen);
+    return chosen;
+  }, []);
+
+  return { selectedId, settle, select };
 }

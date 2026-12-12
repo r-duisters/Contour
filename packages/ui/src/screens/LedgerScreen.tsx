@@ -15,6 +15,8 @@ import { annotateLedger, type TxSide } from "@/lib/portfolio";
 import type { DisplayCurrency } from "@/lib/currencies";
 import { money, quantity, setDisplayCurrency } from "@/lib/display";
 import { useCachedValuation, useLastPortfolio } from "@/components/useCachedValuation";
+import { pickPortfolio } from "@/core/portfolio-selection";
+import { KEYS, readKey } from "@/lib/storage-keys";
 import StaleNote from "@/components/StaleNote";
 import { usePrivacy } from "@/components/usePrivacy";
 import Button from "@/components/Button";
@@ -109,7 +111,12 @@ export default function LedgerScreen() {
     let cancelled = false;
     (async () => {
       const list = await client.listPortfolios().catch(() => null);
-      const id: string | undefined = list?.[0]?.id;
+      // The chosen portfolio, not the first. Reading `list[0]` is why the
+      // ledger showed COST BASIS $0.00 beside a portfolio holding $31,240.
+      // Issue #27.
+      const id = list
+        ? pickPortfolio(readKey(KEYS.lastPortfolio), list.map((p) => p.id)) ?? undefined
+        : undefined;
       if (!id || cancelled) return;
       setPortfolioId(id);
       // Both in flight at once, each falling back on its own: the accounting
