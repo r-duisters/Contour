@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  ARM_THRESHOLD, AT_REST, INDICATOR_HEIGHT, MAX_PULL, nextPull, resist,
+  ARM_THRESHOLD, AT_REST, INDICATOR_HEIGHT, MAX_PULL, nextPull,
+  ownsGesture, resist,
   type PullState,
 } from "./pull-to-refresh";
 
@@ -110,5 +111,63 @@ describe("while a refresh is running", () => {
   it("cannot be pulled while springing home either", () => {
     const settling = nextPull(refreshing, { type: "settled" });
     expect(nextPull(settling, { type: "start", y: 0, scrollTop: 0 })).toEqual(settling);
+  });
+});
+
+describe("owning the drag", () => {
+  /**
+   * The question this answers is "may the page scroll?", and getting it wrong
+   * is how the gesture stops the whole screen working.
+   *
+   * `PullToRefresh` must call `preventDefault` on `touchmove` while it owns
+   * the drag, or the page scrolls underneath the finger. It used to decide
+   * that from the offset alone — and the offset is held at `INDICATOR_HEIGHT`
+   * through the whole refresh, with no finger down. So every touch during a
+   * refresh was cancelled, and because `start` is refused while busy, nothing
+   * could clear it: a refresh that never settled left the screen unscrollable
+   * until it remounted. Roy reported exactly that.
+   *
+   * An offset is where the content is drawn. It is not a claim on the next
+   * gesture, and only `startY` can make that claim.
+   */
+  it("owns the drag only while a finger is actually down", () => {
+    const pulling = nextPull({ phase: "idle", offset: 0, startY: 500 }, { type: "move", y: 540 });
+    expect(pulling.offset).toBeGreaterThan(0);
+    expect(ownsGesture(pulling)).toBe(true);
+  });
+
+  it("does not own it at rest", () => {
+    expect(ownsGesture(AT_REST)).toBe(false);
+  });
+
+  /** The regression: content held down, no finger, page must still scroll. */
+  it("does not own it while a refresh is running", () => {
+    const refreshing = nextPull(
+      { phase: "armed", offset: ARM_THRESHOLD, startY: 500 },
+      { type: "release" },
+    );
+    expect(refreshing.phase).toBe("refreshing");
+    expect(refreshing.offset).toBe(INDICATOR_HEIGHT);
+    expect(refreshing.startY).toBeNull();
+    expect(ownsGesture(refreshing), "a held indicator must not cancel the page's scroll")
+      .toBe(false);
+  });
+
+  it("does not own it while springing home", () => {
+    const settling = nextPull(
+      { phase: "refreshing", offset: INDICATOR_HEIGHT, startY: null },
+      { type: "settled" },
+    );
+    expect(ownsGesture(settling)).toBe(false);
+  });
+
+  /**
+   * A finger is down but the drag is upward, so the content has not moved:
+   * that is a scroll, and it belongs to the page.
+   */
+  it("does not own an upward drag", () => {
+    const up = nextPull({ phase: "idle", offset: 0, startY: 500 }, { type: "move", y: 460 });
+    expect(up.offset).toBe(0);
+    expect(ownsGesture(up)).toBe(false);
   });
 });

@@ -71,6 +71,27 @@ export function resist(raw: number, max: number = MAX_PULL): number {
   return max * (1 - Math.exp(-raw / max));
 }
 
+/**
+ * Whether the gesture owns the drag, and so must cancel the page's scroll.
+ *
+ * `PullToRefresh` calls `preventDefault` on `touchmove` exactly when this is
+ * true. Both halves are load bearing:
+ *
+ * - **A finger must be down.** `offset` is where the content is *drawn*, and
+ *   it is held at `INDICATOR_HEIGHT` for the whole refresh with nothing
+ *   touching the screen. Deciding from the offset alone cancelled every touch
+ *   during a refresh — and since `start` is refused while busy, nothing could
+ *   clear it, so a refresh that never settled left the screen unscrollable
+ *   until it remounted. Reported from the device; an offset is not a claim on
+ *   the next gesture, and only `startY` can make that claim.
+ * - **The content must have moved.** With a finger down but the drag going
+ *   upward the offset is 0, and that gesture is a scroll which belongs to the
+ *   page.
+ */
+export function ownsGesture(state: PullState): boolean {
+  return state.startY !== null && state.offset > 0;
+}
+
 /** True while a refresh, or the animation after it, owns the screen. */
 function busy(phase: PullPhase): boolean {
   return phase === "refreshing" || phase === "settling";

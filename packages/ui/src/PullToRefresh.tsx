@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  ARM_THRESHOLD, AT_REST, INDICATOR_HEIGHT, nextPull, type PullEvent, type PullState,
+  ARM_THRESHOLD, AT_REST, INDICATOR_HEIGHT, nextPull, ownsGesture,
+  type PullEvent, type PullState,
 } from "./pull-to-refresh";
 
 /**
@@ -80,8 +81,10 @@ export default function PullToRefresh({
       if (!touch) return;
       send({ type: "move", y: touch.clientY });
       // Only once the gesture owns the drag. Calling it unconditionally would
-      // cancel the page's own scrolling.
-      if (stateRef.current.offset > 0) e.preventDefault();
+      // cancel the page's own scrolling — and so did reading the offset alone,
+      // which stays at the indicator's height for the whole refresh with no
+      // finger down. See `ownsGesture`.
+      if (ownsGesture(stateRef.current)) e.preventDefault();
     };
     const onEnd = () => send({ type: "release" });
 
@@ -136,7 +139,10 @@ export default function PullToRefresh({
           springing ? "transition-transform duration-[260ms] ease-out" : ""
         }`}
         style={{ transform: `translateY(${state.offset}px)` }}
-        onTransitionEnd={() => send({ type: "home" })}
+        // This element's own transition, not a descendant's. `transitionend`
+        // bubbles, so any animated child finishing mid-spring would otherwise
+        // report the content home while it was still moving.
+        onTransitionEnd={(e) => { if (e.target === e.currentTarget) send({ type: "home" }); }}
       >
         {children}
       </div>
