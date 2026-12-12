@@ -2,6 +2,7 @@ package app.contour.local;
 
 import android.content.Context;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Build;
 import android.os.PowerManager;
 import android.provider.Settings;
@@ -35,10 +36,23 @@ import com.getcapacitor.annotation.CapacitorPlugin;
  * prompt, and it needs REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, which Google Play
  * prohibits outside a short list of categories — calling apps, safety apps,
  * task automation, peripheral companions. A price-alert tracker is on none of
- * them. So this opens ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS instead: the
- * same destination, no permission, one tap further away because the person has
- * to find Contour in a list. Reading the current state needs no permission
- * either, so the screen still knows whether to offer this at all.
+ * them. So this opens Settings instead: no permission, one tap further away.
+ * Reading the current state needs no permission either, so the screen still
+ * knows whether to offer this at all.
+ *
+ * **Which Settings page, and why not the obvious one.**
+ * ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS sounds right and is not: it is
+ * the *all apps* battery list, which on a clean phone opens on Android Auto,
+ * Android System WebView, Calendar, Camera, and leaves the person scrolling
+ * alphabetically for Contour. Worse, the guidance printed directly above the
+ * button says "Settings -> Apps -> Contour -> Battery", so the button landed
+ * somewhere other than where the instructions pointed (issue #30).
+ *
+ * ACTION_APPLICATION_DETAILS_SETTINGS with a `package:` URI opens Contour's own
+ * App info page, which carries an "App battery usage" row on it. Same number of
+ * taps as the list promised, none of the scrolling, no new permission, and it
+ * matches the written steps. The battery list stays as a fallback for an OEM
+ * Settings app that has removed the per-app page.
  */
 @CapacitorPlugin(name = "BatteryOptimization")
 public class BatteryOptimizationPlugin extends Plugin {
@@ -108,6 +122,17 @@ public class BatteryOptimizationPlugin extends Plugin {
             return;
         }
 
+        // Contour's own App info page, not the all-apps battery list. See the
+        // class comment: the list made the person hunt for this app among
+        // every app on the phone, and contradicted the steps shown above it.
+        Intent appInfo = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+            .setData(Uri.fromParts("package", getContext().getPackageName(), null));
+        if (appInfo.resolveActivity(getContext().getPackageManager()) != null) {
+            startActivityForResult(call, appInfo, "afterRequest");
+            return;
+        }
+        // A Settings app without a per-app page is not one this has met, but
+        // landing nowhere would be worse than landing in the list.
         startActivityForResult(
             call, new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS), "afterRequest");
     }

@@ -48,7 +48,7 @@ export const MORE_GROUPS: { title: string | null; items: MoreItem[] }[] = [
         hint: "Import, export, backups, portfolios" },
       // What makes "Skip" honest: the first-run flow stays findable.
       { href: "/setup", label: "Set up again", Icon: Wand2,
-        hint: "Currency, a new portfolio, import" },
+        hint: "Currency, a portfolio, import, notifications" },
     ],
   },
 ];
@@ -85,7 +85,7 @@ export const DEVICE_MORE_GROUPS: typeof MORE_GROUPS = [
         hint: "Import, export, backups, portfolios" },
       // What makes "Skip" honest: the first-run flow stays findable.
       { href: "/setup", label: "Set up again", Icon: Wand2,
-        hint: "Currency, a new portfolio, import" },
+        hint: "Currency, a portfolio, import, notifications" },
     ],
   },
 ];

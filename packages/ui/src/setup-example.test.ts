@@ -76,42 +76,54 @@ describe("the wizard offers the sample portfolio", () => {
   });
 });
 
-describe("the wizard says where this phone's battery setting is", () => {
-  it("asks the phone which make it is", () => {
-    expect(SRC).toContain("deviceMake");
+describe("the app says where this phone's battery setting is", () => {
+  const guide = readFileSync(
+    new URL("./BatteryGuidance.tsx", import.meta.url).pathname, "utf8");
+  const notifications = readFileSync(
+    new URL("./NotificationAccess.tsx", import.meta.url).pathname, "utf8");
+
+  it("looks the steps up rather than writing them into a screen", () => {
+    expect(guide).toContain("batteryGuidance");
+    expect(guide).toContain("BATTERY_GUIDANCE_GENERIC");
   });
 
-  it("looks the steps up rather than writing them into the screen", () => {
-    expect(SRC).toContain("batteryGuidance");
+  it("asks the phone which phone it is", () => {
+    expect(guide).toContain("deviceMake");
   });
 
   /**
-   * Only once Android has said the restriction applies, and only on a device.
-   * In a browser there is no battery setting to find, and before Android has
-   * answered it would be instructions for a problem the phone may not have.
+   * Issue #31: the steps rendered in the wizard and nowhere else. The only way
+   * back was More -> Set up again, whose subtitle mentions currency and
+   * importing rather than notifications — so the person whose alerts had gone
+   * quiet had no reason to go there, while Settings -> Notifications, where
+   * they would look, carried a generic line and nothing else.
    */
-  it("shows them only when Android has said the restriction applies", () => {
-    const i = SRC.indexOf("On {guidance.brand}");
-    expect(i).toBeGreaterThan(-1);
-    const guard = SRC.slice(SRC.lastIndexOf("{armed &&", i), i);
-    expect(guard).toContain("batteryExempt === false");
-    expect(guard).toContain("onDevice");
+  it("shows them in Settings too, not only in the wizard", () => {
+    expect(SRC, "the wizard").toContain("<BatteryGuidance />");
+    expect(notifications, "Settings -> Notifications").toContain("<BatteryGuidance />");
   });
 
-  /** The labels go stale. The screen has to say so, or it is making a promise. */
-  it("admits the menu names may not match", () => {
-    expect(SRC).toContain("Menu names move between Android versions");
+  it("shows them only when Android has said the restriction applies", () => {
+    expect(SRC).toContain("batteryExempt === false && onDevice && <BatteryGuidance />");
+    expect(notifications).toContain("granted && exempt === false");
+  });
+
+  /**
+   * The honesty the whole feature rests on: a confidently wrong path is worse
+   * than none, because somebody follows it, does not find the screen, and
+   * concludes the app is broken.
+   */
+  it("admits the menu names may not match, and that they are in English", () => {
+    expect(guide).toContain("may not match exactly");
+    expect(guide).toContain("in English here");
+  });
+
+  /** Numbered steps need to draw as numbered under Tailwind's preflight. */
+  it("draws the steps as an ordered list that shows its numbers", () => {
+    expect(guide).toContain("list-decimal");
   });
 });
 
-/**
- * Issue #28: an offline load must not look like a success.
- *
- * The emulator run found that loading the sample with no network stored every
- * euro row at a zero cost basis, reported success, and could not be repaired
- * — holding values are recomputed live, so the screen looked right while the
- * stored cost was wrong, and a second load skips rows already held.
- */
 describe("the sample load does not lie about an offline failure", () => {
   const wizard = SRC;
   const manager = readFileSync(

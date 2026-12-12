@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import BatteryGuidance from "@/components/BatteryGuidance";
 import Button from "./Button";
 import {
   isBatteryExempt,
@@ -116,18 +117,30 @@ export default function NotificationAccess() {
         the restriction there is nothing to fix.
       */}
       {granted && exempt === false && (
-        <div className="flex items-start gap-2 flex-wrap">
-          <p className="text-xs text-amber-500 flex-1 min-w-40">
-            Android is holding background checks back to save battery, so the half-hourly
-            check may be delayed for hours or skipped. Lifting it means finding Contour
-            in Android&rsquo;s own battery list.
-          </p>
-          <Button
-            variant="secondary"
-            onClick={() => void (async () => { setExempt(await requestBatteryExemption()); })()}
-          >
-            Open battery settings
-          </Button>
+        <div className="space-y-2">
+          <div className="flex items-start gap-2 flex-wrap">
+            <p className="text-xs text-amber-500 flex-1 min-w-40">
+              Android is holding background checks back to save battery, so the half-hourly
+              check may be delayed for hours or skipped. Lifting it means turning off
+              battery optimisation for Contour.
+            </p>
+            <Button
+              variant="secondary"
+              onClick={() => void (async () => { setExempt(await requestBatteryExemption()); })()}
+            >
+              Open battery settings
+            </Button>
+          </div>
+          {/*
+            The same steps the setup wizard shows, because this is where
+            somebody whose alerts have gone quiet comes looking. They used to
+            render only in the wizard, reachable afterwards solely through
+            More -> Set up again — a row whose subtitle mentions currency and
+            importing, not notifications. Issue #31. The guidance's own caveats
+            invite a return visit ("an update will reset it. Worth re-checking
+            if alerts stop"), so the return has to land somewhere useful.
+          */}
+          <BatteryGuidance />
         </div>
       )}
     </div>

@@ -8,7 +8,7 @@ import Button from "../Button";
 import MarkTile from "../MarkTile";
 import CurrencyField from "../CurrencyField";
 import TradingBackdrop from "../TradingBackdrop";
-import { BATTERY_GUIDANCE_GENERIC, batteryGuidance } from "@/core/battery-guidance";
+import BatteryGuidance from "@/components/BatteryGuidance";
 import { SAMPLE_PORTFOLIO_CSV, SAMPLE_PORTFOLIO_NAME } from "@/core/sample-portfolio";
 import ImportSources from "../ImportSources";
 import { field } from "../field";
@@ -84,17 +84,11 @@ export default function SetupScreen({ onDone }: { onDone: () => void }) {
    * has said which it is. One fallback rather than two: an unrecognised
    * manufacturer gets the same generic steps as a browser.
    */
-  const [guidance, setGuidance] = useState(BATTERY_GUIDANCE_GENERIC);
   useEffect(() => {
     let cancelled = false;
     void (async () => {
       const device = await isDevicePlatform();
       if (!cancelled) setOnDevice(device);
-      // Which phone this is, for the battery instructions below. Asked here
-      // rather than when the warning appears, so the text is ready the moment
-      // Android says the restriction applies.
-      const make = await deviceMake();
-      if (!cancelled && make) setGuidance(batteryGuidance(make.manufacturer));
     })();
     return () => { cancelled = true; };
   }, []);
@@ -401,28 +395,7 @@ export default function SetupScreen({ onDone }: { onDone: () => void }) {
                     none, because somebody follows it, does not find the
                     screen, and concludes the app is broken.
                   */}
-                  {armed && batteryExempt === false && onDevice && (
-                    <div className="rounded-xl border border-neutral-800 px-4 py-3">
-                      <p className="text-xs text-neutral-300">
-                        On {guidance.brand}, it is usually here:
-                      </p>
-                      <ol className="mt-2 space-y-1 list-decimal list-inside">
-                        {guidance.steps.map((s) => (
-                          <li key={s} className="text-xs text-neutral-500">
-                            {s}
-                          </li>
-                        ))}
-                      </ol>
-                      {guidance.caveat && (
-                        <p className="text-xs text-amber-500 mt-2">{guidance.caveat}</p>
-                      )}
-                      <p className="text-xs text-neutral-600 mt-2">
-                        Menu names move between Android versions, and are in English here
-                        whatever your phone is set to, so these may not match exactly.
-                        Opening the app always brings the checks up to date.
-                      </p>
-                    </div>
-                  )}
+                  {armed && batteryExempt === false && onDevice && <BatteryGuidance />}
 
                   {/*
                     The same fact, told truthfully on each build. On a phone the
