@@ -87,6 +87,34 @@ const config: CapacitorConfig = {
       // which is what both did before, since neither was set.
       smallIcon: "ic_stat_contour",
     },
+    /**
+     * The system bars, which Capacitor owns and we only configure.
+     *
+     * Capacitor 8 always registers its own `SystemBars` plugin, and that
+     * plugin is what decides whether the page's viewport is the screen or only
+     * the part of it with no bar over it. It reads the meta viewport on DOM
+     * ready, and with `viewport-fit=cover` present *and* a WebView at version
+     * 140 or newer it passes the real insets through to the page — which is
+     * what makes `env(safe-area-inset-*)` report anything, and what makes
+     * `50vh` half the screen rather than half the safe area. Below WebView 140
+     * it pads the WebView's parent instead and injects zeroes, because older
+     * WebViews report safe-area insets wrongly (crbug 40699457). See
+     * `docs/android-launch.md`.
+     *
+     * `style: "DARK"` means a dark *background*, so the bars get light icons.
+     * It is set here rather than in `MainActivity` because the plugin applies
+     * its own choice on load and again on every configuration change, so a
+     * window flag set in `onCreate` is overwritten within the same launch.
+     * Left to the default the style follows the system's night mode, and a
+     * phone in light mode drew dark icons over this app's near-black ground.
+     *
+     * `insetsHandling` is deliberately left at `css`. Setting `disable` would
+     * hand us the insets and also hand us the WebView-version problem the
+     * plugin exists to absorb.
+     */
+    SystemBars: {
+      style: "DARK",
+    },
     LocalNotifications: {
       /*
        * The mark, without its tile.

@@ -37,6 +37,30 @@ export const viewport: Viewport = {
   themeColor: "#0a0a0a",
   width: "device-width",
   initialScale: 1,
+  /**
+   * The viewport is the screen, not the part of it with no bar over it.
+   *
+   * Without this the page's initial containing block is the *safe area*: on an
+   * S24 the WebView reported `innerHeight` 697 against a 780px screen, and
+   * `env(safe-area-inset-*)` read zero at the same time — not a contradiction,
+   * but the same fact twice. The bars had already been taken off the viewport,
+   * so there was nothing left for CSS to report, and no way to recover the
+   * split from inside the page (`screenY` and `visualViewport.offsetTop` are
+   * both 0 in a WebView).
+   *
+   * The consequence was visible: the lock rests at
+   * `calc(50vh - LOCK_DISC_PX/2)` to meet the mark where Android's splash
+   * leaves it, and half of 697 is not half of 780, so the mark stepped on
+   * every launch. With `cover`, `50vh` is the screen's centre by construction
+   * — on every phone, in every navigation mode, in both orientations — and
+   * `env()` starts reporting the bars, which is what the `<body>` padding
+   * below needs in order to mean anything.
+   *
+   * `apps/web` deliberately does not set this. A browser manages its own
+   * chrome, and opting its pages into the display cutout would put content
+   * under a notch for nothing.
+   */
+  viewportFit: "cover",
 };
 
 export default function RootLayout({
