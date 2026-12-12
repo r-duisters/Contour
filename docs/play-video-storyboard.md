@@ -489,3 +489,58 @@ card's `Open source · AGPL-3.0` is the stronger version of the same promise.
 
 "No account needed" is not lost: the beat before it says the numbers never leave
 the phone, which cannot be true of something that has an account.
+
+## The second cut, and why the first one hopped
+
+The first cut held still and then jumped, and the reason was not the
+transitions. Measuring motion across the raw recordings - mean frame-to-frame
+difference at 2 Hz - showed **three of six beats sat on windows where nothing
+moved**:
+
+| Beat | Window cut | Where the motion actually was |
+|---|---|---|
+| offline | `b9-offline` 23.7 +4.9s | one second at 23-24, then four seconds frozen |
+| portfolio | `b2-scroll` 0.05 +2.3s | 1.5-7.0; the first second is still |
+| asset | `b4-asset` 13.1 +3.3s | the page is static there; it moves 24-41 |
+
+A still frame followed by a cut makes the cut do all the work, which is what
+reads as a hop. No transition fixes that, and the blur crossfade had been
+papering over it.
+
+**The offline beat is gone.** It was the worst of the three and it was also the
+weakest argument - a motionless list with a small aeroplane glyph, asking the
+viewer to notice an icon in order to get the point.
+
+### The splash was being thrown away
+
+`b0-splash` is 4.5s and contains the whole launch: home screen, black, the disc,
+its blue bloom, and **the portfolio arriving**. The first cut took 2.25-3.40 of
+it - the black and the first still disc - and then crossfaded to separate
+portfolio footage, inventing a transition the recording already had.
+
+The beat now runs from 2.95, holds the disc's own still frame for 1.4s, and
+plays through the bloom into the app. The hand-off from splash to portfolio is
+the app's, not the editor's.
+
+### One push, and only one
+
+The portfolio's last frame shows **NVIDIA Corporation $1,020.24**. The asset
+page opens on **Holding $1,020.24**. The push-in is aimed at that row and lands
+on that figure, so the move is a match rather than a flourish.
+
+It blurs 9px where a crossfade blurs 18, because the point of a push is that
+you can see where you are going. It is the only authored camera move in the
+film: the footage has none of its own, and a second one would make the first
+mean nothing.
+
+### The end card is round
+
+The app's splash - the frame this film opens on - draws a **round** disc. The
+end card drew a rounded square. Two shapes for one mark inside twenty seconds
+is the kind of thing only the person who made it fails to see.
+
+The card also now carries the claim and its proof on the same frame: *Your
+numbers never leave the phone.* above *Open source · AGPL-3.0*. That pairing is
+the whole argument - the claim is checkable, and the licence line is how.
+
+The film is **20.8s**, down from 24.8s, with more happening in it.
