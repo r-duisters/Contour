@@ -8,13 +8,16 @@ import Button from "../Button";
 import MarkTile from "../MarkTile";
 import CurrencyField from "../CurrencyField";
 import TradingBackdrop from "../TradingBackdrop";
+import { BATTERY_GUIDANCE_GENERIC, batteryGuidance } from "@/core/battery-guidance";
 import { seedExamplePortfolio } from "@/data/client/seed-example";
 import ImportSources from "../ImportSources";
 import { field } from "../field";
 import { importKindOf } from "../setup-steps";
 import Switch from "../Switch";
 import { DEFAULT_MOVE_THRESHOLD } from "../move-threshold";
-import { isBatteryExempt, isDevicePlatform, requestBatteryExemption, requestNotifications } from "../device-notifications";
+import {
+  deviceMake, isBatteryExempt, isDevicePlatform, requestBatteryExemption, requestNotifications,
+} from "../device-notifications";
 import type { FormatId } from "@/lib/import-formats";
 
 type Step = "currency" | "name" | "import" | "alerts";
@@ -76,11 +79,22 @@ export default function SetupScreen({ onDone }: { onDone: () => void }) {
    * the same tick as the render, hence the cancel flag: the step can be left
    * before the answer arrives.
    */
+  /**
+   * Where this phone hides the setting, or the generic path until the phone
+   * has said which it is. One fallback rather than two: an unrecognised
+   * manufacturer gets the same generic steps as a browser.
+   */
+  const [guidance, setGuidance] = useState(BATTERY_GUIDANCE_GENERIC);
   useEffect(() => {
     let cancelled = false;
     void (async () => {
       const device = await isDevicePlatform();
       if (!cancelled) setOnDevice(device);
+      // Which phone this is, for the battery instructions below. Asked here
+      // rather than when the warning appears, so the text is ready the moment
+      // Android says the restriction applies.
+      const make = await deviceMake();
+      if (!cancelled && make) setGuidance(batteryGuidance(make.manufacturer));
     })();
     return () => { cancelled = true; };
   }, []);
@@ -349,6 +363,40 @@ export default function SetupScreen({ onDone }: { onDone: () => void }) {
                       delay these by hours. The next screen is its own — allowing it lets
                       Contour check every half hour while it is shut.
                     </p>
+                  )}
+
+                  {/*
+                    The list Android opens is an API and works everywhere. On
+                    most manufacturers' phones the setting that actually
+                    decides whether a periodic job runs is a *different* one,
+                    under a name Android never uses — so say where to look.
+
+                    Phrased as somewhere to look, never as a promise: the
+                    labels move between OS versions and a firmware update can
+                    revert the setting. A confidently wrong path is worse than
+                    none, because somebody follows it, does not find the
+                    screen, and concludes the app is broken.
+                  */}
+                  {armed && batteryExempt === false && onDevice && (
+                    <div className="rounded-xl border border-neutral-800 px-4 py-3">
+                      <p className="text-xs text-neutral-300">
+                        On {guidance.brand}, it is usually here:
+                      </p>
+                      <ol className="mt-2 space-y-1">
+                        {guidance.steps.map((s) => (
+                          <li key={s} className="text-xs text-neutral-500">
+                            {s}
+                          </li>
+                        ))}
+                      </ol>
+                      {guidance.caveat && (
+                        <p className="text-xs text-amber-500 mt-2">{guidance.caveat}</p>
+                      )}
+                      <p className="text-xs text-neutral-600 mt-2">
+                        Menu names move between Android versions, so these may not match
+                        exactly. Opening the app always brings the checks up to date.
+                      </p>
+                    </div>
                   )}
 
                   {/*

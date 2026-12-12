@@ -97,8 +97,27 @@ export async function requestBatteryExemption(): Promise<boolean | null> {
   }
 }
 
+/**
+ * Which phone this is, for `batteryGuidance`.
+ *
+ * `null` off a device, where the question is meaningless — the caller then
+ * draws the generic guidance, which is also what an unrecognised
+ * manufacturer gets, so there is one fallback rather than two.
+ */
+export async function deviceMake(): Promise<{ manufacturer: string; model: string } | null> {
+  if (!(await native())) return null;
+  try {
+    const { registerPlugin } = await import("@capacitor/core");
+    const plugin = registerPlugin<BatteryOptimization>("BatteryOptimization");
+    return await plugin.deviceMake();
+  } catch {
+    return null;
+  }
+}
+
 /** The local plugin in `android/app/src/main/java/app/contour/local`. */
 type BatteryOptimization = {
   isExempt(): Promise<{ exempt: boolean }>;
   request(): Promise<{ exempt: boolean }>;
+  deviceMake(): Promise<{ manufacturer: string; model: string }>;
 };

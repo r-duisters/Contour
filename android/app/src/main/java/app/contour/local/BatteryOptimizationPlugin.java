@@ -57,6 +57,26 @@ public class BatteryOptimizationPlugin extends Plugin {
     }
 
     /**
+     * Which phone this is.
+     *
+     * Not vanity: the battery-optimisation list this plugin opens is an
+     * Android API and works everywhere, but on most manufacturers' phones the
+     * setting that *actually* decides whether a periodic job runs is a
+     * different one, under a name Android never uses. `battery-guidance.ts`
+     * maps this to somewhere to look.
+     *
+     * `MANUFACTURER` is whatever the vendor wrote — lowercase "samsung" on
+     * one phone, "HUAWEI" on another — so the matching end lowercases it.
+     */
+    @PluginMethod
+    public void deviceMake(PluginCall call) {
+        JSObject result = new JSObject();
+        result.put("manufacturer", Build.MANUFACTURER == null ? "" : Build.MANUFACTURER);
+        result.put("model", Build.MODEL == null ? "" : Build.MODEL);
+        call.resolve(result);
+    }
+
+    /**
      * Open the battery-optimisation list, then answer with what it left in
      * place.
      *

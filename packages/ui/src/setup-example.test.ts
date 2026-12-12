@@ -57,3 +57,31 @@ describe("the wizard offers the example portfolio", () => {
     expect(bodyOf("seedExample")).toContain("setBusy");
   });
 });
+
+describe("the wizard says where this phone's battery setting is", () => {
+  it("asks the phone which make it is", () => {
+    expect(SRC).toContain("deviceMake");
+  });
+
+  it("looks the steps up rather than writing them into the screen", () => {
+    expect(SRC).toContain("batteryGuidance");
+  });
+
+  /**
+   * Only once Android has said the restriction applies, and only on a device.
+   * In a browser there is no battery setting to find, and before Android has
+   * answered it would be instructions for a problem the phone may not have.
+   */
+  it("shows them only when Android has said the restriction applies", () => {
+    const i = SRC.indexOf("On {guidance.brand}");
+    expect(i).toBeGreaterThan(-1);
+    const guard = SRC.slice(SRC.lastIndexOf("{armed &&", i), i);
+    expect(guard).toContain("batteryExempt === false");
+    expect(guard).toContain("onDevice");
+  });
+
+  /** The labels go stale. The screen has to say so, or it is making a promise. */
+  it("admits the menu names may not match", () => {
+    expect(SRC).toContain("Menu names move between Android versions");
+  });
+});
