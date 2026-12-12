@@ -380,6 +380,7 @@ export function HttpClient(net: Net, baseUrl = ""): DataClient {
       dryRun?: boolean;
       format?: ImportFormatId;
       mapping?: ImportColumnMapping;
+      requireRates?: boolean;
     },
     ): Promise<ImportReport> {
       return send("POST", `/api/portfolios/${portfolioId}/import`, {
@@ -390,6 +391,7 @@ export function HttpClient(net: Net, baseUrl = ""): DataClient {
           ...(opts?.dryRun ? { dryRun: true } : {}),
           ...(opts?.format ? { format: opts.format } : {}),
           ...(opts?.mapping ? { mapping: opts.mapping } : {}),
+          ...(opts?.requireRates ? { requireRates: true } : {}),
         },
         subject: portfolio(portfolioId),
       });

@@ -154,11 +154,15 @@ function seededNet(): FakeNetInstance {
       // prices for it and the "no data is not a missing record" case cannot be
       // reached at all.
       if (q.get("symbol")?.startsWith(FIXTURE.unknownSymbol)) return out;
-      // Nor does the euro: this world has no EUR/USD rate from any feed (the
-      // ECB route is unscripted too), which is what the contract's "cannot
-      // convert" case relies on. Without it the generator answers a euro rate
-      // of 40 000 and the edit succeeds.
-      if (q.get("symbol") === "EURUSDT") return out;
+      // The euro has a rate here, as it does in the world. It did not, once:
+      // the contract's "cannot convert" case needed a currency no feed would
+      // price, and used EUR for it. That stopped working when `addTransaction`
+      // began refusing a row it cannot convert instead of storing it at a zero
+      // cost basis (issue #28) — the euro row the case patched could no longer
+      // be created in the first place. `ZWL` is the unpriceable currency now,
+      // which leaves the euro free to behave normally in the cases that only
+      // ever wanted a native row.
+      if (q.get("symbol") === "ZWLUSDT") return out;
       for (let t = first; t <= last && out.length < limit; t += step) {
         const close = q.get("symbol")?.startsWith("ETH") ? 2_000 : 40_000;
         out.push([t, "0", "0", "0", String(close), "0", t + step - 1, "0", 0, "0", "0", "0"]);

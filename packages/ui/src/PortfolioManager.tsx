@@ -145,13 +145,21 @@ export default function PortfolioManager() {
     try {
       const existing = portfolios.find((p) => p.name === SAMPLE_PORTFOLIO_NAME);
       const target = existing ?? (await client.createPortfolio(SAMPLE_PORTFOLIO_NAME));
-      const report = await client.importCsv(target.id, SAMPLE_PORTFOLIO_CSV, { format: "delta" });
+      // See `SetupScreen`: an offline load must write nothing rather than store
+      // the euro rows at no cost. Issue #28.
+      const report = await client.importCsv(target.id, SAMPLE_PORTFOLIO_CSV, {
+        format: "delta",
+        requireRates: true,
+      });
       await load();
       setSelectedId(target.id);
+      const held = (await client.getPortfolio(target.id).catch(() => null))?.transactions.length ?? 0;
       setMsg(
         report.imported > 0
           ? `Added ${report.imported} invented transactions to "${SAMPLE_PORTFOLIO_NAME}".`
-          : `"${SAMPLE_PORTFOLIO_NAME}" already has the sample in it. Nothing was changed.`,
+          : report.warnings.length > 0 && held === 0
+            ? "Some of the sample's trades are priced in euros, and the exchange rates for their dates could not be fetched. Nothing was saved — try again when you have a connection."
+            : `"${SAMPLE_PORTFOLIO_NAME}" already has the sample in it. Nothing was changed.`,
       );
     } catch (e) {
       setMsg(`Could not load the sample: ${(e as Error).message}`);

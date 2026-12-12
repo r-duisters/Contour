@@ -103,3 +103,34 @@ describe("the wizard says where this phone's battery setting is", () => {
     expect(SRC).toContain("Menu names move between Android versions");
   });
 });
+
+/**
+ * Issue #28: an offline load must not look like a success.
+ *
+ * The emulator run found that loading the sample with no network stored every
+ * euro row at a zero cost basis, reported success, and could not be repaired
+ * — holding values are recomputed live, so the screen looked right while the
+ * stored cost was wrong, and a second load skips rows already held.
+ */
+describe("the sample load does not lie about an offline failure", () => {
+  const wizard = SRC;
+  const manager = readFileSync(
+    new URL("./PortfolioManager.tsx", import.meta.url).pathname, "utf8");
+
+  it("requires rates on both load paths, so nothing is written unpriced", () => {
+    expect(bodyOf("loadSample")).toContain("requireRates: true");
+    expect(manager, "More -> Portfolio data loads the same sample")
+      .toContain("requireRates: true");
+  });
+
+  it("says the rates were the problem, rather than failing blankly", () => {
+    for (const src of [wizard, manager]) {
+      expect(src).toContain("exchange rates for their dates could not be fetched");
+    }
+  });
+
+  /** A refused load must not leave the empty sample portfolio behind. */
+  it("removes the portfolio it made when the load is refused", () => {
+    expect(bodyOf("loadSample")).toContain("deletePortfolio");
+  });
+});

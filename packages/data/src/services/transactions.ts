@@ -37,9 +37,20 @@ export async function addTransaction(
  * A transaction whose `price` and `fee` are USD, given one whose native
  * figures may not be.
  *
- * When no rate can be had the native figures are kept and the USD price is
- * zero — the same shape the importer produces for an unpriceable row, and
- * recoverable, because what was actually paid is still on the row.
+ * **When no rate can be had, this refuses.** It used to keep the native figures
+ * and write a USD price of zero — the same shape the importer produces — on the
+ * reasoning that what was paid survives on the row and so the zero is
+ * recoverable. Issue #28 showed the premise was false. Nothing in the app reads
+ * `nativePrice` back into cost, nothing surfaces the zero, and holding *values*
+ * are recomputed live from quantity x price, so the portfolio screen looks
+ * correct while the stored cost is not. A zero cost basis then reads as profit
+ * equal to the whole position, and reconnecting never backfills it.
+ *
+ * A form is the one place where refusing is plainly better than guessing: the
+ * person is in front of it and can try again when they have a connection. The
+ * importer keeps the lenient behaviour, because losing somebody's real
+ * transaction is worse than a flagged zero — `transfer.ts`'s `requireRates` is
+ * where that trade-off inverts for the sample.
  */
 async function inUsd(net: Net, tx: NewTransaction): Promise<NewTransaction> {
   // A cash row is worth one unit of itself: EUR 120 is EUR 120, and its
@@ -49,7 +60,12 @@ async function inUsd(net: Net, tx: NewTransaction): Promise<NewTransaction> {
   if (tx.assetType === "cash") return tx;
   if (!tx.nativeCurrency || tx.nativePrice === null || tx.nativePrice === undefined) return tx;
   const rate = await usdRateOn(net, tx.nativeCurrency, Number(tx.time));
-  if (rate === null) return { ...tx, price: 0, fee: 0 };
+  if (rate === null) {
+    throw new RequestFailedError(
+      `no ${tx.nativeCurrency}/USD rate for ${new Date(Number(tx.time)).toISOString().slice(0, 10)}, so this cannot be stored at a correct cost — try again when you have a connection`,
+      "unreachable",
+    );
+  }
   return {
     ...tx,
     price: tx.nativePrice * rate,

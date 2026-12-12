@@ -459,6 +459,14 @@ export interface DataClient {
        */
       format?: ImportFormatId;
       mapping?: ImportColumnMapping;
+      /**
+       * Write nothing unless every row could be priced. Off by default: a real
+       * export's unpriceable row is warned about and keeps what was typed in
+       * `nativePrice`, and losing it would be worse. The sample portfolio sets
+       * it, because a zero cost basis there reads as profit equal to the whole
+       * holding and no later load can repair it. Issue #28.
+       */
+      requireRates?: boolean;
     },
   ): Promise<ImportReport>;
   /** Removes every CSV-imported transaction; `0` for an unknown portfolio. */

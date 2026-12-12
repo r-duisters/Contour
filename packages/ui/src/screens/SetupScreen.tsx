@@ -217,10 +217,21 @@ export default function SetupScreen({ onDone }: { onDone: () => void }) {
     try {
       const mine = await client.createPortfolio(name.trim() || "My portfolio");
       const sample = await client.createPortfolio(SAMPLE_PORTFOLIO_NAME);
-      const report = await client.importCsv(sample.id, SAMPLE_PORTFOLIO_CSV, { format: "delta" });
+      // `requireRates` so an offline load writes nothing rather than storing
+      // the euro rows at a zero cost basis — which reads as profit equal to
+      // their whole value and cannot be repaired by a later load. Issue #28.
+      const report = await client.importCsv(sample.id, SAMPLE_PORTFOLIO_CSV, {
+        format: "delta",
+        requireRates: true,
+      });
       if (report.imported === 0) {
-        // Same rule as a real file: nothing imported is not a success.
-        setError("The sample could not be loaded. Nothing was changed.");
+        // Nothing imported is not a success, and the reason is worth saying:
+        // "could not price" is a connection problem a person can act on.
+        const why = report.warnings.length > 0
+          ? "Some of the sample's trades are priced in euros, and the exchange rates for their dates could not be fetched. Nothing was saved. Try again when you have a connection."
+          : "The sample could not be loaded. Nothing was saved.";
+        setError(why);
+        await client.deletePortfolio(sample.id).catch(() => undefined);
         setBusy(null);
         return;
       }

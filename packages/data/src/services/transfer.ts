@@ -181,7 +181,27 @@ async function reclassifyNonCoins(net: Net, rows: ParsedTx[]): Promise<void> {
  */
 export async function importDelta(
   store: Store, net: Net, id: string, csv: string,
-  opts: { dryRun?: boolean; format?: FormatId; mapping?: ColumnMapping } = {},
+  opts: {
+    dryRun?: boolean;
+    format?: FormatId;
+    mapping?: ColumnMapping;
+    /**
+     * Write nothing unless every row could be priced.
+     *
+     * Off by default, which is the right default for somebody's real export:
+     * a trade written at price 0 keeps what they typed in `nativePrice` and is
+     * warned about, and losing the row outright would be worse.
+     *
+     * The sample portfolio turns it on, because there the trade-off inverts.
+     * A zero cost basis reads as profit equal to the whole holding, nothing
+     * in the app contradicts it, reconnecting does not backfill it, and a
+     * second load cannot repair it either — the idempotency check below skips
+     * rows the portfolio already holds. Invented data that quietly overstates
+     * profit demonstrates the wrong thing, and "needs a connection the first
+     * time" is a survivable answer for a demonstration. Issue #28.
+     */
+    requireRates?: boolean;
+  } = {},
 ): Promise<ImportReport> {
   const portfolio = await getPortfolio(store, id);
 
@@ -207,7 +227,13 @@ export async function importDelta(
   );
   const fresh = rows.filter((r) => !seen.has(`${r.symbol}|${r.side}|${r.quantity}|${r.time}`));
 
-  if (fresh.length > 0 && !opts.dryRun) {
+  // Decided before anything is written, which is why no rollback is needed:
+  // `resolvePendingQuotes` has already run and said which rows it could not
+  // price. A row the caller requires a rate for and did not get is not a row
+  // to store at zero and warn about — it is a reason to store nothing.
+  const unpriceable = opts.requireRates && fxWarnings.length > 0;
+
+  if (fresh.length > 0 && !opts.dryRun && !unpriceable) {
     await store.transactions.addMany(id, fresh.map((r): NewTransaction => ({
       symbol: r.symbol,
       assetType: r.assetType,
@@ -226,11 +252,14 @@ export async function importDelta(
   // Audited against what the portfolio *will* hold, not against the file. A
   // deposit recorded last year and a purchase in this file only contradict
   // each other once they sit in the same ledger.
-  const audit = auditLedger([...portfolio.transactions, ...fresh]);
+  // ...and against what it will hold, which when nothing is written is what it
+  // already held. Auditing rows that were refused would describe a ledger that
+  // does not exist.
+  const audit = auditLedger(unpriceable ? portfolio.transactions : [...portfolio.transactions, ...fresh]);
 
   return {
-    imported: fresh.length,
-    duplicates: rows.length - fresh.length,
+    imported: unpriceable ? 0 : fresh.length,
+    duplicates: unpriceable ? 0 : rows.length - fresh.length,
     skipped,
     warnings: [...warnings, ...fxWarnings],
     audit,

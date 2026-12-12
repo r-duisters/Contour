@@ -10,6 +10,7 @@ const Body = z.object({
   csv: z.string().min(1).max(5_000_000),
   /** Parse, price and audit, but write nothing. */
   dryRun: z.boolean().optional(),
+  requireRates: z.boolean().optional(),
   /** Which reader to use; the service detects it when this is absent. */
   format: z.enum(["delta", "binance", "coinbase", "kraken", "trading212", "degiro", "generic"])
     .optional(),
@@ -36,6 +37,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       await importDelta(store, net, id, body.data.csv, {
         dryRun: body.data.dryRun,
         format: body.data.format,
+        requireRates: body.data.requireRates,
         mapping: body.data.mapping,
       }),
     );

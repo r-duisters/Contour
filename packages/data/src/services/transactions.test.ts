@@ -82,20 +82,27 @@ describe("addTransaction", () => {
     expect(net.calls).toHaveLength(0);
   });
 
-  it("stores the native figures and a zero price when no rate can be had", async () => {
-    // Losing the euro figure would be worse than an unpriced row: the row can
-    // be repriced later, but only if what was actually paid survives.
+  it("refuses a currency with no rate, instead of storing a zero price", async () => {
+    // This asserted the opposite until issue #28: the row was stored with
+    // `price: 0`, on the reasoning that "the row can be repriced later, but
+    // only if what was actually paid survives". What survives was never the
+    // problem — `nativePrice` is still written. Nothing ever repriced it.
+    // Nothing read it back into cost, nothing surfaced the zero, and because
+    // holding values are recomputed live the portfolio screen looked right
+    // while the stored cost was not. A zero cost basis reads as profit equal
+    // to the whole position.
+    //
+    // A form can refuse. The person is in front of it and a connection fixes
+    // it; a silently wrong cost basis is not fixed by anything.
     const store = MemoryStore();
     const p = await store.portfolios.create("Main");
     const net = FakeNet({ "symbol=ZWLUSDT": [] });
 
-    const tx = await addTransaction(store, net, p.id, {
+    await expect(addTransaction(store, net, p.id, {
       ...base(), nativeCurrency: "ZWL", nativePrice: 500, nativeFee: 0,
-    });
+    })).rejects.toThrow(/rate/i);
 
-    expect(tx.price).toBe(0);
-    expect(tx.nativePrice).toBe(500);
-    expect(tx.nativeCurrency).toBe("ZWL");
+    expect((await store.portfolios.get(p.id))!.transactions).toEqual([]);
   });
 
   it("still refuses a portfolio that does not exist", async () => {
@@ -398,5 +405,118 @@ describe("updateTransaction", () => {
     expect(updated.price).toBe(3000);
     expect(updated.fee).toBe(2);
     expect(net.calls).toHaveLength(0);
+  });
+});
+
+/**
+ * A rate that cannot be had is not a price of zero.
+ *
+ * `inUsd` used to return `{ price: 0, fee: 0 }` when `usdRateOn` came back
+ * null, on the reasoning that the native figures survive on the row and the
+ * importer produces the same shape. Issue #28 showed what that costs: nothing
+ * in the app contradicts the zero, holding values are recomputed live so the
+ * screen still looks right, and a zero cost basis reads as profit equal to the
+ * entire position. Reconnecting never backfills it.
+ *
+ * A form is the one place where refusing is plainly better than guessing: the
+ * person is standing in front of it and can try again. The importer keeps its
+ * lenient behaviour, because losing somebody's real transaction is worse than
+ * a flagged zero — `transfer.ts`'s `requireRates` is where that inverts.
+ */
+describe("a manual transaction whose rate cannot be found", () => {
+  const eurBuy = {
+    symbol: "ASML.AS", assetType: "equity" as const, side: "buy" as const,
+    quantity: 3, price: 0, fee: 0,
+    nativeCurrency: "EUR", nativePrice: 635, nativeFee: 0,
+    time: Date.parse("2024-11-15T00:00:00Z"), note: null,
+  };
+
+  it("is refused rather than stored at no cost", async () => {
+    const store = MemoryStore();
+    const { id } = await store.portfolios.create("Mine");
+
+    await expect(addTransaction(store, FakeNet({}), id, eurBuy)).rejects.toThrow(/rate/i);
+  });
+
+  it("writes nothing when it refuses", async () => {
+    const store = MemoryStore();
+    const { id } = await store.portfolios.create("Mine");
+
+    await addTransaction(store, FakeNet({}), id, eurBuy).catch(() => undefined);
+    expect((await store.portfolios.get(id))!.transactions).toEqual([]);
+  });
+
+  /** A dollar row needs no rate at all, and must not be caught by this. */
+  it("still stores a USD row with no network", async () => {
+    const store = MemoryStore();
+    const { id } = await store.portfolios.create("Mine");
+
+    const saved = await addTransaction(store, FakeNet({}), id, {
+      ...eurBuy, nativeCurrency: "USD", nativePrice: 187.43,
+    });
+    expect(saved.price).toBe(187.43);
+  });
+
+  /** Cash is worth one unit of itself; it never asked for a rate. */
+  it("still stores a cash row with no network", async () => {
+    const store = MemoryStore();
+    const { id } = await store.portfolios.create("Mine");
+
+    const saved = await addTransaction(store, FakeNet({}), id, {
+      symbol: "EUR", assetType: "cash" as const, side: "income" as const,
+      quantity: 14.85, price: 0, fee: 0,
+      nativeCurrency: "EUR", nativePrice: 1, nativeFee: 0,
+      sourceSymbol: "SHELL.AS", time: Date.parse("2025-09-22T00:00:00Z"), note: null,
+    });
+    expect(saved.quantity).toBe(14.85);
+  });
+});
+
+/**
+ * A row stored while the feed was up, edited after it went down.
+ *
+ * The client contract used to pin this and no longer can: the refusal moved to
+ * where the row is first written, so an unconvertible row cannot be created
+ * through a client at all, and `HttpClient`'s world is a canned server rather
+ * than a service. Here the rate source can be taken away between the two
+ * calls, which is the real sequence — somebody corrects a figure on a trade
+ * they entered last month while their train is in a tunnel.
+ */
+describe("editing a stored row whose rate has since gone away", () => {
+  const row = {
+    symbol: "ASML.AS", assetType: "equity" as const, side: "buy" as const,
+    quantity: 3, price: 0, fee: 0,
+    nativeCurrency: "EUR", nativePrice: 635, nativeFee: 0,
+    time: Date.parse("2024-11-15T00:00:00Z"), note: null,
+  };
+
+  /** A world that prices the euro, then one that does not. */
+  const priced = () => FakeNet({
+    "api.binance.com/api/v3/klines": (url: string) => {
+      const q = new URL(url).searchParams;
+      const step = 86_400_000;
+      const first = Math.floor(Number(q.get("startTime") ?? 0) / step) * step;
+      const out: unknown[][] = [];
+      for (let t = first; out.length < 30; t += step) {
+        out.push([t, "0", "0", "0", "1.05", "0", t + step - 1, "0", 0, "0", "0", "0"]);
+      }
+      return out;
+    },
+  });
+
+  it("refuses the edit and leaves the figures alone", async () => {
+    const store = MemoryStore();
+    const { id } = await store.portfolios.create("Mine");
+    const saved = await addTransaction(store, priced(), id, row);
+    expect(saved.price).toBeCloseTo(635 * 1.05, 6);
+
+    invalidate();
+    const failure = await updateTransaction(store, FakeNet({}), saved.id, { nativePrice: 640 })
+      .then(() => null, (e: unknown) => e);
+
+    expect(failure).toBeTruthy();
+    const after = (await store.portfolios.get(id))!.transactions[0]!;
+    expect(after.nativePrice).toBe(635);
+    expect(after.price).toBeCloseTo(635 * 1.05, 6);
   });
 });

@@ -121,3 +121,80 @@ describe("importing the sample portfolio", () => {
     expect(transactions.length).toBe(first.imported);
   });
 });
+
+/**
+ * Refusing a sample that cannot be priced — the decision above, reversed for
+ * this one path.
+ *
+ * The test above pins the lenient behaviour and says why it was chosen:
+ * refusing to import a foreign trade until a network appears is worse than
+ * writing it at price 0, because what was typed survives in `nativePrice`.
+ *
+ * **The premise was false, and a real emulator run showed it** (issue #28).
+ * Nothing surfaces the zero and nothing repairs it. Holding *values* are
+ * recomputed live from quantity x price, so the portfolio screen looks correct;
+ * only the stored cost is wrong, and a zero cost basis reads as profit equal to
+ * the entire holding — "Shell plc $2,800" with no percentage beside it.
+ * Reconnecting does not backfill, and a second load cannot either, because the
+ * importer skips rows the portfolio already holds. The damage is permanent and
+ * invisible, which is the one combination worse than an error message.
+ *
+ * So the sample refuses. It is invented data whose only purpose is to
+ * demonstrate the app, "needs a connection the first time" is true and
+ * survivable, and a demonstration that quietly lies about profit demonstrates
+ * the wrong thing. A real file import keeps the lenient behaviour: there,
+ * losing somebody's actual transaction is worse than a flagged zero, and they
+ * still hold the file.
+ */
+describe("the sample refuses to load unpriced", () => {
+  const fresh = async () => {
+    const store = MemoryStore();
+    const { id } = await store.portfolios.create("Sample portfolio");
+    const rows = async () => (await store.portfolios.get(id))!.transactions;
+    return { store, id, rows };
+  };
+
+  it("writes nothing at all when a row cannot be priced", async () => {
+    const { store, id, rows } = await fresh();
+    const report = await importDelta(store, FakeNet({}), id, SAMPLE_PORTFOLIO_CSV, {
+      requireRates: true,
+    });
+
+    expect(report.imported).toBe(0);
+    expect(await rows()).toEqual([]);
+  });
+
+  it("names the rows it could not price, rather than reporting a success", async () => {
+    const { store, id } = await fresh();
+    const report = await importDelta(store, FakeNet({}), id, SAMPLE_PORTFOLIO_CSV, {
+      requireRates: true,
+    });
+
+    expect(report.warnings.length).toBeGreaterThan(0);
+    for (const w of report.warnings) expect(w.reason).toContain("EUR");
+  });
+
+  /** A half-written portfolio is the failure the rollback existed to prevent. */
+  it("leaves no partial ledger behind, so a later attempt starts clean", async () => {
+    const { store, id, rows } = await fresh();
+    await importDelta(store, FakeNet({}), id, SAMPLE_PORTFOLIO_CSV, { requireRates: true });
+    expect(await rows()).toEqual([]);
+
+    // Second attempt, still offline: still nothing, still no duplicates waiting
+    // to be skipped by the idempotency check.
+    const again = await importDelta(store, FakeNet({}), id, SAMPLE_PORTFOLIO_CSV, {
+      requireRates: true,
+    });
+    expect(again.imported).toBe(0);
+    expect(again.duplicates).toBe(0);
+    expect(await rows()).toEqual([]);
+  });
+
+  /** The lenient path is the default, and this is what protects it. */
+  it("still imports leniently without the flag, zeros and all", async () => {
+    const { store, id, rows } = await fresh();
+    const report = await importDelta(store, FakeNet({}), id, SAMPLE_PORTFOLIO_CSV);
+    expect(report.imported).toBeGreaterThanOrEqual(8);
+    expect((await rows()).length).toBe(report.imported);
+  });
+});

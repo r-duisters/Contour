@@ -358,25 +358,33 @@ export function runDataClientContract(
       });
     });
 
-    it("refuses a patch it cannot convert, as RequestFailedError and never NotFoundError", async () => {
-      // A EUR row with no EUR/USD rate to be had. Both implementations are
-      // seeded with no rate source, so the conversion is impossible. The row
-      // exists, so this must not arrive as a missing record: a screen would
-      // tell someone their transaction is gone because a feed was down.
+    it("refuses a row it cannot convert, as RequestFailedError and never NotFoundError", async () => {
+      // A row quoted in a currency no feed will price. Storing it would mean
+      // writing a USD cost of zero, which reads as profit equal to the whole
+      // position and is repaired by nothing — issue #28, found on a phone with
+      // the network switched off.
+      //
+      // This asserted the *patch* until that change, because a euro row could
+      // be created in a world with no euro rate and only the later conversion
+      // failed. It cannot now: the refusal moved to where the row is first
+      // written, which is the earliest point either implementation knows.
+      // Patch-time refusal is still real — a row stored while a feed was up
+      // and edited after it went down — and is pinned in
+      // `services/transactions.test.ts`, where the rate source can be taken
+      // away between the two calls. A client contract cannot express that:
+      // `HttpClient`'s world is a canned server, not a service.
+      //
+      // Not `NotFoundError`, whatever the cause: a screen would tell somebody
+      // their transaction is gone because a price feed was down.
       const client = makeClient();
-      const added = await client.addTransaction(PORTFOLIO_ID, {
+      const failure = await client.addTransaction(PORTFOLIO_ID, {
         ...FIXTURE.newTransaction,
-        nativeCurrency: "EUR", nativePrice: 2000, nativeFee: 10,
-      });
-      const failure = await client.updateTransaction(added.id, { nativePrice: 2100 }).then(
-        () => null,
-        (e: unknown) => e,
-      );
+        nativeCurrency: "ZWL", nativePrice: 2000, nativeFee: 10,
+      }).then(() => null, (e: unknown) => e);
+
       expect(failure).toBeInstanceOf(RequestFailedError);
       expect(failure).not.toBeInstanceOf(NotFoundError);
       expect((failure as RequestFailedError).message).toBeTruthy();
-      // Left exactly as it was.
-      expect((await client.getTransaction(added.id)).nativePrice).toBe(2000);
     });
 
     it("deletes a transaction", async () => {

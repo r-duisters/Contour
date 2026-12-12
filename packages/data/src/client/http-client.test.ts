@@ -132,6 +132,14 @@ function seededNet(): FakeNetInstance {
         // the fixture whatever it was sent would let a client drop a field on
         // the way out and still satisfy every assertion about it.
         const sent = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+        // The real route calls `addTransaction`, which refuses a row whose
+        // native currency it cannot convert rather than storing it at a zero
+        // cost basis (issue #28). `ZWL` is the contract's unpriceable
+        // currency; a stub that echoed it back would let this client claim a
+        // success the server never gives.
+        if (sent.nativeCurrency === "ZWL" && sent.assetType !== "cash") {
+          return respondWith(503, { error: "no ZWL/USD rate for that date" });
+        }
         const row = {
           ...FIXTURE.newTransaction,
           assetType: "crypto",

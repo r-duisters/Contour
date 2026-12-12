@@ -374,6 +374,7 @@ export function LocalClient(store: Store, net: Net): DataClient {
       dryRun?: boolean;
       format?: ImportFormatId;
       mapping?: ImportColumnMapping;
+      requireRates?: boolean;
     },
     ): Promise<ImportReport> {
       return attempt(() => importDelta(store, net, portfolioId, csv, opts));
