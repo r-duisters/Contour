@@ -544,3 +544,47 @@ numbers never leave the phone.* above *Open source · AGPL-3.0*. That pairing is
 the whole argument - the claim is checkable, and the licence line is how.
 
 The film is **20.8s**, down from 24.8s, with more happening in it.
+
+## The storyboard, as it now stands
+
+Five beats and a card, 21.2s. Each caption advances one step of an argument
+rather than labelling what is on screen - the first cut's captions were five
+feature names, which is why the film described the app without ever making a
+case for it.
+
+| # | Beat | Footage | Caption | What this step is doing |
+|---|---|---|---|---|
+| 1 | Splash | `b0-splash` 2.95, still frame held 2.2s then the bloom at 0.45x | — | The brand, and the only frame that is allowed to be still |
+| 2 | Portfolio | `b2-scroll` 1.30 +3.3s | Shares, crypto and cash. One total. | **What it tracks** — the one thing a listing viewer must learn |
+| 3 | Asset | `b4-asset` 12.60 +2.0s, push-in, then 33.60 +2.8s | Every holding, down to the fee. | **How deep it goes** — the caption sits over the literal `fee $1.00` |
+| 4 | Data | `b10-export` 2.60 +4.4s | Come from any app. Leave with everything. | **You are not locked in** |
+| 5 | Privacy | `b8-privacy` 9.90 +2.6s | No account. Your figures stay on the phone. | **It is yours** |
+| 6 | Card | — | Open source, so you can check. · AGPL-3.0 | **And you need not take our word for it** |
+
+The chain matters: step 5 makes a claim and step 6 is the reason to believe it.
+That pairing is the whole pitch, and in the first cut both halves were crammed
+onto the end card where neither had room to land.
+
+### Two claims checked against the code before they were written
+
+**"Leave with everything"** - `Backup (JSON)` is described in the app itself as
+"Everything, and the only file Restore reads back", so the strong form is the
+true one.
+
+**"Your figures stay on the phone"** and not *nothing leaves the phone*.
+`CLAUDE.md` is explicit: values, quantities, cost bases and history never leave,
+**but the tickers do** - pricing a portfolio means naming it. "No cloud" would
+have been an overclaim and was cut for that reason.
+
+### The splash, third attempt
+
+It now holds the disc's own still frame for 2.2s, then plays the blue bloom at
+**0.45x** so it reads as the moment it is, and dissolves over 0.6s - twice an
+ordinary blend - into the loaded portfolio.
+
+It stops at the bloom's peak and does **not** carry on into the app, though the
+recording does. The real cold start flashes *"Could not work out what this
+portfolio is worth"* and *"0 transactions"* before the data lands - this is #37
+in `docs/carried-forward.md` - and slowing the footage down to make the bloom
+readable only made that error more legible. Fix #37 and this beat can play the
+app's own hand-off, which is the better version of it.
