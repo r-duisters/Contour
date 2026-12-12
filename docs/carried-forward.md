@@ -155,6 +155,40 @@ reasoning for each rather than repeating it here:
 | `fetchPricesSafe` / `fetchDailyStats` cache by the exact set asked for, so any two overlapping callers share nothing | The per-pair fix needs negative caching, and a negative must not be written when the network was refused (issue #23) or a blocked network poisons 30 s of "absent" for every pair |
 | Device startup: the database open and the synchronous cache hydrate both gate the splash | Unmeasured on hardware. The entry above applies — measure before fixing |
 
+**A missing exchange rate is silent, and should not be (2026-12-12).** The
+two mechanical halves are fixed; the honesty is not.
+
+Roy's display currency is EUR and his portfolio showed dollars. The ledger was
+correct — the deposit and the Shell sale both recorded euros — and so was the
+setting. `displayRate` had simply come back with no rate, which leaves every
+figure in USD and relabels the page, by design and with the reasoning written
+down. What was wrong: the failed lookup was cached as though it were an answer
+for a full hour and persisted to `localStorage`, so one unreachable moment at
+launch outlived the process; and cash, which bypasses that rate when it is
+already in the display currency, stayed in euros while the holdings were
+dollars, so the total added the two together under a dollar label.
+
+**What is still open is that nothing says so.** The app has the machinery —
+`priceFailure` for a refused price host, `StaleNote` for a figure that is not
+current — and a portfolio silently redenominated into another currency is a
+larger misstatement than either. A person reading dollars where they chose
+euros has no way to tell that from the market having moved, and the only cue
+today is the thousands separator. It wants a line under the total naming what
+could not be fetched, and it is a design question rather than a bug: Roy's
+call, asked 2026-12-12.
+
+Also open, from the same investigation: **a manually entered equity's currency
+is guessed from its ticker suffix and cannot be corrected.**
+`currencyForTicker` maps 17 exchange suffixes and falls back to USD, and
+`priceCurrency` returns that for an equity unconditionally — the form shows it
+read-only, in edit mode too, on the stated grounds that a security has no
+choice about its venue's currency. True of the security, false of our data: we
+are inferring the venue from a string somebody typed. A euro figure entered
+against a suffix-less ticker is stored as dollars, which misstates the cost
+basis by the exchange rate and cannot be repaired without deleting the row.
+Helsinki `.HE`, Dublin `.IR`, Athens `.AT` and every Asian and Latin American
+suffix read as dollars today.
+
 **The chart omits a holding it has no history for, and says nothing
 (2026-12-12).** One half is fixed, one half is open.
 

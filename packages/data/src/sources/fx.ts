@@ -145,21 +145,46 @@ async function fetchEcbRatesUncached(
  * and the history chart could be converted at two different rates within one
  * render.
  */
-export function fetchLatestUsdPer(net: Net, currency: string): Promise<number | null> {
+export async function fetchLatestUsdPer(net: Net, currency: string): Promise<number | null> {
   const c = currency.toUpperCase();
-  if (c === "USD") return Promise.resolve(1);
-  return cached(`usd-per:${c}`, 3_600_000, () => fetchLatestUsdPerUncached(net, c));
-}
-
-async function fetchLatestUsdPerUncached(net: Net, currency: string): Promise<number | null> {
+  if (c === "USD") return 1;
+  /*
+   * The catch is out here, and the inner function throws, because `cached()`
+   * keeps what its function *resolves* with and keeps nothing at all when it
+   * rejects.
+   *
+   * This used to swallow the failure inside and answer `null`, which the cache
+   * then held for the full hour and persisted to `localStorage` on the way —
+   * so a single unreachable moment outlived the process that had it. The
+   * caller reads a missing rate as "leave the figures in USD and relabel the
+   * page", so a phone whose network was not up yet at launch showed a euro
+   * portfolio in dollars until the hour was out, with nothing on screen saying
+   * why. Reported from the device on 2026-12-12; the launch warm added that
+   * same week made the pre-network window far likelier to be hit, because it
+   * asks for prices before authentication rather than after.
+   *
+   * Rejecting keeps the in-flight sharing: concurrent callers still await one
+   * promise and all of them get `null` from it.
+   */
   try {
-    const res = await net.request(
-      `https://api.frankfurter.dev/v1/latest?base=${currency}&symbols=USD`,
-    );
-    if (!res.ok) return null;
-    const data = await res.json<{ rates?: { USD?: number } }>();
-    return data.rates?.USD ?? null;
+    return await cached(`usd-per:${c}`, 3_600_000, () => fetchLatestUsdPerUncached(net, c));
   } catch {
     return null;
   }
+}
+
+/** Throws rather than answering null — see `fetchLatestUsdPer`. */
+async function fetchLatestUsdPerUncached(net: Net, currency: string): Promise<number> {
+  const res = await net.request(
+    `https://api.frankfurter.dev/v1/latest?base=${currency}&symbols=USD`,
+  );
+  if (!res.ok) throw new Error(`frankfurter refused the ${currency}/USD rate`);
+  const data = await res.json<{ rates?: { USD?: number } }>();
+  const rate = data.rates?.USD;
+  // A zero or a negative is not a rate either, and caching one would be the
+  // same failure wearing a number.
+  if (rate === undefined || !(rate > 0)) {
+    throw new Error(`frankfurter answered no ${currency}/USD rate`);
+  }
+  return rate;
 }

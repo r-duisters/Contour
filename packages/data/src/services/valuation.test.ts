@@ -267,6 +267,49 @@ describe("valuation", () => {
     });
   });
 
+  /**
+   * The relabel to USD is honest about the holdings and was silently wrong
+   * about cash.
+   *
+   * `currentCashRates` answers 1 for the display currency itself, without a
+   * request — so when the USD/EUR lookup failed, the euro balance stayed in
+   * euros while every holding beside it stayed in dollars, and `totals.value`
+   * added the two together under a label that said USD. A total in no
+   * currency at all. Reported from the device on 2026-12-12.
+   */
+  it("does not add euro cash to a dollar total when the rate could not be fetched", async () => {
+    const store = MemoryStore({
+      settings: { displayCurrency: "EUR" },
+      portfolios: [{
+        id: "p1",
+        name: "Euros, no rate",
+        transactions: [
+          tx({ symbol: "BTCUSDT", quantity: 1, price: 10_000 }),
+          tx({ symbol: "EUR", assetType: "cash", side: "transfer_in", quantity: 1_000, nativeCurrency: "EUR" }),
+        ],
+      }],
+    });
+    // Neither the spot lookup nor the dated fallback answers: this is the
+    // phone with no network yet, which is the case that reaches a person.
+    const net = FakeNet({
+      "api.frankfurter.dev": rejectWith(new Error("net::ERR_NAME_NOT_RESOLVED")),
+      "api.binance.com/api/v3/ticker/price": binanceTicker({ BTCUSDT: 20_000 }),
+      "api.binance.com/api/v3/ticker/24hr": binanceDailyStats({ BTCUSDT: 19_000 }),
+    });
+
+    const out = await valuation(store, net, "p1");
+
+    // The figures are dollars and the label says so.
+    expect(out.currency).toBe("USD");
+
+    // The euro balance is still reported — it is real money and the row names
+    // its currency — but it is not added to a dollar figure.
+    const eur = out.holdings.find((h) => h.symbol === "EUR")!;
+    expect(eur).toMatchObject({ assetType: "cash", quantity: 1_000, unreliable: true });
+    expect(out.totals.cash).toBe(0);
+    expect(out.totals.value).toBe(20_000);
+  });
+
   it("reports cash as its own row, never as an asset, and refuses to let a negative balance subtract", async () => {
     const now = Date.now();
     const store = MemoryStore({

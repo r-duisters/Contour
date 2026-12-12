@@ -299,7 +299,13 @@ async function computeSeries(
   // about, and those flows are the asset trades. Feeding it a series that
   // jumps on every deposit while withholding the deposit from `windowFlows`
   // would report funding the account as performance.
-  const cash = await cashOver(net, portfolio.transactions, assetPoints.map((p) => p.t), currency);
+  // `label`, not `currency`: when the USD/display rate could not be fetched
+  // the points above are dollars, and converting cash at the display
+  // currency's own implicit rate of 1 would add euros to them — the figure
+  // `valuation` now declines to add to its total for the same reason. Asking
+  // for a rate into USD instead leaves an unobtainable one out, so the line
+  // stays in one currency and still ends on the figure printed above it.
+  const cash = await cashOver(net, portfolio.transactions, assetPoints.map((p) => p.t), label);
   const points: SeriesPoint[] = assetPoints.map((p, i) => ({
     t: p.t,
     value: p.value + (cash[i] ?? 0),

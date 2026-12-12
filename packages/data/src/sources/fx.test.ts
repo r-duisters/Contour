@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { invalidate } from "@/core/cache";
 import { FakeNet, rejectWith } from "../testing/fake-net";
-import { fetchEcbRates } from "./fx";
+import { fetchEcbRates, fetchLatestUsdPer } from "./fx";
 
 /**
  * The widening FX store, `binance.test.ts`'s sibling. A published ECB rate
@@ -104,5 +104,56 @@ describe("the widening FX store", () => {
     await expect(
       fetchEcbRates(offlineNet(), "EUR", "USD", FROM, FROM + 400 * DAY),
     ).rejects.toThrow("no signal");
+  });
+});
+
+/**
+ * A rate that did not arrive is not a rate.
+ *
+ * `cached()` keeps whatever its function resolves with, and this lookup
+ * answered `null` on any failure — so one unreachable moment was remembered
+ * for the full hour, and persisted to `localStorage` on the way, surviving the
+ * process. `displayRate` reads a zero from that as "no rate", which leaves
+ * every figure in USD and relabels the whole page, and a phone whose network
+ * was not up yet at launch therefore showed a euro portfolio in dollars until
+ * the hour was out. Reported from the device on 2026-12-12.
+ */
+describe("a rate lookup that failed", () => {
+  beforeEach(() => invalidate());
+
+  it("is not remembered as though it were a rate", async () => {
+    let attempts = 0;
+    const net = FakeNet({
+      "api.frankfurter.dev/v1/latest": () => {
+        attempts += 1;
+        return attempts === 1
+          ? rejectWith(new Error("net::ERR_NAME_NOT_RESOLVED"))
+          : { amount: 1, base: "EUR", rates: { USD: 1.082 } };
+      },
+    });
+
+    expect(await fetchLatestUsdPer(net, "EUR")).toBeNull();
+    // The second ask must reach the network again rather than read the first
+    // ask's failure back out of the cache.
+    expect(await fetchLatestUsdPer(net, "EUR")).toBeCloseTo(1.082, 6);
+    expect(attempts).toBe(2);
+  });
+
+  it("still shares one in-flight request between concurrent callers", async () => {
+    let attempts = 0;
+    const net = FakeNet({
+      "api.frankfurter.dev/v1/latest": () => {
+        attempts += 1;
+        return { amount: 1, base: "EUR", rates: { USD: 1.082 } };
+      },
+    });
+
+    const both = await Promise.all([
+      fetchLatestUsdPer(net, "EUR"),
+      fetchLatestUsdPer(net, "EUR"),
+    ]);
+
+    expect(both).toEqual([1.082, 1.082]);
+    expect(attempts).toBe(1);
   });
 });

@@ -254,12 +254,28 @@ export async function valuation(store: Store, net: Net, id: string): Promise<Val
   // market that shuts has no price a day ago — and no screen renders this
   // total today, so nothing currently labels it. Anything that starts to must
   // say which window it means, or say that it means both.
-  const all = [...valued, ...cashHoldings];
+  /*
+   * A failed USD/display rate leaves every other figure in USD, and the label
+   * below follows it. Cash bypassed that rate entirely: `currentCashRates`
+   * answers 1 for the display currency itself, without a request, so the euro
+   * balance stayed in euros while the holdings beside it were dollars — and
+   * the total added the two together under a label saying USD. A total in no
+   * currency at all, which is worse than a total that is short.
+   *
+   * The row is still reported, because it is real money and names its own
+   * currency; it is left out of the arithmetic, which is what `unreliable`
+   * already means for a cash row here.
+   */
+  const cashRows = displayUsd > 0
+    ? cashHoldings
+    : cashHoldings.map((h) => (h.symbol === "USD" ? h : { ...h, unreliable: true }));
+
+  const all = [...valued, ...cashRows];
   const withDay = valued.filter((h) => h.dayChange !== null && h.quantity > 0);
   const dayAbs = sum(withDay.map((h) => h.dayChange!.abs));
   const dayBase = sum(withDay.map((h) => (h.value ?? 0) - h.dayChange!.abs));
 
-  const cashValue = sum(cashHoldings.filter((h) => !h.unreliable).map((h) => h.value));
+  const cashValue = sum(cashRows.filter((h) => !h.unreliable).map((h) => h.value));
   const totals: Totals = {
     dayChange: withDay.length > 0
       ? { abs: dayAbs, pct: dayBase > 0 ? (dayAbs / dayBase) * 100 : 0, covered: withDay.length }
