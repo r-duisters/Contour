@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { TransactionDto } from "@/data/client/data-client";
 import {
@@ -10,11 +11,30 @@ describe("priceCurrency", () => {
     expect(priceCurrency("ETH", "crypto", "EUR")).toBe("EUR");
   });
 
-  it("is the venue's currency for an equity, whatever was chosen", () => {
-    // ASML trades in euros and cannot trade in anything else. A quote picked
-    // for a previous coin must not leak onto it.
+  it("guesses an equity's currency from its ticker when nothing was chosen", () => {
+    expect(priceCurrency("ASML.AS", "equity", null)).toBe("EUR");
+    expect(priceCurrency("AMD", "equity", null)).toBe("USD");
+  });
+
+  /**
+   * This used to answer the venue's guess "whatever was chosen", on the
+   * grounds that a listed security has no choice about the currency it trades
+   * in. True of the security and false of this data: the venue is being
+   * inferred from a string somebody typed, and a bare `ASML` is
+   * indistinguishable from a US listing — so a euro figure was stored as a
+   * dollar one, with the field read-only and no way to say otherwise. Roy's
+   * decision, 2026-12-12: guess, and let it be adjusted.
+   */
+  it("prefers a currency that was actually chosen for an equity", () => {
+    expect(priceCurrency("ASML", "equity", "EUR")).toBe("EUR");
+    expect(priceCurrency("AMD", "equity", "GBP")).toBe("GBP");
+  });
+
+  it("still refuses a quote asset left over from a coin", () => {
+    // USDT is a Binance quote, not a currency this app can display or
+    // convert, so it cannot follow a switch from crypto to equity.
     expect(priceCurrency("ASML.AS", "equity", "USDT")).toBe("EUR");
-    expect(priceCurrency("AMD", "equity", "EUR")).toBe("USD");
+    expect(priceCurrency("AMD", "equity", "USDT")).toBe("USD");
   });
 
   it("defaults a coin to USDT, which is what a price usually means", () => {
@@ -436,5 +456,32 @@ describe("editing a stored row", () => {
     expect(f).toMatchObject({ price: "2700", fee: "2.7" });
     expect(figurePatchFrom(f, usd)).toBeNull();
     expect(figurePatchFrom({ ...f, price: "2800" }, usd)).toEqual({ nativePrice: 2800 });
+  });
+});
+
+/**
+ * The picker itself, read off the source.
+ *
+ * There is no component test stack here, and the decision worth protecting is
+ * structural rather than behavioural: the price-currency control must be
+ * reachable for a share or an ETF, not only for a coin. It was gated on
+ * `kind === "crypto"` for as long as `priceCurrency` ignored what was chosen,
+ * and re-adding that gate would silently restore a defect that cost a wrong
+ * cost basis. Roy's decision, 2026-12-12.
+ */
+describe("the price-currency control in TxForm", () => {
+  const source = readFileSync(
+    new URL("./TxForm.tsx", import.meta.url),
+    "utf8",
+  );
+
+  it("is not gated to crypto", () => {
+    const select = source.slice(source.indexOf("const quoteSelect"));
+    const upToSelect = select.slice(0, select.indexOf('aria-label="Price currency"'));
+    expect(upToSelect).not.toContain('kind === "crypto"');
+  });
+
+  it("offers the displayable currencies when the holding is not a coin", () => {
+    expect(source).toContain('kind === "crypto" ? quotes : DISPLAY_CURRENCIES');
   });
 });

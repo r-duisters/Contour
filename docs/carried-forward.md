@@ -177,17 +177,22 @@ today is the thousands separator. It wants a line under the total naming what
 could not be fetched, and it is a design question rather than a bug: Roy's
 call, asked 2026-12-12.
 
-Also open, from the same investigation: **a manually entered equity's currency
-is guessed from its ticker suffix and cannot be corrected.**
-`currencyForTicker` maps 17 exchange suffixes and falls back to USD, and
-`priceCurrency` returns that for an equity unconditionally — the form shows it
-read-only, in edit mode too, on the stated grounds that a security has no
-choice about its venue's currency. True of the security, false of our data: we
-are inferring the venue from a string somebody typed. A euro figure entered
-against a suffix-less ticker is stored as dollars, which misstates the cost
-basis by the exchange rate and cannot be repaired without deleting the row.
-Helsinki `.HE`, Dublin `.IR`, Athens `.AT` and every Asian and Latin American
-suffix read as dollars today.
+From the same investigation, and **half fixed (2026-12-12)**: a manually
+entered equity's currency was guessed from its ticker suffix and could not be
+corrected. The add form now guesses and lets the guess be adjusted — Roy's
+decision — and the suffix map covers every exchange whose currency the app can
+display, where it used to know 17 and read Helsinki, Dublin and Athens as
+dollars.
+
+**What is still open is repairing a row already stored that way.** The edit
+form keeps the currency read-only, and deliberately: `TxFigurePatch` carries
+exactly three numeric figures and `checkPatch` throws on any other key, with
+the reasoning written down in `transactions.ts`. Letting an edit change the
+currency means widening that type, its guard, the web route's Zod schema and
+the client contract — `updateTransaction` already reconverts from the row's own
+date and already refuses when no rate is available, so the service half is
+there. Until then a row whose currency is wrong has to be deleted and
+re-entered, and its cost basis is out by the exchange rate meanwhile.
 
 **The chart omits a holding it has no history for, and says nothing
 (2026-12-12).** One half is fixed, one half is open.

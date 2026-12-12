@@ -335,10 +335,21 @@ export default function TxForm({
       )}
     </select>
   );
-  const quoteSelect = editing ? (!isCash && readOnly(currency, true)) : !isCash && kind === "crypto" && quotes.length > 0 && (
+  /*
+   * What the price can be denominated in.
+   *
+   * A coin's options are the quote assets its market actually trades against.
+   * An equity's are the currencies the app can display, with the ticker's
+   * guess preselected — this slot used to be empty for an equity, and
+   * `priceCurrency` treated the guess as final, so a euro price typed against
+   * a suffix-less ticker was stored as dollars with nothing a person could do
+   * about it. Roy's decision, 2026-12-12: guess, and let it be adjusted.
+   */
+  const priceCurrencies: readonly string[] = kind === "crypto" ? quotes : DISPLAY_CURRENCIES;
+  const quoteSelect = editing ? (!isCash && readOnly(currency, true)) : !isCash && priceCurrencies.length > 0 && (
     <select className={input} aria-label="Price currency"
             value={currency} onChange={(e) => setQuote(e.target.value)}>
-      {quotes.map((q) => <option key={q} value={q}>{q}</option>)}
+      {priceCurrencies.map((q) => <option key={q} value={q}>{q}</option>)}
     </select>
   );
   const whenInput = editing ? readOnly(fmtWhen(when)) : (

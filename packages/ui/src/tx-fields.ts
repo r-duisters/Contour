@@ -1,3 +1,4 @@
+import { isDisplayCurrency } from "@/core/currencies";
 import { currencyForTicker } from "@/core/equity";
 import { priceFieldValue } from "@/core/price-format";
 import type { TransactionDto, TxFigurePatch } from "@/data/client/data-client";
@@ -100,16 +101,31 @@ export type ResolvedTrade = {
 /**
  * What the price field is denominated in.
  *
- * A coin can be bought with several things and the picker says which. A listed
- * security is priced in its venue's currency and has no choice about it, so a
- * quote left over from the last coin must not follow it there.
+ * A coin can be bought with several things and the picker says which. For a
+ * listed security this answered `currencyForTicker` and ignored `chosen`
+ * entirely, on the stated grounds that a security is priced in its venue's
+ * currency and has no choice about it. That is true of the security and false
+ * of what we hold: the venue is inferred from a suffix somebody typed, and a
+ * bare `ASML` is indistinguishable from a US listing — so a euro price was
+ * stored as a dollar one, misstating the cost basis by the exchange rate, with
+ * the field read-only and nothing a person could do about it.
+ *
+ * The guess is the default now and the choice wins. Roy's decision,
+ * 2026-12-12: guess from the ticker, and let it be adjusted.
+ *
+ * `chosen` still has to be a currency the app can display, which is what keeps
+ * a Binance quote asset from following a switch out of crypto: `USDT` is a
+ * perfectly good thing to buy a coin with and not something a share trades in,
+ * nor something there is a rate for.
  */
 export function priceCurrency(
   symbol: string,
   assetType: "crypto" | "equity",
   chosen: string | null,
 ): string {
-  if (assetType === "equity") return currencyForTicker(symbol);
+  if (assetType === "equity") {
+    return chosen !== null && isDisplayCurrency(chosen) ? chosen : currencyForTicker(symbol);
+  }
   return chosen ?? "USDT";
 }
 
