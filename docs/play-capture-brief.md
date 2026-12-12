@@ -143,6 +143,50 @@ Two clips are new and have no previous take to look at:
   rows land in the Ledger, then tap an export and let the share sheet open.
   Both halves matter: coming in and going out are one beat.
 
+## 4. What the first emulator run got right, and what needs another pass
+
+From the 12 December takes on build 498031. The resolution problem is solved —
+every clip came back 1080x1920, so stills are shippable and the master needs no
+padding. Three clips are usable as shot; three need another pass.
+
+**`b9-offline` never scrolls the holdings.** It opens on the portfolio, goes to
+the More menu, then to the Ledger. The only holding row ever on screen is
+`US Dollar cash`. The total is right, the amber line is there, the Ledger is
+complete — but the beat's whole claim is that *market-priced* rows keep their
+values with no network, and not one of them is ever seen. **Scroll the
+holdings, slowly, before going anywhere else.** That shot is the argument.
+
+**`b8-privacy` ends with the More sheet still open.** The masked portfolio is
+behind a scrim, dimmed, half-covered. Toggle the switch, **close the sheet**,
+and hold the clean masked portfolio for two full seconds. This is the second
+take to miss the same payoff.
+
+**`b0-splash` carries two seconds of the Android launcher** before the mark.
+Trimmable in the edit rather than a retake, but start the recording closer.
+
+**`b10-import-export` imported a foreign file and changed the portfolio.** It
+used a `delta-export.csv` from Downloads, which raised the amber "this file
+imports cleanly, but the ledger it produces does not balance" panel and took
+the sample from 17 transactions to 24. Two consequences: that panel is superb
+UI and reads as *failure* in a silent four-second beat, so import something
+clean for the film; and the sample is contaminated afterwards, so **shoot the
+import beat last, or reset and reload the sample after it.**
+
+Also worth knowing:
+
+- **Keep one clock across the whole shoot.** `b9-offline` reads 9:56 and
+  everything else reads 9:40. Stills from two sessions will not sit together.
+  Demo mode does not always survive a force-stop; re-send the `clock` line.
+- **Airplane mode and Play's status-bar rule conflict**, and airplane wins.
+  Play wants the WiFi and cell logos full; in airplane mode they are absent by
+  definition and the glyph is the entire point of the shot.
+- **Stop `b4-asset` before the HEADLINES panel.** Real third-party financial
+  headlines date the video and are somebody else's copy. The About panel and
+  the statistics above them are the part worth having.
+- **At 1080x1920 fewer holdings fit above the fold** than on the taller phone
+  panel the first takes used — roughly one row where there were four. Scroll
+  further than feels necessary.
+
 ## 5. Do not shoot
 
 - **Any real portfolio.** See 1.1.
