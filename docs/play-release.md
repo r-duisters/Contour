@@ -68,18 +68,28 @@ match on and waiting will never fix it.
 
 Two routes, in order:
 
-1. **D-U-N-S Profile Manager**
-   (<https://www.dnb.com/en-us/smb/duns/duns-manager.html>) — D&B's free
-   self-service tool. A verified owner or director can read the record and
-   request changes without a support queue, and reading it is the diagnostic.
-2. **Altares customer service**
-   (<https://www.altares.nl/en/contact/customer-service/>) — if the record is
-   unlinked or Profile Manager will not verify. Give them the D-U-N-S number,
-   the KVK number, both addresses and the date of the KVK change, and **ask for
-   the existing number to be updated rather than a new one issued.**
+1. **Altares klantenservice** (<https://www.altares.nl/contact/klantenservice/>),
+   and their help centre article on where the registered address comes from
+   (<https://help.altares.nl/en/articles/5406069-where-does-the-registered-address-you-list-for-our-company-come-from>).
+   Lead with the diagnostic question — *is this D-U-N-S record linked to my KVK
+   number?* — rather than with the address, because their standard answer is
+   "report it at the KvK" and that has already been done. Give them the D-U-N-S
+   number, the KVK number, both addresses and the date of the KVK change, and
+   **ask for the existing number to be updated rather than a new one issued.**
+2. **An AVG rectification request, if the old address is a home address.**
+   Altares' gebruiksvoorwaarden (<https://www.altares.nl/legal/gebruiksvoorwaarden/>)
+   grant a right of access, correction, erasure and objection, exercised by
+   writing to ALTARES – D&B, Otto Reuchlinweg 1094, 3072 MD Rotterdam. An
+   Article 16 rectification carries a one-month deadline where an ordinary
+   data-quality request carries none. This only applies where the address is
+   *personal* data, so it fits an eenmanszaak run from home and not a BV's
+   registered office.
 
-The turnaround for an Altares correction is not documented anywhere this file's
-author could find, which is a second reason to try Profile Manager first.
+**D&B's D-U-N-S Profile Manager is not a route from here.** An earlier version
+of this file pointed at <https://www.dnb.com/en-us/smb/duns/duns-manager.html>;
+that is D&B's US small-business tool and Netherlands records belong to Altares
+exclusively. There is no public Altares self-service correction form, and no
+documented turnaround for a correction either; both were searched for.
 
 One tension worth knowing about, because it is why this gets verified rather
 than assumed: KVK's own page says it does not pass address changes to other
