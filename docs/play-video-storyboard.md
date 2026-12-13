@@ -786,10 +786,10 @@ lead with what the viewer gets:
 
 | Beat | Was | Now |
 |---|---|---|
-| Portfolio | Shares, crypto and cash. One total. | Three apps for one portfolio? |
+| Portfolio | Shares, crypto and cash. One total. | No account. No ads. No limits. |
 | One holding | Every holding, down to the fee. | See what each holding actually made you. |
 | Import/export | Come from any app. Leave with everything. | Already in Delta, DEGIRO or Coinbase? Bring it across. |
-| Privacy | No account. Your figures stay on the phone. | No account, no server, no tracking. Your figures never leave your phone. |
+| Privacy | No account. Your figures stay on the phone. | Your figures never leave your phone. Only you control them. |
 
 Every line still clears the 0.5s + 0.3s-a-word reading floor, and each one now
 **ends inside its own shot** rather than across a join — the second caption was
@@ -938,3 +938,42 @@ the only one whose legibility is a function of the frame behind it**: over the
 import grid's bright tiles it thins out. A caption that is beautiful on six
 beats and marginal on the seventh is worse than a plain one identical on all
 eight.
+
+## The repositioning, and what it cost the script
+
+The film opened on fragmentation — *"Three apps for one portfolio?"* — because
+that is what I argued for. Roy overruled it on 13 December, and the reason the
+argument failed is worth keeping: **it mistook our interest for the reader's.**
+Plenty of people hold one broker account and no coins at all, and a line about
+three apps says nothing to them. Everyone browsing this category, though, has
+been asked to make an account, shown ads, or told they have reached a limit.
+
+So the film now states its terms first and its proof last:
+
+| Beat | Line |
+|---|---|
+| Portfolio | No account. No ads. No limits. |
+| One holding | See what each holding actually made you. |
+| Bring data in | Already in Delta, DEGIRO or Coinbase? Bring it across. |
+| Privacy | Your figures never leave your phone. Only you control them. |
+
+The pairing is better than either line was alone. Beat 1 states the terms and
+beat 4 states the control, so **"No account" no longer appears twice** — which
+it did while beat 1 carried the fragmentation line and beat 4 carried the full
+triple.
+
+**"No limits" is doing work the other two do not.** The category's free tiers
+cap portfolios, holdings or transactions and open a paywall at the edge;
+checked before it went in frame, there is no cap in the source, no billing
+permission in the manifest and no ads SDK in the build. It is also the closest
+a store asset may come to the word *free*, which Play's Metadata policy treats
+as promotional language — and that policy covers the preview video and the
+feature graphic, not only the description.
+
+**Still undecided:** whether beat 3 keeps naming Delta, DEGIRO and Coinbase.
+Naming an import format in a feature list is descriptive use; "Already in X?"
+addresses that app's users, which is nearer displacement marketing, and Play
+lists "data comparison of apps or brands" among its violation examples. With
+ownership now leading, it is the only competitive-adjacent line left in the
+film, which makes it more conspicuous rather than less. `docs/play-listing.md`
+carries the three phrasings in descending order of force.
