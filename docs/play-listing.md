@@ -79,8 +79,10 @@ inconsistency there is its own policy problem.
 fact is the whole argument, and it is checkable rather than claimed — the code
 to leave for Ghostfolio is in the repository. Lead with it.
 
-Seven readers in (`import-formats.ts`): Delta, Binance, Coinbase, Kraken,
-Trading 212, DEGIRO, and a generic column mapper for anything else. Three
+Seven readers in (`import-formats.ts`), listed here by Play install base
+rather than by the order the code declares them: Binance, Coinbase,
+Trading 212, Kraken, DEGIRO, Delta, and a generic column mapper for anything
+else. Three
 writers out (`export.ts`): plain CSV, a versioned JSON backup that restores,
 and Ghostfolio CSV.
 
@@ -146,7 +148,7 @@ not what any of it is worth.
 **Nothing stops you leaving**
 
 Your transactions arrive from a CSV and leave as one. Contour reads exports
-from Delta, Binance, Coinbase, Kraken, Trading 212 and DEGIRO, and will map the
+from Binance, Coinbase, Trading 212, Kraken, DEGIRO and Delta, and will map the
 columns of any other CSV you have. It writes your ledger back out as plain CSV,
 as a complete JSON backup you can restore, and in the format another portfolio
 tracker, Ghostfolio, imports.
@@ -206,22 +208,36 @@ Binance, Coinbase, Kraken, Trading 212 and DEGIRO" is descriptive use — it is
 what the parser actually reads, it is checkable, and it reaches the people
 searching for it without claiming anything about anyone.
 
-**The preview video is the open question.** Its third caption reads "Already in
-Delta, DEGIRO or Coinbase? Bring it across." That addresses those apps' users
-directly, which is nearer to displacement marketing than to a feature list, and
-the video is a store asset under the same policy as the description. The safer
-phrasings, in descending order of force:
+**The preview video names the three largest, and that was measured.** Its
+third caption reads "Already in Binance, Coinbase or Trading 212? Bring it
+across." The names were chosen by **Play install base**, read from the store on
+13 December 2026 — the right proxy, because the person seeing the caption is
+already on Play:
 
-1. *Already in Delta, DEGIRO or Coinbase? Bring it across.* — current; most
-   motivating, most exposed
-2. *Imports from Delta, DEGIRO, Coinbase and three more.* — descriptive,
-   matches the description's own wording, keeps the brand recognition
-3. *Already tracking somewhere else? Bring it across.* — no brands, no risk,
-   and much weaker, because the viewer has to guess whether their app is covered
+| App | Installs |
+|---|---|
+| Binance | 100,000,000+ |
+| Coinbase | 50,000,000+ |
+| Trading 212 | 10,000,000+ |
+| Kraken | 5,000,000+ |
+| DEGIRO | 1,000,000+ |
+| Delta | 1,000,000+ |
 
-My reading is that 1 is defensible and 2 is safe, and the gap in persuasive
-power between them is small — the recognition does the work, not the "already
-in". Worth a deliberate decision rather than a default.
+**The caption previously named Delta and DEGIRO — the two smallest — and left
+out the two largest.** They had been picked for *range*, one tracker and one
+broker and one exchange, which is a sound idea and the wrong one: a caption
+that names your app is addressed to you, and nobody infers coverage from a
+category they were not shown. Two of the three now reach a hundred times more
+people, and Trading 212 keeps a shares name in the line so it does not read as
+crypto-only.
+
+**The residual policy question is unchanged.** Play lists "data comparison of
+apps or brands" among its violation examples, and "Already in X?" addresses
+that app's users rather than merely describing a format. The descriptive
+alternative — *"Imports from Binance, Coinbase, Trading 212 and three more."* —
+keeps the recognition and drops the address, at a small cost in force. Current
+reading: the naming is defensible, and the fallback is one caption edit away if
+a reviewer disagrees.
 
 ## The subscription grievance, and where it belongs
 
