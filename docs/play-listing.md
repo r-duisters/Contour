@@ -163,7 +163,15 @@ Alternatives, all storage claims:
 
 ### Full description
 
-Play renders limited HTML and allows 4,000 characters. This is well under.
+Play renders limited HTML and allows 4,000 characters. This uses 3,999 — count
+it before editing, because every change now has to pay for itself.
+
+**The repository URL also belongs in the listing's own link field**, not only
+in the prose. `https://github.com/r-duisters/Contour`, confirmed public on
+13 December 2026; the lowercase spelling redirects to it. Two reviews called
+its absence the most damaging thing on the page: "open source" with no link is
+what closed apps say, and a reader who cannot check downgrades every other
+claim by a notch — including the true ones.
 
 ---
 
@@ -172,10 +180,10 @@ and cash that keeps your ledger on your own phone. No account, no sign-in, no
 advertising, and no cap on how many portfolios, holdings or transactions you
 keep.
 
-It asks Android for network access, notifications and your device unlock. It
-does not ask for your location, your contacts, your files or anything that
-identifies you — and the permission list on this page is where you check that
-rather than take our word for it.
+It asks Android for network access, notifications and your device unlock. Not
+your location, your contacts, your files or anything that identifies you — and
+the permission list on this page is where you check that rather than take our
+word for it.
 
 **No account, no server, no analytics**
 
@@ -201,12 +209,12 @@ hand over a record.
 **If you lose your phone**
 
 Android's backup is told to leave this app's data alone: the database is kept
-out of Google backup and out of phone-to-phone transfer, so it is not in
-anybody's cloud. That cuts both ways, and it is better said plainly — if the
+out of Google backup and out of phone-to-phone transfer, so it is not in anyone's
+cloud. That cuts both ways, and it is better said plainly — if the
 phone goes and you have no copy, the ledger goes with it. A switch in Settings
 puts an export, not the database, into Google backup if you prefer; it is off
-until you turn it on. Or write a JSON backup whenever you like and restore it
-into a fresh install.
+until you turn it on. Or write a JSON backup any time and restore it into a
+fresh install.
 
 **Nothing stops you leaving**
 
@@ -222,8 +230,10 @@ already built, already tested, and written to a format someone else reads.
 
 Your ledger is a file on your own device or a CSV export away, and neither
 needs this app to stay readable. Contour is open source under the GNU Affero
-General Public License v3 or later, so you can read exactly what it sends. No
-account to close, no server to switch off. If this project stops, your copy
+General Public License v3 or later, so you can read exactly what it sends and
+where: github.com/r-duisters/Contour
+
+No account to close, no server to switch off. If this project stops, your copy
 keeps working and anyone is free to continue it.
 
 **Crypto, stocks and ETFs in one ledger**
@@ -240,11 +250,11 @@ total at the top is the whole of what you own.
 - Portfolio, ledger and insights work offline from the local database; prices
   go stale, and it says so rather than hiding it
 - A page per asset, with cost basis and realised and unrealised gain
-- Insights: benchmark performance, which holdings made the money, and how
-  concentrated the portfolio has become
+- Insights: benchmark performance, what made the money, and how concentrated
+  the portfolio has become
 - A full ledger you can type into: dividends, interest, deposits, transfers
-- Thirty display currencies, each transaction converted at the rate on its own
-  date rather than today's
+- Thirty display currencies, each transaction converted at its own date's rate
+  rather than today's
 - Price alerts, checked by the device itself — no server watches for you
 
 ---
