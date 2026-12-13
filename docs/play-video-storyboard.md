@@ -670,3 +670,31 @@ is invented.
 To get the real unlock as well, the capture has to **load the sample portfolio
 first** and then record the cold start straight through. That removes the
 conflict entirely and would replace both the ripple and the dissolve.
+
+### Seating a 20:9 phone in a 16:9 frame
+
+The first seating put the mark at **50.03%** of the film frame - dead centre,
+and measurably so - and it still read as sitting low. The measurement was not
+wrong; it was answering the wrong question.
+
+The frame had **16px of black masked at the top and 165px at the bottom**,
+because the nav bar had to go and the status bar was already cropped. So the
+*visible phone screen* was centred at y≈885 while the mark sat at 960. The eye
+centres on the lit rectangle, not on the file's dimensions, and against that
+rectangle the mark was 75px low.
+
+The fix is to choose the crop **around the mark** rather than cropping the ends
+and hoping. The largest window centred on the mark that still clears the status
+bar above and the nav bar below is 1030.5px either side:
+
+```
+crop=1080:2062:0:139, scale=1006:1920, pad=1080:1920:37:0
+```
+
+That fills the full height - no letterbox at all - and puts the mark at
+**(538.5, 960.0)**. The visible screen and the frame now have the same centre,
+which is the only arrangement where both the measurement and the eye agree.
+
+Two 60px side masks go on at the same time. The right one is only symmetry; the
+left one covers Samsung's **Edge panel handle**, a thin white bar on the screen
+edge that the first seating left visible in the margin.
