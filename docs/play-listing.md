@@ -213,16 +213,16 @@ and cash that keeps your ledger on your own phone. No account, no sign-in, no
 advertising, and no cap on how many portfolios, holdings or transactions you
 keep.
 
-It only asks for network access, notifications and your fingerprint unlock —
-not your location, your contacts, your files or anything that identifies you.
-The permission list on this page is where you check that rather than take our
-word for it.
+It only asks for network access, notifications and your fingerprint unlock. Not
+your location, your contacts, your files or anything that identifies you. The
+permission list on this page is where you check that rather than take our word
+for it.
 
 **No account, no server, no analytics**
 
 Your holdings, quantities, cost bases, history and valuations are stored in a
-database on the phone. There is no server behind this app — no account, no
-sign-in, no sync — so there is nowhere for them to be copied to. No analytics,
+database on the phone. There is no server behind this app, no account, no
+sign-in and no sync, so there is nowhere for them to be copied to. No analytics,
 no telemetry, no crash reporting, no advertising. The app opens behind your
 fingerprint or face unlock, and a privacy mode masks every figure on screen.
 
@@ -235,16 +235,16 @@ half hour, including while the app is closed, so a price alert can fire.
 
 Those requests go from your phone straight to those endpoints: there is no
 server of ours in between, and nothing of ours to log them. Those services
-learn which tickers are being priced — never how much you hold, what you paid,
-or what any of it is worth. The app asks what a ticker is worth; it does not
-hand over a record.
+learn which tickers are being priced. They are never told how much you hold,
+what you paid, or what any of it is worth. The app asks what a ticker is worth;
+it does not hand over a record.
 
 **If you lose your phone**
 
 Android's backup is told to leave this app's data alone: the database is kept
 out of Google backup and out of phone-to-phone transfer, so it is not in
-anyone's cloud. That cuts both ways, and it is better said plainly — if the
-phone goes and you have no copy, the ledger goes with it. A switch in Settings
+anyone's cloud. That cuts both ways: if the phone goes and you have no copy,
+the ledger goes with it. A switch in Settings
 puts an export, not the database, into Google backup if you prefer; it is off
 until you turn it on. Or write a JSON backup any time and restore it into a
 fresh install.
@@ -288,7 +288,7 @@ total at the top is the whole of what you own.
 - A full ledger you can type into: dividends, interest, deposits, transfers
 - Thirty display currencies, each transaction converted at its own date's rate
   rather than today's
-- Price alerts, checked by the device itself — no server watches for you
+- Price alerts, checked by the device itself; no server watches for you
 
 ---
 
