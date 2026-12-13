@@ -789,7 +789,7 @@ lead with what the viewer gets:
 | Portfolio | Shares, crypto and cash. One total. | Everything you own, in one total. |
 | One holding | Every holding, down to the fee. | See what each holding actually made you. |
 | Import/export | Come from any app. Leave with everything. | Already using Delta, DEGIRO or Coinbase? Bring it all across. |
-| Privacy | No account. Your figures stay on the phone. | No account. Your financial information never leaves your phone. |
+| Privacy | No account. Your figures stay on the phone. | No account, no server, no tracking. Your figures never leave your phone. |
 
 Every line still clears the 0.5s + 0.3s-a-word reading floor, and each one now
 **ends inside its own shot** rather than across a join — the second caption was
@@ -820,3 +820,44 @@ numbers never leave the phone. *Upload* means sending a file somewhere, so the
 two captions would contradict each other on screen — and the claim being
 undermined is the strongest one the app has. Nothing is uploaded; a CSV is read
 on the device.
+
+## The claim that could not go in the privacy line
+
+The line asked for was "no account, no server, no third parties". The first two
+are true. **The third is not, and this project has already made that exact
+mistake once.** `CLAUDE.md:64` records it:
+
+> Values, quantities, cost bases and history never leave the phone. **The
+> tickers do** — … it is written here rather than glossed because the stronger
+> claim, that nothing about the portfolio leaves, was made for months and was
+> not true.
+
+Checked against the code rather than the note: `packages/data/src/sources/`
+reaches nine third-party hosts — `api.binance.com`, `query1`/`query2`
+`.finance.yahoo.com`, `api.coingecko.com`, `api.frankfurter.dev`,
+`api.twelvedata.com`, `www.alphavantage.co`, `api.alternative.me`. Pricing a
+portfolio means naming it, and the background runner repeats that every half
+hour with the app closed.
+
+A docs overclaim is a thing to correct. **The same sentence on a store listing
+has to agree with the Data safety declaration filed beside it**, and a listing
+that contradicts its own data form is a takedown risk — on the one claim this
+app's whole pitch rests on.
+
+The shipped line keeps the rhythm with three true negatives — **no account, no
+server, no tracking** (no telemetry, no analytics, no crash payloads) — and
+ends on **figures**, which is the precise word: amounts, costs and history
+never leave, while the tickers do.
+
+Noting the near miss in the other direction too. "Your *financial information*
+never leaves your phone" was adopted earlier in the same session as the
+stronger phrasing, and it is — and it is also less accurate, because what you
+hold is financial information and it does go out. "Figures" was the defensible
+word all along.
+
+**The beat was re-captured rather than the line cut.** Twelve words need 4.10s
+against the 0.5s + 0.3s-a-word floor; the privacy clip went from 114 frames to
+141 (4.70s), the end card moved to 23.467, and the film is 28.4s — inside the
+thirty that autoplay. On the browser rig that is a parameter, which is the
+argument for the rig restated: the copy decided the length of the shot, instead
+of the shot deciding the copy.
