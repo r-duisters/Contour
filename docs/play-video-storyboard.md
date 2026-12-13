@@ -763,3 +763,36 @@ through `@remotion/google-fonts`, which fetches at render time. HyperFrames
 lints a named family with no local `@font-face`, and Inter is not installed on
 this machine, so the composition uses the system sans stack. Shipping the
 woff2 into the project and declaring it is the fix if the type has to match.
+
+## The end-card mark, and the captions that did not sell
+
+Two notes from Roy on the HyperFrames cut: the mark on the last frame was not
+the same as the splash, and the captions were not selling the app.
+
+**The mark was drawn at the wrong proportion, not the wrong shape.** The paths
+in the end card are the right ones — the 512-space ring and tick that
+`scripts/generate-icons.mjs` emits — but they were sized by eye. The splash
+(`android/app/src/main/res/drawable/contour_splash_icon.xml`) draws that glyph
+at `scaleX/scaleY 0.203207` inside a blue disc of radius 56, which makes the
+**ring 0.58059 of the disc's radius** and fixes both stroke weights against
+the same number. The end card's blue tile is 320px across, so the glyph must
+render at `297.3/512` of the viewBox, not the `200/448` it had — a ring of 92.9
+instead of 71.4. The proportion is now derived from the splash's own transform
+rather than chosen, so the two cannot drift apart by taste.
+
+**The captions described the screen instead of selling the app.** Each old line
+named what was visible; none said why a person would want it. The replacements
+lead with what the viewer gets:
+
+| Beat | Was | Now |
+|---|---|---|
+| Portfolio | Shares, crypto and cash. One total. | Everything you own, in one total. |
+| One holding | Every holding, down to the fee. | See what each holding actually made you. |
+| Import/export | Come from any app. Leave with everything. | Bring your history in. Take it out any time. |
+| Privacy | No account. Your figures stay on the phone. | No account, no tracking. Your numbers never leave. |
+
+Every line still clears the 0.5s + 0.3s-a-word reading floor, and each one now
+**ends inside its own shot** rather than across a join — the second caption was
+moved from 13.00 to 12.30 for that reason alone. The starts and durations live
+twice, on the clip and in the timeline array, which is a drift waiting to
+happen; the array carries a comment saying so.
