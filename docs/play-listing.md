@@ -1,0 +1,231 @@
+# Play Store listing — the copy we ship
+
+The title, short description and full description for Contour's Google Play
+listing, plus the positioning they come from. Written to `BRAND.md`'s voice —
+plain, exact, unhurried, British spelling, sentence case — and checked against
+Play's Metadata policy, which bans more words than people expect.
+
+Supersedes the listing copy in the throwaway working brief. That brief lives in
+a scratch directory a reboot can clear; this file is the one to edit.
+
+Rewritten 13 December 2026, after the preview video was cut. **The listing and
+the video now tell the same story in the same order**, which they did not
+before: the video opened on fragmentation and the listing opened on privacy.
+Play shows them on one page, and a page that argues two ways argues neither.
+
+---
+
+## Positioning
+
+> **Shares, crypto and cash in one ledger — and the ledger is yours.**
+
+Fragmentation is the hook; ownership is the reason to trust it. That order
+matters and it is the opposite of the first draft.
+
+**Privacy does not make anyone install a portfolio tracker.** It makes them
+keep one. A person browsing Play has a problem — their holdings are spread
+across a broker, an exchange and a notes app — and "no account, no server" does
+not answer it. One ledger does. Ownership is what they find out second, and it
+is what stops them leaving.
+
+This is also why the **offline claim is not a pillar any more**. Every tracker
+caches its last values and draws them with the network off, so "works offline"
+reads as a differentiator to us and as table stakes to everyone else. It is
+true, it is worth one line in the feature list, and it cannot carry a listing.
+*(Decided 13 December 2026, overruling the earlier plan that made it the
+argument.)*
+
+The two pillars that survive are below. Everything else is a feature.
+
+### Pillar 1 — the data stays on the device
+
+Holdings, quantities, cost bases, transaction history and valuations live in a
+database on the phone and are not copied to any third-party server. No account,
+no sign-in, no sync service, no analytics, no telemetry, no crash reporting, no
+advertising.
+
+**The caveat that must travel with it.** Pricing a portfolio means naming it,
+so the ticker symbols go to public price endpoints, and each held asset's logo
+is fetched once. Those services learn which tickers are being priced — never
+the amounts, the cost bases or the totals.
+
+The two paragraphs are one claim. **Never ship the first without the second**,
+and never reach for "fully offline", "nothing leaves your phone" or "100%
+private": `CLAUDE.md:64` records that the stronger claim was made for months
+and was not true. A docs overclaim gets corrected; the same sentence in a
+listing has to agree with the Data safety declaration filed beside it, and an
+inconsistency there is its own policy problem.
+
+### Pillar 2 — nothing stops you leaving
+
+**Contour ships an exporter for a competing open-source tracker.** That one
+fact is the whole argument, and it is checkable rather than claimed — the code
+to leave for Ghostfolio is in the repository. Lead with it.
+
+Seven readers in (`import-formats.ts`): Delta, Binance, Coinbase, Kraken,
+Trading 212, DEGIRO, and a generic column mapper for anything else. Three
+writers out (`export.ts`): plain CSV, a versioned JSON backup that restores,
+and Ghostfolio CSV.
+
+Underneath that, the structure: the database is a file on the device, the
+source is AGPL-3.0-or-later, there is no account to close and no server to
+switch off from the other end.
+
+---
+
+## The copy
+
+### Title
+
+**Contour**
+
+`BRAND.md`: "Write it Contour. Never 'Contour App', never a tagline." Play
+allows 30 characters and most would ship "Contour: Portfolio Tracker" for
+discovery. That is a tagline welded to the name, and a brand rule broken for
+distribution is a brand rule you have stopped having. The short description and
+the category carry discovery instead.
+
+### Short description — 80 characters
+
+    Shares, crypto and cash in one ledger, on your phone, with no account to make
+
+77 characters. Leads on the hook, closes on the pillar — the listing in one
+line. No full stop: Play asks for one only when the short description runs to
+more than one sentence.
+
+Alternatives, if the first reads long:
+
+    Shares, crypto and cash in one ledger that stays on your phone            (62)
+    One ledger for shares, crypto and cash, kept on the device it was entered on  (76)
+
+### Full description
+
+Play renders limited HTML and allows 4,000 characters. This is well under.
+
+---
+
+Your shares are with a broker, your coins are on an exchange, and the cash that
+ties them together is in neither. Contour puts all three in one ledger, priced
+in the currency you actually spend, on your own device.
+
+There is no account to create and no server behind it.
+
+**Your data stays on your device**
+
+Your holdings, quantities, cost bases, transaction history and valuations are
+stored on the phone. They are not copied to any third-party server. Contour
+collects no analytics and no telemetry, reports no crashes to anyone, and
+carries no advertising. There is no account and no sync service.
+
+**What does leave, and why**
+
+Pricing a portfolio means naming it. To fetch prices, Contour sends the ticker
+symbols you hold to public market endpoints: Binance for crypto, Yahoo Finance
+for shares, and the European Central Bank's published rates for currency
+conversion. It also fetches each held asset's logo once. Those services learn
+which tickers are being priced — not how much you hold, not what you paid, and
+not what any of it is worth.
+
+**Nothing stops you leaving**
+
+Your transactions arrive from a CSV and leave as one. Contour reads exports
+from Delta, Binance, Coinbase, Kraken, Trading 212 and DEGIRO, and will map the
+columns of any other CSV you have. It writes your ledger back out as plain CSV,
+as a complete JSON backup you can restore, and in the format another portfolio
+tracker, Ghostfolio, imports.
+
+That last one is deliberate. If you stop liking this app, the way out is
+already built, already tested, and written to a format somebody else reads.
+
+**It cannot be taken away from you**
+
+The database is a file on your own device. The source is published under the
+GNU Affero General Public License, version 3 or later, so you can read exactly
+what it sends and where. There is no account that can be closed and no server
+that can be switched off from the other end. If this project ever stops, or
+changes in a way you dislike, your copy keeps working and anyone is free to
+continue it.
+
+**What it does**
+
+- Holdings, total value, day change and a history chart over any period
+- A page per asset, with cost basis and realised and unrealised gain
+- Insights: performance against a benchmark, which holdings made the money,
+  and how concentrated the portfolio has become
+- A full ledger, including dividends, interest, deposits and transfers
+- Thirty display currencies, each transaction converted at the rate on its own
+  date rather than today's
+- Price alerts, checked by the device roughly every half hour when Android
+  allows it, and immediately whenever you open the app
+- A privacy mode that masks every figure on screen
+- Opens and answers every screen from its own database with the network off;
+  prices go stale, and it says so rather than hiding it
+
+---
+
+## Words to keep out
+
+Play's Metadata policy bans these in store metadata, and the first two are the
+ones you would reach for naturally.
+
+- **"Free"** — promotional language. "Free software under the AGPL" is a
+  licence statement and defensible; "free alternative" is not. **This applies
+  to the preview video and the feature graphic too**, which are store assets
+  under the same policy — so the trailer's end card says "No account. No ads."
+  rather than "Free".
+- **"No subscription"** — arguably price information. The factual "no account
+  to create and no server behind it" says the same thing and survives.
+- Also banned: "Best", "#1", "Top", "New", "Discount", "Sale", download counts,
+  any call to action, emoji, special characters, repeated punctuation, and
+  capitalisation for emphasis.
+
+## Naming a competitor
+
+Play lists **"data comparison of apps or brands"** among its examples of common
+violations, so there is no comparative framing anywhere in the listing.
+
+**Naming an import format is not a comparison.** "Reads exports from Delta,
+Binance, Coinbase, Kraken, Trading 212 and DEGIRO" is descriptive use — it is
+what the parser actually reads, it is checkable, and it reaches the people
+searching for it without claiming anything about anyone.
+
+**The preview video is the open question.** Its third caption reads "Already in
+Delta, DEGIRO or Coinbase? Bring it across." That addresses those apps' users
+directly, which is nearer to displacement marketing than to a feature list, and
+the video is a store asset under the same policy as the description. The safer
+phrasings, in descending order of force:
+
+1. *Already in Delta, DEGIRO or Coinbase? Bring it across.* — current; most
+   motivating, most exposed
+2. *Imports from Delta, DEGIRO, Coinbase and three more.* — descriptive,
+   matches the description's own wording, keeps the brand recognition
+3. *Already tracking somewhere else? Bring it across.* — no brands, no risk,
+   and much weaker, because the viewer has to guess whether their app is covered
+
+My reading is that 1 is defensible and 2 is safe, and the gap in persuasive
+power between them is small — the recognition does the work, not the "already
+in". Worth a deliberate decision rather than a default.
+
+## The subscription grievance, and where it belongs
+
+"Your free app became a paid subscription? Use this" is the most motivating
+sentence available for this audience, and it cannot go in the listing: it is a
+brand comparison and a call to action, two violations at once.
+
+It also costs more than it looks. Contour declares **non-trader**, and Google's
+trader criteria include managing publishing "as a business". An app with no
+payment path and a hobby posture is a strong non-trader record; the same app
+running competitive-displacement marketing is a weaker one. The declaration is
+worth more than the slogan — it is what keeps a home address off the listing.
+
+The real grievance is not "that app got expensive". It is **"it changed under
+me and I had no recourse"**. The "It cannot be taken away from you" block above
+answers that completely, and it is checkable rather than snide.
+
+The direct version belongs in the GitHub README, where comparative discussion
+is normal and no policy applies:
+
+> I built this after a tracker I relied on moved to a subscription and took my
+> ten years of transactions with it. Contour keeps the ledger on your own
+> device, exports it on demand, and is licensed so that nobody — including me —
+> can put it behind a paywall later.
