@@ -789,7 +789,7 @@ lead with what the viewer gets:
 | Portfolio | Shares, crypto and cash. One total. | Everything you own, in one total. |
 | One holding | Every holding, down to the fee. | See what each holding actually made you. |
 | Import/export | Come from any app. Leave with everything. | Already using Delta, DEGIRO or Coinbase? Bring it all across. |
-| Privacy | No account. Your figures stay on the phone. | No account, no tracking. Your numbers never leave. |
+| Privacy | No account. Your figures stay on the phone. | No account. Your financial information never leaves your phone. |
 
 Every line still clears the 0.5s + 0.3s-a-word reading floor, and each one now
 **ends inside its own shot** rather than across a join — the second caption was
