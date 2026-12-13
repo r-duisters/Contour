@@ -4,8 +4,12 @@
 
 <h1 align="center">Contour</h1>
 
-A portfolio tracker for crypto and equities that runs on your own machine, or
-on your own phone, and asks nobody's permission to do it.
+A portfolio tracker for crypto, stocks, ETFs and cash that runs on your own
+machine, or on your own phone, and asks nobody's permission to do it.
+
+An exchange account shows what is on that exchange; a broker shows what is at
+that broker. Contour holds all of it, with the cash moving between, so the total
+at the top is the whole of what you own.
 
 There is no account, no sign-up and no Contour server. Your holdings, what you
 paid, and what you have done with them are a file on hardware you control. The
@@ -29,8 +33,9 @@ on their terms, in their format, for as long as they care to support it.
 Contour is the other arrangement. Your ledger is a file on your own machine. The
 app reads it; nothing else does.
 
-- **Bring your history with you.** Import a Delta-by-eToro CSV export and your
-  positions, cost bases and dates come across intact.
+- **Bring your history with you.** Import a CSV from Binance, Coinbase,
+  Trading 212, Kraken, DEGIRO or Delta, or map the columns of any other, and
+  your positions, cost bases and dates come across intact.
 - **Take it away again, whenever.** Export the whole ledger to CSV or JSON in
   one click. Not a support ticket, not a GDPR request, not a scraper — a button,
   and a file you can read in a text editor.
@@ -46,6 +51,14 @@ If Contour stops suiting you, export and go. A tool you can leave without
 losing anything is the only kind worth trusting with a decade of records.
 
 ## What it looks like
+
+<p align="center">
+  <a href="VIDEO_URL_PENDING">
+    <img src="docs/screenshots/trailer-poster.png" alt="Twenty-eight seconds of Contour running on a phone" width="300">
+  </a>
+</p>
+
+<p align="center"><em>Twenty-eight seconds, no sound. Click to play.</em></p>
 
 | Portfolio | An asset | Markets | Ledger |
 |---|---|---|---|
@@ -64,8 +77,9 @@ transactions behind them are an illustrative ledger, not anybody's positions.*
 - **Portfolio** — holdings, valuation, day change, and a history chart over any
   timeframe. Multi-currency, converted at the rate on the *trade's* date rather
   than today's, so a cost basis stays put.
-- **Ledger** — every transaction, typed in or imported from a Delta-by-eToro
-  CSV export, and exported back out again.
+- **Ledger** — every transaction, typed in or imported from a CSV, and
+  exported back out again as CSV, as JSON, or in the format another portfolio
+  tracker, Ghostfolio, imports.
 - **Insights** — benchmarks against what you could have bought instead, what
   actually made the money, and how concentrated you are.
 - **Markets** — an index strip, a ranked table, the day's winners and losers.
@@ -103,7 +117,7 @@ filesystem can do. Run either, or both.
 | Insights — benchmarks, contributors, concentration | ✅ | ✅ |
 | Markets board | ✅ | ✅ |
 | One exchange's members and range | — | ✅ |
-| Delta CSV import, CSV/JSON export | ✅ | ✅ |
+| CSV import (6 formats), CSV/JSON/Ghostfolio export | ✅ | ✅ |
 | Multi-currency, converted at the trade's date | ✅ | ✅ |
 | Price-target and percentage-move alerts | ✅ | ✅ |
 | **How alerts reach you** | Android notifications | webhook + Web Push |
@@ -192,10 +206,16 @@ out on the device, so the request says nothing about you — it costs about 26 K
 a refresh instead of a few hundred bytes. Shares have no equivalent; no provider
 publishes every listing at once.
 
-What is avoidable is avoided. Asset logos are bundled in the APK rather than
-fetched, because asking a CDN for a coin's icon tells it what you hold. Network
-access is injected rather than reached for, so what talks to the outside is
-countable — `docs/security-review-2026-08-30.md` counts it.
+**Logos are a third thing that leaves, and it was a deliberate trade.** They
+used to be bundled in the APK, precisely because asking a CDN for a coin's icon
+tells it what you hold. That bundle was a redistribution of artwork this project
+has no licence to: CoinGecko forbids it and parqet grants nothing. So the device
+now fetches each held asset's logo once and caches it, which leaks the same
+thing the price request already does. Fetching the whole set instead would have
+leaked nothing and was not chosen; `docs/asset-logos.md` argues both halves.
+
+Network access is injected rather than reached for, so what talks to the outside
+is countable — `docs/security-review-2026-08-30.md` counts it.
 
 **Android backup is off unless you ask.** One directory is eligible and it is
 empty until you switch it on in Settings → Privacy, and even then it holds an
