@@ -83,3 +83,22 @@ keystore.properties
 *.jks
 *.keystore
 .logo-measure/
+
+# Working documents, kept out of the public repository on 2026-12-13.
+# They stay on disk and are read every session; they are not what somebody
+# cloning Contour needs, and several carried launch logistics and business
+# identifiers that had no reason to be published. The line is: a doc stays
+# public when it is needed to use, trust, build on, or legally comply with
+# the app. Everything else — plans, specs, store copy, launch steps, design
+# explorations — is working material.
+docs/superpowers/
+docs/play-assets/
+docs/strategy/
+docs/play-release.md
+docs/play-listing.md
+docs/play-capture-brief.md
+docs/play-video-storyboard.md
+docs/ghostfolio-front-end.md
+docs/carried-forward.md
+docs/design-audit-2026-08-23.md
+docs/security-testing-plan-2026-09-09.md

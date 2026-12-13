@@ -333,8 +333,10 @@ npm run android:build     # android/app/build/outputs/apk/debug/app-debug.apk
 to the phone and open it. Point Gradle at your SDK with
 `android/local.properties` (`sdk.dir=/path/to/Sdk`) and set `JAVA_HOME`.
 `npm run android:release` and `npm run android:bundle` produce the signed
-release APK and the Play bundle — see `docs/play-release.md`, including why an
-unsigned artefact is the correct default when no key is configured.
+release APK and the Play bundle. With no signing key configured both produce an
+unsigned artefact rather than failing, which is the right default: an unsigned
+APK is obviously not installable, where a build that silently signed with a
+throwaway key would be.
 
 Every change needs a new APK; nothing is served live any more. That is the price
 of it working with the network off. Settings → About → *Download the Android

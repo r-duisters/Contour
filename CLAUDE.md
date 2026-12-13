@@ -4,7 +4,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Brand and layout
 
-`docs/carried-forward.md` lists what is known about and not done: verified
+`docs/carried-forward.md` (a working file, kept local and not in the public
+repository) lists what is known about and not done: verified
 bugs, the capability gaps Phase 4 inherits, deferred review findings, and the
 decisions waiting on a person. Read it before planning a phase — the per-phase
 ledgers that used to hold this are deleted when their phase merges.
@@ -52,7 +53,8 @@ Persistence: **SQLite via Prisma 6**.
 Where it is going: the logic was moved out of the server so the same code runs inside an Android
 APK with no server behind it. Phase 2 built that seam — see **The data seam** below — and Phase 4
 shipped the device build. The plan is
-`docs/superpowers/specs/2026-08-22-standalone-android-design.md`.
+`docs/superpowers/specs/2026-08-22-standalone-android-design.md`, local like the
+rest of `docs/superpowers/`.
 
 ## The direction, and what it rules out
 
@@ -608,7 +610,7 @@ MQTT is a viable alternative (publish to `trader/signals/<symbol>`), but isn't i
   is why the setup flow offers a way to lift it
   (`BatteryOptimizationPlugin`, which opens Android's
   battery-optimisation list — the one-tap dialog needs a permission
-  Google Play forbids this app; see `docs/play-release.md`).
+  Google Play forbids this app; see `docs/play-release.md`, local).
   Both write dedupe marks in the same shape to different stores, so one
   condition can notify once from each: a duplicate is a cheaper failure than
   silence. That is why `alert-rules.ts` is pure and `alert-pricing.ts` is a

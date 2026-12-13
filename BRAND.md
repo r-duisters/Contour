@@ -254,8 +254,8 @@ clicked:
   removing it, so the viewer gets two competing texts and reads neither. This
   was tried and rejected in the real cut.
 - The current instances live in `docs/play-listing.md` (the listing copy) and
-  `docs/play-video-storyboard.md` (the film). This file governs; those are
-  where it has been applied.
+  `docs/play-video-storyboard.md` (the film), both kept local rather than
+  published. This file governs; those are where it has been applied.
 
 ## Layout
 
