@@ -108,7 +108,7 @@ filesystem can do. Run either, or both.
 | Ledger, cost basis, realised profit | ✅ | ✅ |
 | Insights — benchmarks, contributors, concentration | ✅ | ✅ |
 | Markets board | ✅ | ✅ |
-| One exchange's members and range | — | ✅ |
+| One exchange's members and range | ✅ | ✅ |
 | CSV import (6 formats), CSV/JSON/Ghostfolio export | ✅ | ✅ |
 | Multi-currency, converted at the trade's date | ✅ | ✅ |
 | Price-target and percentage-move alerts | ✅ | ✅ |
@@ -118,10 +118,11 @@ filesystem can do. Run either, or both.
 | Backtester | — | ✅ web only |
 | PineScript analyzer and script library | — | ✅ web only |
 | Indicator (risk-metric) alerts | — | ✅ web only |
-| Full equity background panel | partial | ✅ |
+| Full equity background panel | ✅ | ✅ |
 | Lock | the device lock, and its biometrics | password and passkeys |
 | Opt in to Android's Google Drive backup | ✅ | — |
 | Install as a PWA, iPhone included | — | ✅ |
+| Read the same ledger from a laptop or a tablet | — | ✅ |
 
 ### What running a server adds
 

@@ -26,26 +26,45 @@ here. It needs a D-U-N-S number — already issued, **473999192**, so no request
 and none of the up-to-30-day wait Google warns about — plus a register extract
 and photo ID.
 
-The cost that replaces the testers is an identity that cannot be edited
-afterwards, and one trap worth stating twice: **hiding an address in the
-national register does not hide it on Google Play.** Google displays the legal
-address from the verified payments profile to satisfy EU trader-transparency
-rules, regardless of what the register shows publicly. Only registering a
-*different* address changes what Play publishes. And three records have to
-agree — register extract, D&B profile, payments profile — while D&B does not
-follow a register change on its own, so budget for a second correction with
-Altares after the first. #68 carries the checklist.
+The cost that replaces the testers is a published identity, and one trap worth
+stating twice: **hiding an address in the national register does not hide it on
+Google Play.** For an organisation account Google displays the legal name, the
+D-U-N-S number, the legal address and the developer contact details on the
+store page, and in the EU the DSA's trader-transparency rules make that
+mandatory rather than optional.
 
-**2. The source obligation.** Contour is AGPL-3.0. Distributing the binary
-obliges you to offer the corresponding source to whoever receives it. The
-repository is not public yet (#53, blocked on #41 and the PineScript licence
-question), so the offer has to be satisfied another way for the first release.
+**The stale D&B record does not stay invisible; it becomes the published
+address.** Google's own requirement is that "the legal name and address in your
+Google payments profile match those in your Dun & Bradstreet profile"
+(<https://support.google.com/googleplay/android-developer/answer/13634888>), so
+there are only two outcomes and neither is "it quietly ages out":
 
-`scripts/offline-tree.mjs` reports **0 PineScript-derived files reachable** from
-the device build, so the offline subset can be published even while the whole
-repository cannot. A source tarball of that subset, hosted anywhere stable and
-named in the listing, discharges the obligation. Do not upload the binary before
-the source it corresponds to is reachable.
+- Enter the **new** address and the payments profile disagrees with D&B.
+  Verification fails; this is the commonest organisation-account rejection.
+- Enter the **old** address so verification passes, and the old address is what
+  Play publishes.
+
+A KVK change does not help here, because Google reads D&B and **D&B does not
+follow a register change on its own**. Nothing propagates until Altares is
+asked. *Confirmed 13 December 2026: the KVK registration has been updated and
+the D&B record has not, so this is the live blocker.*
+
+Correcting it after registering is possible — a name or address change inside
+the same country updates the existing payments profile rather than needing a
+new one — but the old address is public while the correction runs, and it still
+runs at D&B's pace. **Ask Altares to update the existing D-U-N-S record, not to
+issue a new number**: a changed D-U-N-S forces a new payments profile, which is
+the genuinely painful path.
+
+**2. The source obligation — resolved 13 December 2026.** Contour is AGPL-3.0,
+so distributing the binary obliges you to offer the corresponding source to
+whoever receives it. This used to need a hosted tarball of the offline subset,
+because the repository was private.
+
+<https://github.com/r-duisters/Contour> **is now public**, and the full
+description names it, so the obligation is discharged by the repository itself.
+The rule that remains is the ordering one: **do not upload a binary before the
+commit it was built from is pushed.**
 
 ---
 
@@ -186,6 +205,11 @@ in the listing and no argument later.
 
 ### 5. The rest of the listing
 
+**The copy is written.** `docs/play-listing.md` holds the title, the short
+description and the full description as they ship, with the reasoning behind
+each. Paste from there; do not rewrite in the Console, or the two drift and the
+file stops being the record.
+
 - **Privacy policy URL** — required for every app. Host `docs/privacy-policy.md`
   somewhere public and stable and paste the URL. A public gist works while the
   repository is private.
@@ -198,10 +222,20 @@ in the listing and no argument later.
   hold funds, lend, transfer money or handle cryptocurrency custody. It displays
   prices and records what its user typed. Answer accordingly; do not leave it
   blank.
-- **Graphics** — a 512×512 icon, a 1024×500 feature graphic, and at least two
-  phone screenshots. `scripts/generate-icons.mjs` is the only place the mark's
-  geometry lives; generate from it rather than exporting by hand, so the store
-  icon and the launcher icon cannot drift.
+- **Graphics — all three exist; upload these files, do not make new ones.**
+
+  | Asset | File |
+  |---|---|
+  | Store icon, 512×512 | `docs/play-assets/contour-store-icon-512.png` |
+  | Feature graphic, 1024×500 | `docs/play-assets/contour-feature-graphic-1024x500.png` |
+  | Phone screenshots, 780×1688 | `docs/screenshots/*.png` (four portrait) |
+
+  The store icon is a copy of `apps/web/public/icons/maskable-512.png`, which
+  `scripts/generate-icons.mjs` writes from the one place the mark's geometry
+  lives. It is the *maskable* variant on purpose: a full-bleed square with
+  square corners, because Play applies its own rounding and an icon that
+  arrives pre-rounded gets rounded twice. Regenerate rather than export by
+  hand, so the store icon and the launcher icon cannot drift.
 - **Ads** — declare none. There are none.
 
 ---
@@ -258,11 +292,32 @@ leaving it to be rediscovered.
 
 ---
 
+## The order to do it in
+
+The account is **last**, not first. It is the only step that locks something in
+publicly, and every other item here is independent of it.
+
+1. **Correct the D&B record with Altares.** The critical path, and the only
+   step with someone else's turnaround in it. Start it first, finish it last.
+2. Host `docs/privacy-policy.md` and keep the URL.
+3. Generate the upload key, if it is not already in `android/keystore.properties`.
+4. Build and sign the bundle (§3).
+5. Register the account, US$25, **organisation** (§1).
+6. Create the app, paste the listing from `docs/play-listing.md`, upload the
+   three graphics named in §5.
+7. Data safety form (§4), content rating, target audience, financial-features
+   and ads declarations.
+8. Upload the bundle to a closed track first, then promote. An organisation
+   account needs no 12-tester period, but a track you can withdraw is cheaper
+   than a production listing you cannot.
+
 ## Still open
 
-- The account identity (#68), blocked on a register change. Everything else on
-  this page is independent of it and can proceed now.
-- The source offer: publish the offline subset, or resolve #53.
+- **The D&B address.** See "The two things that will actually delay this".
+  Everything else on this page can proceed in parallel.
+- *Issue numbers in this file (#41, #53, #61, #67, #68) refer to the archived
+  `r-duisters/Trader` repository and do not resolve in `r-duisters/Contour`.
+  They are left as provenance, not as links to follow.*
 - Instructions for lifting the background restriction per manufacturer (#67) —
   the user-facing cost of losing the one-tap battery dialog.
 - `/api/app/download` still serves whatever the last build produced (#61's last
