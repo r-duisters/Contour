@@ -48,15 +48,44 @@ the opposite of what looks sensible:
   similar to your app icon, as this will cause duplications when shown in
   context with your app icon." The mark is therefore absent: the contour field
   is the branding element, an extension of the icon rather than a copy of it.
-- **Not near-black.** "Avoid using pure white or dark gray. These colors can
-  blend in with the Play Store background." `BRAND.md` makes `#0a0a0a` the
-  app's ground, and that is right inside the app and wrong here — the ground is
-  brand blue, with the icon's own `#2563eb` at its heart.
+- **Not near-black** — with one deliberate exception, below. "Avoid using pure
+  white or dark gray. These colors can blend in with the Play Store
+  background."
 
-**The field is the name.** `BRAND.md`: "A contour line joins points of equal
-value, and a field of them is how a gradient is drawn on a flat page — which is
-what this app does to a portfolio." The rings are generated from a closed polar
-function, not drawn, so they are reproducible and carry no stock-art licence.
+## The art is the app's own entrance, not an invention
+
+A version of this graphic used a field of generated contour lines: a literal
+pun on the app's name, and a shape that appears **nowhere in the product**.
+Roy named the real identity on 13 December 2026 — dark ground, a blue bloom
+behind the mark, a rising price line — and he was describing something exact.
+It is `packages/ui/src/TradingBackdrop.tsx`, the entrance backdrop, in three
+layers:
+
+```
+bg-neutral-950
++ radial-gradient(120% 75% at 50% 28%, rgba(59,130,246,0.10), … 58%)
++ polyline LINE, #3b82f6, opacity 0.18
++ vignette
+```
+
+This graphic is those three layers, in that order, with **the polyline's points
+copied from `TradingBackdrop.tsx` rather than redrawn** — the same rule the
+mark follows with `generate-icons.mjs`, for the same reason: a second hand-made
+copy is how two surfaces drift apart.
+
+Two values are amplified, because a store thumbnail is not a phone held at
+arm's length: the glow goes 0.10 → 0.54 and the line 0.18 → 0.55. The line
+also moves below the wordmark. In the app it crosses the upper area behind a
+login form; here that is where the name sits, and the app's line is near-flat
+by design, so across a 1024×500 crop it read as a squiggle through the
+lettering rather than as a chart.
+
+**This is the deliberate departure from Play's colour advice.** The ground is
+`#0a0a0a`, which is the "dark gray" the guidance warns blends into the store
+background. It stands because the alternative — a bright blue plate — is a
+world this app does not have, and the bloom at the centre is vivid enough that
+the plate does not read as flat dark. If the listing ever looks lost in a
+collection, raise the bloom before abandoning the ground.
 
 **The line carries the breadth claim, not the refusals.** "No account, no ads,
 no limits" is the position and is already the film's opening caption; the
