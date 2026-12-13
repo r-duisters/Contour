@@ -112,25 +112,34 @@ the category carry discovery instead.
 
 ### Short description — 80 characters
 
-    No account, no ads, no limits. Your figures never leave your phone
+    No account, no ads, no limits. Your portfolio is stored only on your phone
 
-66 characters. Three refusals and the reason for them — the whole position in
+74 characters. Three refusals and the reason for them — the whole position in
 one line, and not a word about what the app tracks, because every competitor's
 line is already about that.
 
-**It said "your portfolio" until 13 December 2026, and that was the overclaim
-BRAND.md forbids.** A reasonable reader takes "portfolio" to include *which
-assets* are held, and the tickers do leave — every half hour, with the app
-closed. The rule in BRAND.md is that the egress caveat travels with the claim
-in the same block, and **a short description has no block**: 80 characters
-cannot carry a qualification, so the claim made here has to be true
-unqualified. "Figures" is that claim. Amounts, costs, history and valuations
-genuinely never leave the device; a ticker is not a figure.
+**The fix was the verb, not the noun** — found 13 December 2026, after three
+attempts at the noun failed. The line read "Your portfolio never leaves your
+phone", then "Your figures never leave your phone"; "your information" and
+"your investments" were both proposed and both have the same defect.
+"Portfolio", "investments" and "information" all mean, to a reasonable reader,
+*which assets are held* — and the tickers do leave, every half hour, with the
+app closed. BRAND.md's rule is that the egress caveat travels with the claim in
+the same block, and **a short description has no block**: 80 characters cannot
+carry a qualification, so a claim made there has to be true unqualified.
 
-Alternatives, both using the same word for the same reason:
+Narrowing the noun to "figures" made it true and made it dry. **Changing
+"never leaves" to "is stored only on" makes the broad noun true**, because the
+two are different claims: transmission versus storage. Nothing about the
+portfolio is *stored* anywhere but the device — no account, no server copy, no
+sync — and that holds for the whole of it, tickers included. The transient
+price requests are transmission, and the full description's "What does leave,
+and why" is where that belongs.
 
-    No account, no ads, no limits — your figures stay on your own phone           (67)
-    No account to make, no ads, no limits — and your figures stay on the phone    (74)
+Any claim written here must be a storage claim for this reason. Alternatives:
+
+    No account, no ads, no limits. Your portfolio lives only on your phone        (70)
+    No account, no ads, no limits. Your investments live only on your phone       (71)
 
 ### Full description
 

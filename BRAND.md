@@ -162,9 +162,18 @@ Two rules follow, and neither is optional:
 - **The caveat travels with the claim**, in the same block, always. "Not copied
   to any third-party server" is accurate for the data and is good copy — and it
   is only accurate while the "what does leave" paragraph sits beside it.
-- **The word is *figures*, not *financial information*.** Amounts, costs and
-  history genuinely never leave; what you hold is financial information and it
-  does. The stronger-sounding phrase is the less defensible one.
+- **Where there is room to qualify, the word is *figures*, not *financial
+  information*.** Amounts, costs and history genuinely never leave; what you
+  hold is financial information and it does. The stronger-sounding phrase is
+  the less defensible one.
+- **Where there is no room — a short description, a caption, a graphic — make
+  it a claim about *storage*, not about *transmission*.** "Your portfolio
+  never leaves your phone" is false, and narrowing the noun to "figures" to
+  rescue it costs the sentence its force. "Your portfolio is **stored only
+  on** your phone" is true of the whole portfolio, tickers included: there is
+  no account, no server copy and no sync, and a transient price request is not
+  storage. The verb is what carries the accuracy here, which is why three
+  attempts at finding a safe noun all failed.
 
 A listing claim must also agree with the **Data safety declaration** filed
 beside it. An inconsistency there is its own policy problem, on the one claim
