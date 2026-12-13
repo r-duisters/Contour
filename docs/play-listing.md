@@ -215,8 +215,7 @@ keep.
 
 It only asks for network access, notifications and your fingerprint unlock. Not
 your location, your contacts, your files or anything that identifies you. The
-permission list on this page is where you check that rather than take our word
-for it.
+permission list on this page is where you check that.
 
 **No account, no server, no analytics**
 
@@ -236,8 +235,7 @@ half hour, including while the app is closed, so a price alert can fire.
 Those requests go from your phone straight to those endpoints: there is no
 server of ours in between, and nothing of ours to log them. Those services
 learn which tickers are being priced. They are never told how much you hold,
-what you paid, or what any of it is worth. The app asks what a ticker is worth;
-it does not hand over a record.
+what you paid, or what any of it is worth.
 
 **If you lose your phone**
 
@@ -257,17 +255,17 @@ of any other CSV. It writes your ledger back out as plain CSV, as a JSON
 backup, and in the format another portfolio tracker, Ghostfolio, imports.
 
 That last one is deliberate. If you stop liking this app, the way out is
-already built, already tested, and written to a format someone else reads.
+already built and tested, in a format someone else reads.
 
-**It cannot be taken away from you**
+**If this project stops**
 
 Your ledger is a file on your own device or a CSV export away, and neither
 needs this app to stay readable. Contour is open source under the GNU Affero
 General Public License v3 or later, so you can read exactly what it sends and
 where: github.com/r-duisters/Contour
 
-No account to close, no server to switch off. If this project stops, your copy
-keeps working and anyone is free to continue it.
+No account to close, no server to switch off. Your copy keeps working, and
+anyone is free to continue it.
 
 **Crypto, stocks and ETFs in one ledger**
 
@@ -281,7 +279,7 @@ total at the top is the whole of what you own.
 - Locked behind your fingerprint or face unlock, plus a privacy mode that
   masks every figure on screen
 - Portfolio, ledger and insights work offline from the local database; prices
-  go stale, and it says so rather than hiding it
+  go stale, and it says so
 - A page per asset, with cost basis and realised and unrealised gain
 - Insights: benchmark performance, what made the money, and how concentrated
   the portfolio has become
