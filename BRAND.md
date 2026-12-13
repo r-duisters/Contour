@@ -173,7 +173,14 @@ Two rules follow, and neither is optional:
   on** your phone" is true of the whole portfolio, tickers included: there is
   no account, no server copy and no sync, and a transient price request is not
   storage. The verb is what carries the accuracy here, which is why three
-  attempts at finding a safe noun all failed.
+  attempts at finding a safe noun all failed. Once the verb is right, the
+  broad noun is safe again: "Your financial details are stored on your phone"
+  is both generic and true.
+- **Never write that data is "not shared".** It is worse than "never leaves",
+  because Play's Data safety form *defines* sharing as transferring data to a
+  third party, and the tickers are transferred to Binance and Yahoo. The
+  listing and that form are read together, and a contradiction between them is
+  a policy problem before it is a false claim.
 
 A listing claim must also agree with the **Data safety declaration** filed
 beside it. An inconsistency there is its own policy problem, on the one claim
