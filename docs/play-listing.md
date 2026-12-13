@@ -102,54 +102,56 @@ switch off from the other end.
 
 ### Title
 
-**Contour**
+**Contour: Portfolio Tracker**
 
-`BRAND.md`: "Write it Contour. Never 'Contour App', never a tagline." Play
-allows 30 characters and most would ship "Contour: Portfolio Tracker" for
-discovery. That is a tagline welded to the name, and a brand rule broken for
-distribution is a brand rule you have stopped having. The short description and
-the category carry discovery instead.
+26 of 30 characters. The brand first, then the exact phrase people type into
+Play search.
 
-### The two fields still open
+**This overrules a brand rule, knowingly** *(decided 13 December 2026, by
+Roy)*. `BRAND.md` says "Write it Contour. Never 'Contour App', never a
+tagline", and the argument against a subtitle was recorded here: a brand rule
+broken for distribution is a brand rule you have stopped having. What changed
+is that the cost was measured rather than assumed. The title is the
+highest-weighted of Play's three indexed fields, `Contour` spends 7 of its 30
+characters, and nobody searches for a word that means nothing to them yet. The
+rule still governs the product: inside the app, in the splash, on the icon and
+in every sentence of this listing it is Contour, with no tagline. The store
+title is the one surface where the name has to be found before it can be
+read.
 
-Both are ranking fields as well as copy, and both are decisions rather than
-findings. Drafted 13 December 2026; neither is applied.
+### Both ranking fields, decided
 
-**Title — 30 characters, the highest-weighted field.** `Contour` uses 7 of
-them, and nobody searches for it. The brand rule is recorded below and the
-argument for it is good; the cost is that the app is findable by name and
-almost nothing else. Play permits a descriptive subtitle and forbids only
-keyword stuffing, performance claims, emoji and capitals.
+Settled 13 December 2026, after a check pass and a count of which terms the
+listing carried. Both are above with their reasoning. The options not taken,
+kept because the next person to touch these will reach for them:
 
     Contour                        ( 7)  brand rule intact, no discovery
-    Contour: Portfolio Tracker     (26)  the exact phrase people type
     Contour: Private Portfolio     (26)  the positioning, less search volume
     Contour — Crypto & Stocks      (25)  names both worlds, omits the category
-
-**Short description — 80 characters.** It is second only to the title for
-ranking, and every candidate so far spends all 80 on positioning, with no word
-anyone types into Play search. A keyword-carrying option is included for that
-reason, not because it reads better.
 
     No account, no ads, no limits. Your financial details are stored on your phone   (78)
     No account, no ads, no limits. Your portfolio is stored only on your phone       (74)
     No account, no ads, no limits. Your financial details are never shared           (70)
-    Private portfolio tracker. No account, no ads, no limits, nothing to sign in to  (79)
 
-**The live line lost a word.** When the noun changed to "financial details",
-the **only** went with it — and "stored on your phone" without it is
+**The line that was live lost a word.** When the noun changed to "financial
+details", the **only** went with it, and "stored on your phone" without it is
 compatible with "and also on our server", which is what every cloud tracker in
-this category does. The exclusivity was the whole point of moving to a storage
-claim, so the second option is the first one repaired rather than a different
-idea.
+this category does. Anything that returns to a storage claim here has to put
+the exclusivity back.
 
 ### Short description — 80 characters
 
-    No account, no ads, no limits. Your financial details are stored on your phone
+    Private portfolio tracker. No account, no ads, no limits, nothing to sign in to
 
-78 characters. Three refusals and the reason for them — the whole position in
-one line, and not a word about what the app tracks, because every competitor's
-line is already about that.
+79 characters. The category first, then three refusals and a fourth that spells
+out the first.
+
+**The keyword came in deliberately** *(decided 13 December 2026, by Roy)*. The
+line this replaced spent all 78 of its characters on refusals and named nothing
+anyone types into Play search, in the second-highest-weighted field there is.
+"Private portfolio tracker" is three words that are a search term and the
+positioning at the same time, so the cost is one refusal's worth of space, not
+the position itself.
 
 **The fix was the verb, not the noun** — found 13 December 2026, after three
 attempts at the noun failed. The line read "Your portfolio never leaves your
@@ -213,11 +215,29 @@ and cash that keeps your ledger on your own phone. No account, no sign-in, no
 advertising, and no cap on how many portfolios, holdings or transactions you
 keep.
 
+**Features**
+
+- Crypto, stocks, ETFs and cash in one portfolio, with the cash moving between
+- Holdings, total value, day change and a history chart over any period
+- A page per asset, with cost basis and realised and unrealised gain
+- A full ledger you can type into: dividends, interest, deposits, transfers
+- Insights: benchmark performance, what made the money, and how concentrated
+  the portfolio has become
+- Markets: ranked movers, the day's winners and losers, a page per exchange
+- Price alerts, checked by the device itself; no server watches for you
+- Import a CSV from Binance, Coinbase, Trading 212, Kraken, DEGIRO or Delta,
+  or map the columns of any other; export as CSV, JSON or Ghostfolio
+- Thirty display currencies, each transaction converted at its own date's rate
+- Portfolio, ledger and insights work offline from the local database
+- No account, no server, no analytics: the ledger is a database on your phone
+- Locked behind your fingerprint or face unlock, with a privacy mode that
+  masks every figure on screen
+
+**No account, no server, no analytics**
+
 It only asks for network access, notifications and your fingerprint unlock. Not
 your location, your contacts, your files or anything that identifies you. The
 permission list on this page is where you check that.
-
-**No account, no server, no analytics**
 
 Your holdings, quantities, cost bases, history and valuations are stored in a
 database on the phone. There is no server behind this app, no account, no
@@ -249,13 +269,10 @@ fresh install.
 
 **Nothing stops you leaving**
 
-Transactions arrive from a CSV and leave as one. Contour reads exports from
-Binance, Coinbase, Trading 212, Kraken, DEGIRO and Delta, and maps the columns
-of any other CSV. It writes your ledger back out as plain CSV, as a JSON
-backup, and in the format another portfolio tracker, Ghostfolio, imports.
-
-That last one is deliberate. If you stop liking this app, the way out is
-already built and tested, in a format someone else reads.
+Your ledger imports from a CSV and exports back out as one, and it also writes
+the format another portfolio tracker, Ghostfolio, imports. That last one is
+deliberate. If you stop liking this app, the way out is already built and
+tested, in a format someone else reads.
 
 **If this project stops**
 
@@ -272,21 +289,6 @@ anyone is free to continue it.
 An exchange account shows what is on that exchange; a broker shows what is at
 that broker. Contour holds all of it, with the cash moving between, so the
 total at the top is the whole of what you own.
-
-**What it does**
-
-- Holdings, total value, day change and a history chart over any period
-- Locked behind your fingerprint or face unlock, plus a privacy mode that
-  masks every figure on screen
-- Portfolio, ledger and insights work offline from the local database; prices
-  go stale, and it says so
-- A page per asset, with cost basis and realised and unrealised gain
-- Insights: benchmark performance, what made the money, and how concentrated
-  the portfolio has become
-- A full ledger you can type into: dividends, interest, deposits, transfers
-- Thirty display currencies, each transaction converted at its own date's rate
-  rather than today's
-- Price alerts, checked by the device itself; no server watches for you
 
 ---
 
