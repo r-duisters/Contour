@@ -44,10 +44,9 @@ the opposite of what looks sensible:
   between x=233 and x=791, and the background is restricted to the edges as the
   guidance asks. Some formats overlay UI regardless; failing the focal-point
   rule costs eligibility for those formats, which is most of the asset's value.
-- **Do not lead with the app icon.** "Do not use prominent branding that is
-  similar to your app icon, as this will cause duplications when shown in
-  context with your app icon." The mark is therefore absent: the contour field
-  is the branding element, an extension of the icon rather than a copy of it.
+- **Do not lead with the app icon** — overruled, deliberately, below. "Do not
+  use prominent branding that is similar to your app icon, as this will cause
+  duplications when shown in context with your app icon." 
 - **Not near-black** — with one deliberate exception, below. "Avoid using pure
   white or dark gray. These colors can blend in with the Play Store
   background."
@@ -93,7 +92,25 @@ graphic is the one surface seen *before* pressing play, so it answers "what is
 this". Neither line uses a word Play's Metadata policy bans — see BRAND.md,
 "Talking to people who are not the owner".
 
-**If the mark is ever wanted here**, take it from `scripts/generate-icons.mjs`
-including its `GROW = 512/474` windowing, never redrawn: `docs/play-release.md`
-requires the geometry come from the generator so the store icon and the
-launcher icon cannot drift.
+## The mark is here on purpose, against Play's advice
+
+Play warns that prominent branding resembling the app icon duplicates when the
+graphic is shown beside the real icon, and an earlier version left the mark out
+for that reason. Roy overruled it on 13 December 2026: the disc and the mark
+*are* the brand, a graphic that omits them is not this app's, and the duplicate
+only occurs on surfaces that show both. **Consistency with what a person sees
+when they open the app beats a highly-recommended note about a layout
+collision.**
+
+**The proportion is taken from the generator, not chosen.**
+`scripts/generate-icons.mjs` builds the splash as
+`markGroup(SPLASH_CANVAS_DP, DISC_DP * 0.86)` with `scale = size / 474`, so the
+glyph is **0.86 of the disc diameter** and the `474` carries the same
+`GROW = 512/474` windowing `ContourMark` uses. Reproduced here as an SVG of
+width `0.86 × D` over a 512 viewBox with `scale(512/474)`, which puts the
+ring's radius at 0.5806 of the disc radius — the splash's own number. Change
+the generator if the mark changes; never retune these by eye.
+
+The lockup is vertical because the splash is: a disc alone on a dark field with
+the bloom behind it. Content runs x=251..773 and y=78..422, so both cutoff
+zones measure a maximum luminance of about 43 against the centre's 255.
