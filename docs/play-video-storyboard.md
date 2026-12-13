@@ -913,3 +913,28 @@ is worse than a plain one identical on all eight. **A solid brand panel** clears
 AA at 5.2:1 and has the most stopping power on a muted autoplay, but every
 accent already on screen is that same blue, so it reads as part of the UI
 rather than over it.
+
+**The box that won: near-black, almost square, one brand line along the top.**
+Twelve treatments were drawn over the portfolio rows and the chosen one keeps
+the app's own card grammar — a hairline border and a restrained radius, rather
+than the softer pill the caption used to be — so the captions look like they
+came out of the product instead of out of an editor. The 8px brand edge does
+what a solid blue panel would do, over about 2% of the area, and so does not
+compete with the blue accent already on every screen.
+
+Two details worth writing down. **The mock was drawn at half scale**, in a
+540-wide stage, so its 1px border and 1.6% radius are 2px and 14px in the
+1080-wide composition; copying the mock's numbers straight across would have
+produced a hairline nobody could see. And the panel is **#0d0d0d, barely
+lighter than the app's own #0a0a0a ground** — which works only because the
+border carries the separation. If it ever reads as mushy against a dark beat,
+the fix is the border, not the fill.
+
+Styles 9 and 5 are the two worth remembering as rejected. **A pill that shrinks
+to its text is a different size every beat**, so the eye re-finds it four times
+instead of learning where it lives — consistency beats charm in something on
+screen for two seconds. **Frosted glass was the handsomest of the twelve and
+the only one whose legibility is a function of the frame behind it**: over the
+import grid's bright tiles it thins out. A caption that is beautiful on six
+beats and marginal on the seventh is worse than a plain one identical on all
+eight.
