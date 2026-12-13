@@ -698,3 +698,36 @@ which is the only arrangement where both the measurement and the eye agree.
 Two 60px side masks go on at the same time. The right one is only symmetry; the
 left one covers Samsung's **Edge panel handle**, a thin white bar on the screen
 edge that the first seating left visible in the margin.
+
+### The app beats are captured in a browser, not filmed off a phone
+
+Three faults in the device footage had the same cause, and no amount of
+re-cutting fixes any of them: a thumb on a real phone **overshoots, bounces,
+and keeps scrolling after the page has ended**, and a screen recorder also
+catches the status bar, the nav bar, the launcher wallpaper behind the launch
+window, and whatever is in the portfolio at the time.
+
+The app is a Next.js web app whose screens are the same `packages/ui`
+components the device renders. So the app beats are now captured by driving it
+in Chromium:
+
+- **A throwaway database.** `DATABASE_URL` points at a scratch SQLite file and a
+  second dev server runs on **3100**; the owner's real database is never opened,
+  and the data on screen is the app's own bundled sample portfolio.
+- **The phone layout at native resolution.** A **360x640 CSS viewport at
+  device-scale 3** rasterises to exactly 1080x1920. That is the mobile layout -
+  bottom tab bar, no desktop nav - and it is never resampled, so the UI's own
+  type stays as sharp as the app draws it. Scaling a 390px viewport up to 1080
+  would have softened every figure.
+- **Scroll is a function of the frame number.** Each frame sets `scrollTop` to
+  an eased position and screenshots. The curve is power2.inOut, the same one the
+  film's dissolves use, with a still head and tail. It cannot overshoot, bounce,
+  or scroll past the end, because no thumb is involved.
+
+What this buys beyond smoothness: no status bar to mask, no nav bar to black
+out, no wallpaper leak, no 20:9-into-16:9 seating problem, and **no possibility
+of real holdings reaching a frame**.
+
+**The entrance stays device footage.** The lock screen and its fingerprint
+button are what an Android cold start does, and a browser has no fingerprint
+reader to show.
