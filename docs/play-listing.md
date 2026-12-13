@@ -17,27 +17,44 @@ Play shows them on one page, and a page that argues two ways argues neither.
 
 ## Positioning
 
-> **Shares, crypto and cash in one ledger — and the ledger is yours.**
+> **No account, no ads, no limits — and only you control the data.**
 
-Fragmentation is the hook; ownership is the reason to trust it. That order
-matters and it is the opposite of the first draft.
+Ownership is the hook, not fragmentation. *(Decided 13 December 2026, by Roy,
+overruling the draft below it that led on "shares, crypto and cash in one
+ledger". That line is now a feature, not the thesis.)*
 
-**Privacy does not make anyone install a portfolio tracker.** It makes them
-keep one. A person browsing Play has a problem — their holdings are spread
-across a broker, an exchange and a notes app — and "no account, no server" does
-not answer it. One ledger does. Ownership is what they find out second, and it
-is what stops them leaving.
+**The reasoning that was wrong.** I argued that privacy does not make anyone
+install a portfolio tracker, it makes them keep one — so the listing should
+lead with the problem of holdings spread across a broker, an exchange and a
+notes app. That reads well and it mistakes *our* interest for the reader's.
+Plenty of people hold one broker account and no coins, and the fragmentation
+line says nothing to them. **Everyone browsing this category has been asked to
+make an account, shown ads, or told they have reached a limit**, and every one
+of those is a thing Contour does not do.
 
-This is also why the **offline claim is not a pillar any more**. Every tracker
-caches its last values and draws them with the network off, so "works offline"
-reads as a differentiator to us and as table stakes to everyone else. It is
-true, it is worth one line in the feature list, and it cannot carry a listing.
-*(Decided 13 December 2026, overruling the earlier plan that made it the
-argument.)*
+**"No limits" is the part that does work nobody expects.** The category's free
+tiers cap portfolios, holdings or transactions and open a paywall at the edge.
+Contour has no such edge: no cap on portfolios, holdings or transactions
+anywhere in the source, no billing permission in the manifest, and no ads SDK
+in the build. It is the closest we may legally come to saying the thing we
+cannot say, and it is a capability statement rather than promotional language,
+so it survives the Metadata policy.
 
-The two pillars that survive are below. Everything else is a feature.
+**Three pillars now, in this order.**
 
-### Pillar 1 — the data stays on the device
+### Pillar 0 — there is nothing to sign up for
+
+No account, no sign-in, no sync service. No advertising, and no advertising SDK
+to change its mind later. No cap on how many portfolios, holdings or
+transactions you keep. Nothing is held back behind a payment, because there is
+no payment path in the app at all.
+
+**The word "free" may not appear** — Play's Metadata policy treats it as
+promotional language, and the policy covers the preview video and the feature
+graphic as well as the description. State the properties instead; they are more
+specific than the adjective anyway.
+
+### Pillar 1 — only you control the data
 
 Holdings, quantities, cost bases, transaction history and valuations live in a
 database on the phone and are not copied to any third-party server. No account,
@@ -56,7 +73,7 @@ and was not true. A docs overclaim gets corrected; the same sentence in a
 listing has to agree with the Data safety declaration filed beside it, and an
 inconsistency there is its own policy problem.
 
-### Pillar 2 — nothing stops you leaving
+### Pillar 2 — and nothing stops you taking it away
 
 **Contour ships an exporter for a competing open-source tracker.** That one
 fact is the whole argument, and it is checkable rather than claimed — the code
@@ -87,16 +104,16 @@ the category carry discovery instead.
 
 ### Short description — 80 characters
 
-    Shares, crypto and cash in one ledger, on your phone, with no account to make
+    No account, no ads, no limits. Your portfolio never leaves your phone
 
-77 characters. Leads on the hook, closes on the pillar — the listing in one
-line. No full stop: Play asks for one only when the short description runs to
-more than one sentence.
+69 characters. Three refusals and the reason for them — the whole position in
+one line, and not a word about what the app tracks, because every competitor's
+line is already about that.
 
-Alternatives, if the first reads long:
+Alternatives:
 
-    Shares, crypto and cash in one ledger that stays on your phone            (62)
-    One ledger for shares, crypto and cash, kept on the device it was entered on  (76)
+    No account, no ads, no limits — your portfolio stays on your own phone        (70)
+    No account to make, no ads, no limits — and your figures stay on the phone    (74)
 
 ### Full description
 
@@ -104,13 +121,13 @@ Play renders limited HTML and allows 4,000 characters. This is well under.
 
 ---
 
-Your shares are with a broker, your coins are on an exchange, and the cash that
-ties them together is in neither. Contour puts all three in one ledger, priced
-in the currency you actually spend, on your own device.
+There is no account to create, nothing to sign in to, and no advertising.
+There is no cap on how many portfolios, holdings or transactions you keep.
 
-There is no account to create and no server behind it.
+Contour tracks shares, crypto and cash in one ledger, priced in the currency
+you actually spend, and it does all of it on your own device.
 
-**Your data stays on your device**
+**Only you control your data**
 
 Your holdings, quantities, cost bases, transaction history and valuations are
 stored on the phone. They are not copied to any third-party server. Contour
