@@ -29,6 +29,18 @@ back into a rule nobody wrote down.
 
 The reason is the mechanism. Most candidates do not survive being asked.
 
+**Prose a stranger reads has a punctuation budget.** `scripts/public-prose.test.ts`
+counts em dashes per public markdown file and fails when a count rises, or falls
+without being recorded. The README is pinned at **zero**: it carried 37 on
+2026-12-13 and read as machine-written to the person who owns it. The
+engineering notes are pinned at their current counts instead, because technical
+documentation is a register where joining a term to its definition with a dash is
+normal, and rewriting ten thousand words to a rule that register does not impose
+is churn. The same test fails if the README names a document under `docs/` that
+is not published, which is how a reference goes stale. `BRAND.md` has the rest of
+the rule, including the structural tells: the point made twice, the closing
+maxim, the label that tells a reader how to take a sentence.
+
 ## Brand and layout
 
 `docs/internal/carried-forward.md` lists what is known about and not done: verified

@@ -94,6 +94,40 @@ everywhere else.
 - Destructive buttons say what they destroy: "Delete portfolio…", "Remove
   CSV-imported transactions…". Trailing ellipsis means a confirmation follows.
 
+### Prose for a reader outside the app
+
+The README, the store listing and the public notes under `docs/` are read by
+people deciding whether to trust this. They get one more rule, because the thing
+that loses that trust fastest is prose that reads as machine-written.
+
+- **The em dash is the tell.** On 2026-12-13 the README carried 37 across about
+  2,700 words, seven of them the same `- **Label** -- description` bullet. A
+  reader recognised the file as generated before reading a claim in it. Use a
+  comma, a colon, a semicolon or a full stop; the sentence is almost always
+  better for it. The budget is one per five hundred words, and
+  `scripts/public-prose.test.ts` enforces it per file. **The README sits at
+  zero.**
+- **Make the point once.** That README argued the same thing twice, in two
+  sections, in near-identical sentences. A claim restated is a claim the reader
+  starts skimming.
+- **End on a fact, not a maxim.** "A tool you can leave without losing anything
+  is the only kind worth trusting with a decade of records" sounds like a
+  conclusion and tests nothing. Stop at the most concrete sentence already
+  there. The preceding line, "If Contour stops suiting you, export and go", was
+  the better ending and was already written.
+- **Say the thing instead of saying how to take it.** "That is worth saying
+  plainly", "it is honest to say so", "that is the thing to know first" all
+  label a point rather than making it. Cut the label; if the sentence then says
+  too little, the missing fact goes in that spot.
+- **One "not X but Y" per document, at most.** "Private by design, not by
+  policy" was followed by two sentences drawing exactly that distinction, which
+  did it better. The positive statement usually excludes the alternative on its
+  own.
+
+The engineering notes are a different register and the dash rule relaxes there,
+which is why their budgets are pinned at what they are rather than at zero. Only
+prose written to convince somebody holds the strict line.
+
 ## Talking to people who are not the owner
 
 Everything above assumes the reader is already inside the app. **"No customers,
