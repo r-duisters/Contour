@@ -786,9 +786,9 @@ lead with what the viewer gets:
 
 | Beat | Was | Now |
 |---|---|---|
-| Portfolio | Shares, crypto and cash. One total. | Everything you own, in one total. |
+| Portfolio | Shares, crypto and cash. One total. | Three apps for one portfolio? |
 | One holding | Every holding, down to the fee. | See what each holding actually made you. |
-| Import/export | Come from any app. Leave with everything. | Already using Delta, DEGIRO or Coinbase? Bring it all across. |
+| Import/export | Come from any app. Leave with everything. | Already in Delta, DEGIRO or Coinbase? Bring it across. |
 | Privacy | No account. Your figures stay on the phone. | No account, no server, no tracking. Your figures never leave your phone. |
 
 Every line still clears the 0.5s + 0.3s-a-word reading floor, and each one now
@@ -861,3 +861,55 @@ against the 0.5s + 0.3s-a-word floor; the privacy clip went from 114 frames to
 thirty that autoplay. On the browser rig that is a parameter, which is the
 argument for the rig restated: the copy decided the length of the shot, instead
 of the shot deciding the copy.
+
+## Three wording styles, and why the shipped script is a mix
+
+Three complete four-beat scripts were drawn over real frames with the caption
+at the film's own proportions, each line scored against the reading floor
+before it was offered — a line that cannot be held long enough is not an
+option, it is a wish.
+
+- **A, plain benefit.** Full sentences stating what you get. Capable, not urgent.
+- **B, bare labels.** The register the app's own UI uses. **Not shipped**, and
+  the reason is worth keeping: `BRAND.md`'s "bare labels everywhere else" is
+  written for a person already *inside* the app, who has the screen to supply
+  the context. A store listing has a stranger with four seconds. "Every trade.
+  Every fee. Real profit." asks them to assemble the claim themselves. It is
+  the right voice in the wrong room.
+- **C, switch-led.** Opens on the problem rather than the feature.
+
+**The shipped script takes C for beats 1 and 3 and A for beats 2 and 4.** C's
+opening is the only line that gives a browsing stranger a reason to stop — it
+names a problem they have instead of a feature we have — and its import line is
+tighter for the same job. A wins beats 2 and 4 because C's second line
+describes where A's promises: "see what each holding actually made you" beats
+"every holding down to the fee".
+
+| Beat | Shipped line | Words | Floor | Held |
+|---|---|---|---|---|
+| Portfolio | Three apps for one portfolio? | 5 | 2.0s | 2.40s |
+| One holding | See what each holding actually made you. | 7 | 2.6s | 2.70s |
+| Bring data in | Already in Delta, DEGIRO or Coinbase? Bring it across. | 9 | 3.2s | 3.60s |
+| Privacy | No account, no server, no tracking. Your figures never leave your phone. | 12 | 4.1s | 4.10s |
+
+## The caption box, and the rule every surviving treatment obeys
+
+Eight treatments were drawn over the portfolio rows — the hardest plate in the
+film, because text and figures sit directly under the caption.
+
+**Every option still standing is opaque, and that is a finding rather than a
+preference.** The cut's first attempt was a gradient scrim, and it failed for a
+reason that generalises: a gradient *dims* the interface without removing it,
+so the viewer gets two competing texts and reads neither. A plain subtitle with
+no box fails harder and for the same reason — the UI underneath is itself white
+text, so the caption stops being a layer and becomes another row. A shadow
+cannot fix a same-colour collision.
+
+The two translucent candidates are instructive. **Frosted glass is the
+handsomest treatment of the eight and the only one whose legibility is a
+function of the frame behind it** — over the import grid's bright tiles it
+thins out. A caption that is beautiful on six beats and marginal on the seventh
+is worse than a plain one identical on all eight. **A solid brand panel** clears
+AA at 5.2:1 and has the most stopping power on a muted autoplay, but every
+accent already on screen is that same blue, so it reads as part of the UI
+rather than over it.
