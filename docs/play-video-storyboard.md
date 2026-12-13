@@ -788,7 +788,7 @@ lead with what the viewer gets:
 |---|---|---|
 | Portfolio | Shares, crypto and cash. One total. | Everything you own, in one total. |
 | One holding | Every holding, down to the fee. | See what each holding actually made you. |
-| Import/export | Come from any app. Leave with everything. | Bring your history in. Take it out any time. |
+| Import/export | Come from any app. Leave with everything. | Bring your Delta history in. Take it out any time. |
 | Privacy | No account. Your figures stay on the phone. | No account, no tracking. Your numbers never leave. |
 
 Every line still clears the 0.5s + 0.3s-a-word reading floor, and each one now
@@ -796,3 +796,12 @@ Every line still clears the 0.5s + 0.3s-a-word reading floor, and each one now
 moved from 13.00 to 12.30 for that reason alone. The starts and durations live
 twice, on the clip and in the timeline array, which is a drift waiting to
 happen; the array carries a comment saying so.
+
+**The import line names Delta, and only Delta.** The instinct is to write
+"from Delta and other apps", which sells wider — but `packages/core/src/
+delta-csv.ts` parses one format, a Delta-by-eToro CSV export, and the app's own
+empty states already say "import a Delta export". A Play listing that implied a
+general importer would be a claim the code cannot honour, and the concrete
+name is the stronger line anyway: a Delta user reading it knows the switch
+works, where "any app" asks them to hope. If the importer grows a second
+format, the caption grows with it.
