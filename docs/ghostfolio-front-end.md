@@ -89,7 +89,46 @@ user's own server, and the rule is "a server may be added; it may never be
 required" — but it only stays true if this is a **mode**, never the default,
 and the local build remains complete with it switched off.
 
-## Recommended first slice: read-only
+## What Ghostfolio adds, which is the question that decides this
+
+Checked against their own README's feature list, and the answer is awkward for
+the idea: **almost nothing Contour lacks.**
+
+| Ghostfolio claims | Contour |
+|---|---|
+| Create, update and delete transactions | has it |
+| Multi account management | multi-portfolio; theirs carries broker metadata, partial gap |
+| ROAI including dividends, Today to Max | has `timeWeightedSeries` **and** `moneyWeightedReturn` (XIRR) |
+| Various charts | both |
+| Static analysis to identify portfolio risks | **genuine gap** |
+| Import and export transactions | both; Contour reads seven formats |
+| MCP server for AI clients (experimental) | **genuine gap**, niche |
+| Dark Mode | both |
+| Zen Mode | privacy mode |
+| PWA with a mobile-first design | PWA **and** a native signed APK |
+
+Two real gaps: the X-ray rules engine, and an MCP server. Beyond those, a
+per-account cash model, a provider abstraction with more price sources, and
+multi-user, which is irrelevant to one person on their own machine. Against
+that, Contour has the markets board, the asset background panel, on-device
+alerts, webhooks, the strategy tooling, a biometric lock, and operation with no
+server at all.
+
+**So the framing inverts.** Contour is not a front end to something better; on
+capability it is ahead nearly everywhere, and pointing it at a Ghostfolio
+instance means giving up the offline property to gain a rules engine that could
+be written here in a week. What Ghostfolio has that this project does not is
+**distribution**: users, a community, and the trust of both.
+
+That does not kill the read-only slice, but it changes what it is for. It is a
+distribution play and never a capability one, and it only pays if their users
+come across and stay. The cheap version of it already shipped: the two-way CSV
+lets a Ghostfolio user try Contour in minutes with no credential, no server, and
+no code of this project's pointed at their database. If that pulls nobody over,
+`GhostfolioStore` would not have either, and the right reading of this document
+is then to build the X-ray here instead.
+
+## Recommended first slice, if the demand appears: read-only
 
 Ship a **connect-to-Ghostfolio mode that only reads.** Pull the activities,
 hand them to the existing services, draw the existing screens. No writes, no
