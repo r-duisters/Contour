@@ -167,69 +167,85 @@ Play renders limited HTML and allows 4,000 characters. This is well under.
 
 ---
 
-There is no account to create, nothing to sign in to, and no advertising.
-There is no cap on how many portfolios, holdings or transactions you keep.
+Contour is a private, offline-first portfolio tracker for crypto, stocks, ETFs
+and cash that keeps your ledger on your own phone. No account, no sign-in, no
+advertising, and no cap on how many portfolios, holdings or transactions you
+keep.
 
-Contour tracks shares, crypto and cash in one ledger, priced in the currency
-you actually spend, and it does all of it on your own device.
+It asks Android for network access, notifications and your device unlock. It
+does not ask for your location, your contacts, your files or anything that
+identifies you — and the permission list on this page is where you check that
+rather than take our word for it.
 
-**Coins, shares and ETFs in the same ledger**
+**No account, no server, no analytics**
 
-An exchange account shows you what is on that exchange. A broker account shows
-you what is at that broker. Contour holds all of it together — crypto, listed
-shares, ETFs, and the cash that moves between them — so the total at the top of
-the screen is the whole of what you own, not one slice of it.
-
-**Only you control your data**
-
-Your holdings, quantities, cost bases, transaction history and valuations are
-stored on the phone. They are not copied to any third-party server. Contour
-collects no analytics and no telemetry, reports no crashes to anyone, and
-carries no advertising. There is no account and no sync service.
+Your holdings, quantities, cost bases, history and valuations are stored in a
+database on the phone. There is no server behind this app — no account, no
+sign-in, no sync — so there is nowhere for them to be copied to. No analytics,
+no telemetry, no crash reporting, no advertising. The app opens behind your
+fingerprint or face unlock, and a privacy mode masks every figure on screen.
 
 **What does leave, and why**
 
-Pricing a portfolio means naming it. To fetch prices, Contour sends the ticker
-symbols you hold to public market endpoints: Binance for crypto, Yahoo Finance
-for shares, and the European Central Bank's published rates for currency
-conversion. It also fetches each held asset's logo once. Those services learn
-which tickers are being priced — not how much you hold, not what you paid, and
-not what any of it is worth.
+Pricing a portfolio means naming it. To fetch prices, Contour sends the tickers
+you hold to public endpoints: Binance for crypto, Yahoo Finance for stocks and
+ETFs, the European Central Bank for currency rates. It repeats that about every
+half hour, including while the app is closed, so a price alert can fire.
+
+Those requests go from your phone straight to those endpoints: there is no
+server of ours in between, and nothing of ours to log them. Those services
+learn which tickers are being priced — never how much you hold, what you paid,
+or what any of it is worth. The app asks what a ticker is worth; it does not
+hand over a record.
+
+**If you lose your phone**
+
+Android's backup is told to leave this app's data alone: the database is kept
+out of Google backup and out of phone-to-phone transfer, so it is not in
+anybody's cloud. That cuts both ways, and it is better said plainly — if the
+phone goes and you have no copy, the ledger goes with it. A switch in Settings
+puts an export, not the database, into Google backup if you prefer; it is off
+until you turn it on. Or write a JSON backup whenever you like and restore it
+into a fresh install.
 
 **Nothing stops you leaving**
 
-Your transactions arrive from a CSV and leave as one. Contour reads exports
-from Binance, Coinbase, Trading 212, Kraken, DEGIRO and Delta, and will map the
-columns of any other CSV you have. It writes your ledger back out as plain CSV,
-as a complete JSON backup you can restore, and in the format another portfolio
-tracker, Ghostfolio, imports.
+Transactions arrive from a CSV and leave as one. Contour reads exports from
+Binance, Coinbase, Trading 212, Kraken, DEGIRO and Delta, and maps the columns
+of any other CSV. It writes your ledger back out as plain CSV, as a JSON
+backup, and in the format another portfolio tracker, Ghostfolio, imports.
 
 That last one is deliberate. If you stop liking this app, the way out is
-already built, already tested, and written to a format somebody else reads.
+already built, already tested, and written to a format someone else reads.
 
 **It cannot be taken away from you**
 
-The database is a file on your own device. The source is published under the
-GNU Affero General Public License, version 3 or later, so you can read exactly
-what it sends and where. There is no account that can be closed and no server
-that can be switched off from the other end. If this project ever stops, or
-changes in a way you dislike, your copy keeps working and anyone is free to
-continue it.
+Your ledger is a file on your own device or a CSV export away, and neither
+needs this app to stay readable. Contour is open source under the GNU Affero
+General Public License v3 or later, so you can read exactly what it sends. No
+account to close, no server to switch off. If this project stops, your copy
+keeps working and anyone is free to continue it.
+
+**Crypto, stocks and ETFs in one ledger**
+
+An exchange account shows what is on that exchange; a broker shows what is at
+that broker. Contour holds all of it, with the cash moving between, so the
+total at the top is the whole of what you own.
 
 **What it does**
 
 - Holdings, total value, day change and a history chart over any period
+- Locked behind your fingerprint or face unlock, plus a privacy mode that
+  masks every figure on screen
+- Portfolio, ledger and insights work offline from the local database; prices
+  go stale, and it says so rather than hiding it
 - A page per asset, with cost basis and realised and unrealised gain
-- Insights: performance against a benchmark, which holdings made the money,
-  and how concentrated the portfolio has become
-- A full ledger, including dividends, interest, deposits and transfers
+- Insights: benchmark performance, which holdings made the money, and how
+  concentrated the portfolio has become
+- A full ledger you can type into: dividends, interest, deposits, transfers
 - Thirty display currencies, each transaction converted at the rate on its own
   date rather than today's
-- Price alerts, checked by the device roughly every half hour when Android
-  allows it, and immediately whenever you open the app
-- A privacy mode that masks every figure on screen
-- Opens and answers every screen from its own database with the network off;
-  prices go stale, and it says so rather than hiding it
+- Price alerts, checked by the device itself — no server watches for you
 
 ---
 
