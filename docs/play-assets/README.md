@@ -72,12 +72,27 @@ copied from `TradingBackdrop.tsx` rather than redrawn** — the same rule the
 mark follows with `generate-icons.mjs`, for the same reason: a second hand-made
 copy is how two surfaces drift apart.
 
-Two values are amplified, because a store thumbnail is not a phone held at
-arm's length: the glow goes 0.10 → 0.54 and the line 0.18 → 0.55. The line
-also moves below the wordmark. In the app it crosses the upper area behind a
-login form; here that is where the name sits, and the app's line is near-flat
-by design, so across a 1024×500 crop it read as a squiggle through the
-lettering rather than as a chart.
+**Nothing is amplified.** An earlier version pushed the glow to 0.54 and the
+line to 0.55 "because a thumbnail is not a phone held at arm's length", and it
+stopped looking like the app — the blue became the subject rather than the
+ground the mark sits on. The values here are the component's own. The line is
+moved below the wordmark, which is the one change: in the app it crosses the
+upper area behind a login form, and here that is where the name sits.
+
+**Every size is an app token, not a judgement:**
+
+| Element | Value | Source |
+|---|---|---|
+| Disc | 112px | `LOCK_DISC_PX`, which `SPLASH_DISC_PX` equals |
+| Mark inside it | `0.86 × disc` | `MarkTile`: `ContourMark size={size * 0.86}` |
+| Disc glow | `0 0 60px rgba(37,99,235,0.45)` | `MarkTile`'s `glow` |
+| Wordmark | 42px / 600 / `-0.025em` | BRAND.md headline figure, the app's largest type |
+| Sub-line | 16px, `#a3a3a3` | BRAND.md body + secondary text |
+| Typeface | Geist | BRAND.md: "Geist Sans for everything" |
+
+Geist is embedded as a base64 variable woff2 (latin subset, SIL OFL 1.1) taken
+from the app's own Next font cache, so the graphic renders in the typeface the
+app ships rather than a system stack that merely resembles it.
 
 **This is the deliberate departure from Play's colour advice.** The ground is
 `#0a0a0a`, which is the "dark gray" the guidance warns blends into the store
@@ -112,5 +127,22 @@ ring's radius at 0.5806 of the disc radius — the splash's own number. Change
 the generator if the mark changes; never retune these by eye.
 
 The lockup is vertical because the splash is: a disc alone on a dark field with
-the bloom behind it. Content runs x=251..773 and y=78..422, so both cutoff
-zones measure a maximum luminance of about 43 against the centre's 255.
+the bloom behind it.
+
+## The known cost of drawing it at app size
+
+Play renders the feature graphic at roughly the device width — about 400px on
+a phone, a scale of 0.39. **The 16px sub-line lands at about 6px there and
+cannot be read.** The 42px wordmark lands at 16px and survives.
+
+This is recorded rather than silently corrected, because the fix is a choice
+and not a detail. Three ways out, cheapest first:
+
+1. **Drop the sub-line.** The splash carries no text at all, so a graphic of
+   mark plus wordmark is the *most* app-true version, not a compromise. The
+   breadth claim is already in the listing and in the film's caption at 7.8s.
+2. **Scale the whole composition by one factor.** Every ratio above is
+   preserved exactly; only the canvas-relative size changes. k≈1.5 puts the
+   sub-line at a readable 9–10px in the listing.
+3. **Leave it.** It reads at full size on the Play web listing and in the
+   large-format collections, which is where the asset earns its place.
