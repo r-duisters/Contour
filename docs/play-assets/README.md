@@ -5,7 +5,7 @@ a change is a re-render rather than a redraw.
 
 | File | What it is |
 |---|---|
-| `contour-feature-graphic-1024x500.png` | The feature graphic. 24-bit RGB, no alpha, as Play requires. |
+| `contour-feature-graphic-1024x500.png` | The feature graphic: the mark and the wordmark on the app's own entrance. 24-bit RGB, no alpha, as Play requires. |
 | `feature-graphic.source.html` | The page it is screenshotted from, at 1024×500, device scale 1. |
 
 Re-render:
@@ -129,20 +129,19 @@ the generator if the mark changes; never retune these by eye.
 The lockup is vertical because the splash is: a disc alone on a dark field with
 the bloom behind it.
 
-## The known cost of drawing it at app size
+## No sub-line
 
-Play renders the feature graphic at roughly the device width — about 400px on
-a phone, a scale of 0.39. **The 16px sub-line lands at about 6px there and
-cannot be read.** The 42px wordmark lands at 16px and survives.
+There was one, at BRAND.md's 16px body size. Play renders the feature graphic
+at roughly device width — about 400px on a phone, a scale of 0.39 — which put
+it at about 6px, where it could not be read. Dropped on 13 December 2026
+rather than enlarged, because **the splash carries no text at all**: mark plus
+wordmark is the most app-true version of this graphic, not a reduced one. The
+breadth claim it carried is already in the listing and in the film's caption
+at 7.8s.
 
-This is recorded rather than silently corrected, because the fix is a choice
-and not a detail. Three ways out, cheapest first:
+The 42px wordmark lands at about 16px in the same view and survives.
 
-1. **Drop the sub-line.** The splash carries no text at all, so a graphic of
-   mark plus wordmark is the *most* app-true version, not a compromise. The
-   breadth claim is already in the listing and in the film's caption at 7.8s.
-2. **Scale the whole composition by one factor.** Every ratio above is
-   preserved exactly; only the canvas-relative size changes. k≈1.5 puts the
-   sub-line at a readable 9–10px in the listing.
-3. **Leave it.** It reads at full size on the Play web listing and in the
-   large-format collections, which is where the asset earns its place.
+If a line is ever wanted back here, scale the whole composition by one factor
+rather than enlarging the type alone — every ratio in the table above is an
+app token, and changing one of them by eye is how this file stops being
+evidence of anything.
