@@ -213,9 +213,9 @@ and cash that keeps your ledger on your own phone. No account, no sign-in, no
 advertising, and no cap on how many portfolios, holdings or transactions you
 keep.
 
-It asks Android for network access, notifications and your device unlock. Not
-your location, your contacts, your files or anything that identifies you — and
-the permission list on this page is where you check that rather than take our
+It only asks for network access, notifications and your fingerprint unlock —
+not your location, your contacts, your files or anything that identifies you.
+The permission list on this page is where you check that rather than take our
 word for it.
 
 **No account, no server, no analytics**
@@ -242,8 +242,8 @@ hand over a record.
 **If you lose your phone**
 
 Android's backup is told to leave this app's data alone: the database is kept
-out of Google backup and out of phone-to-phone transfer, so it is not in anyone's
-cloud. That cuts both ways, and it is better said plainly — if the
+out of Google backup and out of phone-to-phone transfer, so it is not in
+anyone's cloud. That cuts both ways, and it is better said plainly — if the
 phone goes and you have no copy, the ledger goes with it. A switch in Settings
 puts an export, not the database, into Google backup if you prefer; it is off
 until you turn it on. Or write a JSON backup any time and restore it into a
