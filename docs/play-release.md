@@ -55,9 +55,31 @@ read the record, not to file a correction**: look the number up at
 carries today. Only if a processed KVK change has not appeared after a couple
 of working days is this a support case.
 
-*State on 13 December 2026: the KVK registration is updated; the D&B record was
-last seen carrying the old address. Whether that is propagation lag or a
-genuine failure is the thing to check first.*
+*State on 13 December 2026: the KVK change was made some time ago and the D&B
+record still carries the old address, so this is not propagation lag.*
+
+**The likely cause, and the thing to check first.** Altares says the address
+comes from the KVK handelsregister, so a change that has not landed after weeks
+usually means **the D-U-N-S record is not linked to the KVK number**. That is
+common when a number was requested by hand for an Apple or Google application
+rather than created from the register feed, which is how this one came about.
+If the record carries no KVK number or the wrong one, the feed has nothing to
+match on and waiting will never fix it.
+
+Two routes, in order:
+
+1. **D-U-N-S Profile Manager**
+   (<https://www.dnb.com/en-us/smb/duns/duns-manager.html>) — D&B's free
+   self-service tool. A verified owner or director can read the record and
+   request changes without a support queue, and reading it is the diagnostic.
+2. **Altares customer service**
+   (<https://www.altares.nl/en/contact/customer-service/>) — if the record is
+   unlinked or Profile Manager will not verify. Give them the D-U-N-S number,
+   the KVK number, both addresses and the date of the KVK change, and **ask for
+   the existing number to be updated rather than a new one issued.**
+
+The turnaround for an Altares correction is not documented anywhere this file's
+author could find, which is a second reason to try Profile Manager first.
 
 One tension worth knowing about, because it is why this gets verified rather
 than assumed: KVK's own page says it does not pass address changes to other
