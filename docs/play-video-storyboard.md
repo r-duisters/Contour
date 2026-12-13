@@ -788,7 +788,7 @@ lead with what the viewer gets:
 |---|---|---|
 | Portfolio | Shares, crypto and cash. One total. | Everything you own, in one total. |
 | One holding | Every holding, down to the fee. | See what each holding actually made you. |
-| Import/export | Come from any app. Leave with everything. | Bring your Delta history in. Take it out any time. |
+| Import/export | Come from any app. Leave with everything. | Already using Delta, DEGIRO or Coinbase? Bring it all across. |
 | Privacy | No account. Your figures stay on the phone. | No account, no tracking. Your numbers never leave. |
 
 Every line still clears the 0.5s + 0.3s-a-word reading floor, and each one now
@@ -797,11 +797,26 @@ moved from 13.00 to 12.30 for that reason alone. The starts and durations live
 twice, on the clip and in the timeline array, which is a drift waiting to
 happen; the array carries a comment saying so.
 
-**The import line names Delta, and only Delta.** The instinct is to write
-"from Delta and other apps", which sells wider — but `packages/core/src/
-delta-csv.ts` parses one format, a Delta-by-eToro CSV export, and the app's own
-empty states already say "import a Delta export". A Play listing that implied a
-general importer would be a claim the code cannot honour, and the concrete
-name is the stronger line anyway: a Delta user reading it knows the switch
-works, where "any app" asks them to hope. If the importer grows a second
-format, the caption grows with it.
+**The import line names three sources, and the screen shows the rest.** I
+first wrote this line as Delta-only, on the strength of `delta-csv.ts` and the
+app's empty states, and that was wrong: `packages/core/src/import-formats.ts`
+carries seven readers — Delta, Binance, Coinbase, Kraken, Trading 212, DEGIRO
+and a generic column mapper — and the captured frame shows all eight tiles plus
+"Or choose a file and let Contour work out what it is". Checking one importer
+and concluding there was one importer is the mistake worth recording: the
+module that would have corrected me was one `grep` away, and the caption that
+resulted would have undersold the app to every DEGIRO user who saw it.
+
+The line that replaced it names **Delta, DEGIRO and Coinbase** — a tracker, a
+broker and a crypto exchange, one of each kind, so the three read as a range
+rather than a list. It poses the objection ("already using something else")
+instead of describing the screen, and the grid underneath does the naming for
+the other five. Caption and image do different work; a caption that reads the
+screen aloud is a wasted one. "Bring it all across" also echoes the page's own
+heading, BRING DATA IN.
+
+**"Import", never "upload".** The privacy beat four seconds later says the
+numbers never leave the phone. *Upload* means sending a file somewhere, so the
+two captions would contradict each other on screen — and the claim being
+undermined is the strongest one the app has. Nothing is uploaded; a CSV is read
+on the device.
