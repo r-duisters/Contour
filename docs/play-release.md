@@ -44,10 +44,27 @@ there are only two outcomes and neither is "it quietly ages out":
 - Enter the **old** address so verification passes, and the old address is what
   Play publishes.
 
-A KVK change does not help here, because Google reads D&B and **D&B does not
-follow a register change on its own**. Nothing propagates until Altares is
-asked. *Confirmed 13 December 2026: the KVK registration has been updated and
-the D&B record has not, so this is the live blocker.*
+**Altares does sync from KVK, and an earlier version of this file said it does
+not.** Corrected 13 December 2026, after Roy asked whether that was actually
+true. Altares' own customer service page says KVK communicates every change to
+Dun & Bradstreet, Altares checks and processes it, and "de volgende werkdag"
+the new data is live in the D&B products
+(<https://www.altares.nl/contact/klantenservice/>). So the first move is **to
+read the record, not to file a correction**: look the number up at
+<https://www.altares.be/onze-data/duns-nummer/> and see which address it
+carries today. Only if a processed KVK change has not appeared after a couple
+of working days is this a support case.
+
+*State on 13 December 2026: the KVK registration is updated; the D&B record was
+last seen carrying the old address. Whether that is propagation lag or a
+genuine failure is the thing to check first.*
+
+One tension worth knowing about, because it is why this gets verified rather
+than assumed: KVK's own page says it does not pass address changes to other
+organisations, naming the Belastingdienst as the exception. Altares says the
+opposite about itself. Both can hold, because Altares is a licensed
+Handelsregister data partner on the mutation feed rather than a third party
+being notified.
 
 Correcting it after registering is possible — a name or address change inside
 the same country updates the existing payments profile rather than needing a
@@ -297,8 +314,10 @@ leaving it to be rediscovered.
 The account is **last**, not first. It is the only step that locks something in
 publicly, and every other item here is independent of it.
 
-1. **Correct the D&B record with Altares.** The critical path, and the only
-   step with someone else's turnaround in it. Start it first, finish it last.
+1. **Check the D&B record, then correct it only if it needs it.** The critical
+   path, and the only step with someone else's turnaround in it. Start it
+   first, finish it last. Altares syncs from KVK by the next working day, so
+   read the record before assuming it has to be chased.
 2. Host `docs/privacy-policy.md` and keep the URL.
 3. Generate the upload key, if it is not already in `android/keystore.properties`.
 4. Build and sign the bundle (§3).
