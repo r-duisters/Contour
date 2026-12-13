@@ -626,3 +626,47 @@ that button is how the app unlocks, so nothing is invented about the behaviour -
 but the real unlock animation and the real hand-off into the portfolio are not
 in the plate. A four-second recording of a cold start on a locked phone would
 replace both, and is the best remaining upgrade to the opening.
+
+### The opening is now real device footage, and what was excluded from it
+
+Three recordings were supplied. Only one is in the film.
+
+**`Screen_Recording_20260829_215205` — not used, wrong build.** Its mark travels
+about 600px and comes to rest at y=563 where the current app puts it at
+**1169**, dead centre. That is the journey `docs/android-launch.md` records as
+removed on 2026-12-12: *"every frame in between existed only to disguise"* a
+resting place that did not match the handover. It also reads "Waiting for your
+fingerprint…" with no tappable button. Shipping it would advertise an entrance
+the app no longer has.
+
+**`Screen_Recording_20261213_010715_Contour` — used, 0.9s to 8.8s only.** From
+about 9s it shows a **real portfolio**, and from about 10s a quick-settings
+panel carrying the carrier, the Wi-Fi SSID and Bluetooth device names. The cut
+stops before the unlock for that reason.
+
+**`Screen_Recording_20261213_010647_One_UI_Home` — not used.** From about 6.5s
+it is the recent-apps switcher with a private conversation legible in it. Its
+home screen also shows a finance-apps folder naming the owner's brokers and
+exchanges.
+
+### What the good recording revealed
+
+The real cold start is: disc at centre, bloom, **about three seconds of black**
+while the WebView paints, then the lock resolving. The black is cut out and the
+two halves joined. Because the mark is at y=1169 in both, the join is invisible
+*on the mark* and the wash, the name and the fingerprint button appear around
+it — the rule `android-launch.md` exists to defend.
+
+Seated into the film (crop the status bar, scale 0.875, seat, mask the
+three-button nav), the mark measures **294px at (540.5, 960.5)** — identical to
+every other beat.
+
+**The ripple is the one authored thing in the opening.** The recording stops
+being usable exactly at the unlock, because what the unlock reveals is real
+data. So the film rings the button the way a thumb would and dissolves to the
+sample portfolio. Tapping that button is how the app unlocks; only the finger
+is invented.
+
+To get the real unlock as well, the capture has to **load the sample portfolio
+first** and then record the cold start straight through. That removes the
+conflict entirely and would replace both the ripple and the dissolve.
