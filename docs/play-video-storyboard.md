@@ -588,3 +588,41 @@ portfolio is worth"* and *"0 transactions"* before the data lands - this is #37
 in `docs/carried-forward.md` - and slowing the footage down to make the bloom
 readable only made that error more legible. Fix #37 and this beat can play the
 app's own hand-off, which is the better version of it.
+
+## The entrance the recordings never had
+
+`docs/android-launch.md` describes an opening none of the footage contains:
+after a hold, "the backdrop fades up over `GROUND_MS`, the disc brightens once
+with it over `BLOOM_MS`, and the name follows at `ARRIVAL_MS`", and the
+fingerprint sheet is requested the moment the entrance lands.
+
+Every screen recording was made on an **unlocked** build. They hold pictures 2
+and 3 - a bare blue disc on near-black - and never picture 4, where the world
+arrives behind the mark. So the film kept opening on a disc with nothing behind
+it, and no amount of re-cutting was going to fix that: the frames do not exist.
+
+Roy supplied a screenshot of the locked app, and it turned out to be
+**dimensionally compatible**, which is the only reason this works:
+
+| | mark diameter | mark centre |
+|---|---|---|
+| footage (1080×1920 emulator) | 294 px | (540.5, 960.5) |
+| screenshot (1080×2340, S24) | 336 px | (539.5, 1169.5) |
+
+The screenshot's figure is exactly what `android-launch.md` records as measured
+on that device. Scaled by **0.875** and seated, the two marks coincide within
+half a pixel, so the wash, the market line behind it, the name and the
+fingerprint button fade up **around a mark that never moves**. That is the rule
+the whole document exists to defend: *the entrance is one picture, not four that
+replace each other.*
+
+Two things were taken off the plate. The **status bar** carried a different
+clock and battery from every other beat, and was nobody's business. The
+**three-button nav bar** is this phone's, where the rest of the film is on
+gesture navigation; it is masked to the ground colour.
+
+**The ripple is authored, and that is the honest limit of a still.** Tapping
+that button is how the app unlocks, so nothing is invented about the behaviour -
+but the real unlock animation and the real hand-off into the portfolio are not
+in the plate. A four-second recording of a cold start on a locked phone would
+replace both, and is the best remaining upgrade to the opening.
