@@ -176,11 +176,23 @@ Two rules follow, and neither is optional:
   attempts at finding a safe noun all failed. Once the verb is right, the
   broad noun is safe again: "Your financial details are stored on your phone"
   is both generic and true.
-- **Never write that data is "not shared".** It is worse than "never leaves",
-  because Play's Data safety form *defines* sharing as transferring data to a
-  third party, and the tickers are transferred to Binance and Yahoo. The
-  listing and that form are read together, and a contradiction between them is
-  a policy problem before it is a false claim.
+- **"Not shared" is defensible; "never leaves" is not.** This guide briefly
+  said the opposite, on a misreading corrected 13 December 2026 — the claim
+  was that Play's Data safety form defines sharing as any transfer to a third
+  party, so naming a ticker to Binance would contradict the form. It does not.
+  Play exempts **ephemeral processing**: data transmitted off device, held
+  only in memory and kept no longer than the request needs, is not disclosed
+  in the Data safety section, and their worked example is a weather app
+  sending a location to fetch a forecast. A price request is that shape. And
+  *"sharing refers to transferring user data **collected** from your app"* —
+  what is not collected is not shared.
+
+  The distinction that survives: **asking a question is not handing over a
+  record.** Contour never sends a quantity, a cost or a value; it asks what a
+  ticker is worth. So "your financial details are never shared" is true, while
+  "your financial details never leave your phone" is still false, because the
+  request itself does leave. Write what is never *sent* or what is never
+  *shared*; do not write that nothing leaves.
 
 A listing claim must also agree with the **Data safety declaration** filed
 beside it. An inconsistency there is its own policy problem, on the one claim

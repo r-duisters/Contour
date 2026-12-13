@@ -141,13 +141,19 @@ is one, the broad noun is safe. "Financial details" is as generic as the line
 can be said and stays true, because nothing in that description is *stored*
 anywhere but the device.
 
-**"Never shared with anyone" was proposed and is the most dangerous phrasing
-of the three**, worse than "never leaves". Play's Data safety form defines
-sharing as transferring data to a third party, and the tickers go to Binance
-and Yahoo. A listing claiming the data is never shared, beside a form that
-truthfully declares a transfer, is an inconsistency on the single claim this
-app's whole pitch rests on — which is a policy problem in its own right,
-before it is a false one.
+**"Never shared" was called the most dangerous phrasing here, and that was
+wrong** — corrected 13 December 2026 after Roy pointed out that requesting a
+price is not transferring a record. Play exempts *ephemeral processing*: data
+transmitted off device, held only in memory and kept no longer than the
+request needs, is not disclosed in the Data safety section, and their own
+example is a weather app sending a location to fetch a forecast. Sharing is
+also defined as transferring data *collected* from the app, and this is not
+collected. Contour never sends a quantity, a cost or a value — it asks what a
+ticker is worth.
+
+So **"never shared" is available** and is the strongest true line of the ones
+tried. "Never leaves your phone" remains false, because the request leaves
+even though nothing is handed over.
 
 Alternatives, all storage claims:
 
