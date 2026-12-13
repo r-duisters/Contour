@@ -26,30 +26,45 @@ The `-pix_fmt rgb24` is not optional: Chromium writes RGBA, and Play wants a
 
 ## What the design is answering
 
-**Play draws a play button over the centre of this image** whenever the preview
-video does not autoplay — this graphic *is* the video's cover art, not a
-separate banner. So the centre is deliberately empty: every piece of content
-ends by x=432, and a 100px button centred at (512, 250) clears it by 30px.
-Measured rather than eyeballed — the play-button disc has a maximum luminance
-of 24 out of 255, which is faint contour line and nothing else.
+Play Console Help, "Add preview assets to showcase your app", read 13 December
+2026. **Required: "You must provide a feature graphic to publish your store
+listing."** It is displayed as the cover image for the preview video, and in
+the large-format app collections Google uses to merchandise apps across Play
+and its other properties.
+
+The first version of this graphic was built against an assumption rather than
+that page, and got three things backwards. They are recorded because each is
+the opposite of what looks sensible:
+
+- **The cutoff zones are the left and right edges; the centre is the safe
+  zone.** Google: "Keep prominent visuals and the focal point towards the
+  center", and "avoid placing key elements (for example, brand logo, app name,
+  primary slogan, and main UI) in the cutoff zones". The first version put the
+  name and slogan hard left to dodge the play button. All key elements now sit
+  between x=233 and x=791, and the background is restricted to the edges as the
+  guidance asks. Some formats overlay UI regardless; failing the focal-point
+  rule costs eligibility for those formats, which is most of the asset's value.
+- **Do not lead with the app icon.** "Do not use prominent branding that is
+  similar to your app icon, as this will cause duplications when shown in
+  context with your app icon." The mark is therefore absent: the contour field
+  is the branding element, an extension of the icon rather than a copy of it.
+- **Not near-black.** "Avoid using pure white or dark gray. These colors can
+  blend in with the Play Store background." `BRAND.md` makes `#0a0a0a` the
+  app's ground, and that is right inside the app and wrong here — the ground is
+  brand blue, with the icon's own `#2563eb` at its heart.
 
 **The field is the name.** `BRAND.md`: "A contour line joins points of equal
 value, and a field of them is how a gradient is drawn on a flat page — which is
 what this app does to a portfolio." The rings are generated from a closed polar
 function, not drawn, so they are reproducible and carry no stock-art licence.
 
-**The mark is copied from `scripts/generate-icons.mjs`**, including its
-`GROW = 512/474` windowing — `docs/play-release.md` requires the geometry come
-from the generator so the store icon and the launcher icon cannot drift. Do not
-redraw it here; if the mark changes, change the generator.
-
-**Dark, not brand blue.** `BRAND.md` makes `#0a0a0a` the ground and blue the
-accent, and the film opens on a dark frame — a blue cover cutting to a dark
-video is a jolt the listing does not need.
-
 **The line carries the breadth claim, not the refusals.** "No account, no ads,
-no limits" is the position and it is already the film's opening caption; the
-graphic is the one surface a viewer sees *before* pressing play, so it answers
-"what is this" rather than "what are its terms". Neither line uses a word
-Play's Metadata policy bans — see BRAND.md, "Talking to people who are not the
-owner".
+no limits" is the position and is already the film's opening caption; the
+graphic is the one surface seen *before* pressing play, so it answers "what is
+this". Neither line uses a word Play's Metadata policy bans — see BRAND.md,
+"Talking to people who are not the owner".
+
+**If the mark is ever wanted here**, take it from `scripts/generate-icons.mjs`
+including its `GROW = 512/474` windowing, never redrawn: `docs/play-release.md`
+requires the geometry come from the generator so the store icon and the
+launcher icon cannot drift.
