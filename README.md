@@ -34,8 +34,8 @@ Contour is the other arrangement. Your ledger is a file on your own machine. The
 app reads it; nothing else does.
 
 - **Bring your history with you.** Import a CSV from Binance, Coinbase,
-  Trading 212, Kraken, DEGIRO or Delta, or map the columns of any other, and
-  your positions, cost bases and dates come across intact.
+  Trading 212, Kraken, DEGIRO, Delta or Ghostfolio, or map the columns of any
+  other, and your positions, cost bases and dates come across intact.
 - **Take it away again, whenever.** Export the whole ledger to CSV or JSON in
   one click. Not a support ticket, not a GDPR request, not a scraper — a button,
   and a file you can read in a text editor.
@@ -71,7 +71,9 @@ transactions behind them are an illustrative ledger, not anybody's positions.*
   than today's, so a cost basis stays put.
 - **Ledger** — every transaction, typed in or imported from a CSV, and
   exported back out again as CSV, as JSON, or in the format another portfolio
-  tracker, Ghostfolio, imports.
+  tracker, Ghostfolio, imports — **and read back in from that same format**, so
+  a ledger moves between the two in either direction. A round-trip test proves
+  it rather than asserting it: `packages/core/src/ghostfolio-round-trip.test.ts`.
 - **Insights** — benchmarks against what you could have bought instead, what
   actually made the money, and how concentrated you are.
 - **Markets** — an index strip, a ranked table, the day's winners and losers.
@@ -109,7 +111,7 @@ filesystem can do. Run either, or both.
 | Insights — benchmarks, contributors, concentration | ✅ | ✅ |
 | Markets board | ✅ | ✅ |
 | One exchange's members and range | ✅ | ✅ |
-| CSV import (6 formats), CSV/JSON/Ghostfolio export | ✅ | ✅ |
+| CSV import (7 formats), CSV/JSON/Ghostfolio export | ✅ | ✅ |
 | Multi-currency, converted at the trade's date | ✅ | ✅ |
 | Price-target and percentage-move alerts | ✅ | ✅ |
 | **How alerts reach you** | Android notifications | webhook + Web Push |

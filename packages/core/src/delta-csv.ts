@@ -168,7 +168,7 @@ function parseDate(raw: string | undefined): number {
 
 type Cols = Partial<Record<
   "date" | "type" | "baseAmount" | "baseCurrency" | "quoteAmount" | "quoteCurrency" |
-  "feeAmount" | "feeCurrency" | "costs" | "costsCurrency" | "venue", number>>;
+  "feeAmount" | "feeCurrency" | "costs" | "costsCurrency" | "venue" | "unitPrice", number>>;
 
 function mapHeader(header: string[]): Cols {
   const cols: Cols = {};
@@ -185,6 +185,13 @@ function mapHeader(header: string[]): Cols {
     else if ((h.includes("costs") || h.includes("proceeds")) && h.includes("currency")) cols.costsCurrency = i;
     else if (h.includes("costs") || h.includes("proceeds")) cols.costs = i;
     else if (cols.venue === undefined && (h.includes("exchange") || h.includes("wallet") || h.includes("service"))) cols.venue = i;
+    // Ghostfolio's columns, which Contour's own ghostfolioCsv() writes. Matched
+    // exactly and only when the Delta-shaped column is absent, so a format that
+    // already maps is untouched: "Base currency" still wins over "Currency".
+    else if (cols.baseCurrency === undefined && h === "symbol") cols.baseCurrency = i;
+    else if (cols.baseAmount === undefined && h === "quantity") cols.baseAmount = i;
+    else if (cols.unitPrice === undefined && (h === "unitprice" || h === "unit price")) cols.unitPrice = i;
+    else if (cols.quoteCurrency === undefined && h === "currency") cols.quoteCurrency = i;
   });
   return cols;
 }
@@ -241,7 +248,13 @@ export function parseDeltaCsv(text: string): DeltaImport {
       // from `unsupported type "DIVIDEND"` to `invalid base amount ""` and
       // dropped every real dividend just the same.
       const incomeQuote = normalizeAsset(cell(cols.quoteCurrency));
-      const incomeQuoteAmount = Math.abs(num(cell(cols.quoteAmount)));
+      // Same unit-price derivation as the trade path below. Ghostfolio puts the
+      // cash amount in UnitPrice with Quantity 1, so the product is the amount;
+      // Delta has a real quote-amount column and never reaches the fallback,
+      // which matters because Delta leaves the base amount empty here.
+      const incomeQuoteAmount = cols.quoteAmount !== undefined
+        ? Math.abs(num(cell(cols.quoteAmount)))
+        : Math.abs(num(cell(cols.unitPrice))) * quantity;
       const hasQuote = !!incomeQuote && Number.isFinite(incomeQuoteAmount) && incomeQuoteAmount > 0;
       const currency = hasQuote ? incomeQuote : baseCurrency;
       const amount = hasQuote ? incomeQuoteAmount : quantity;
@@ -319,7 +332,12 @@ export function parseDeltaCsv(text: string): DeltaImport {
     let price = 0;
     let pendingQuote: { currency: string; total: number } | undefined;
     const quoteCurrency = normalizeAsset(cell(cols.quoteCurrency));
-    const quoteAmount = Math.abs(num(cell(cols.quoteAmount)));
+    // Delta quotes a total; Ghostfolio quotes per unit. Multiplying here means
+    // every branch below keeps reading a total, and the factor-of-quantity error
+    // that an alias would have introduced has nowhere to live.
+    const quoteAmount = cols.quoteAmount !== undefined
+      ? Math.abs(num(cell(cols.quoteAmount)))
+      : Math.abs(num(cell(cols.unitPrice))) * quantity;
     const costsCurrency = normalizeAsset(cell(cols.costsCurrency));
     const costsAmount = Math.abs(num(cell(cols.costs)));
     if (STABLES.has(quoteCurrency) && Number.isFinite(quoteAmount) && quoteAmount > 0) {
@@ -341,7 +359,13 @@ export function parseDeltaCsv(text: string): DeltaImport {
 
     let fee = 0;
     let feeRaw: { currency: string; amount: number } | undefined;
-    const feeCurrency = normalizeAsset(cell(cols.feeCurrency));
+    // A fee column with no fee-currency column beside it is denominated in the
+    // row's quote currency. That is true of Ghostfolio's export and is the only
+    // reading available to any format shaped the same way; without it the fee
+    // matched none of the three branches below and was silently dropped to 0.
+    const feeCurrency = cols.feeCurrency !== undefined
+      ? normalizeAsset(cell(cols.feeCurrency))
+      : quoteCurrency;
     const feeAmount = Math.abs(num(cell(cols.feeAmount)));
     if (Number.isFinite(feeAmount) && feeAmount > 0) {
       if (STABLES.has(feeCurrency)) fee = feeAmount;

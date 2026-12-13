@@ -225,8 +225,8 @@ keep.
   the portfolio has become
 - Markets: ranked movers, the day's winners and losers, a page per exchange
 - Price alerts, checked by the device itself; no server watches for you
-- Import a CSV from Binance, Coinbase, Trading 212, Kraken, DEGIRO or Delta,
-  or map the columns of any other; export as CSV, JSON or Ghostfolio
+- Import a CSV from Binance, Coinbase, Trading 212, Kraken, DEGIRO, Delta or
+  Ghostfolio, or map any other; export as CSV, JSON or Ghostfolio
 - Thirty display currencies, each transaction converted at its own date's rate
 - Portfolio, ledger and insights work offline from the local database
 - No account, no server, no analytics: the ledger is a database on your phone
@@ -269,8 +269,9 @@ fresh install.
 
 **Nothing stops you leaving**
 
-Your ledger imports from a CSV and exports back out as one, and it also writes
-the format another portfolio tracker, Ghostfolio, imports. That last one is
+Your ledger imports from a CSV and exports back out as one, and it reads and
+writes the format another portfolio tracker, Ghostfolio, uses, so it moves
+between them in either direction. That last one is
 deliberate. If you stop liking this app, the way out is already built and
 tested, in a format someone else reads.
 
