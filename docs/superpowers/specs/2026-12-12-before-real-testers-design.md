@@ -177,7 +177,7 @@ fallback.
 
 1. **The support policy wording** — what a tester is promised. Needed for the
    listing regardless.
-2. **The account route**: personal versus the organisation (D-U-N-S 473999192).
+2. **The account route**: personal versus the organisation (whose D-U-N-S is issued).
    `docs/play-release.md` chose the organisation route to avoid the 12-tester
    gate; that choice is unresolved against the premise and nothing else can be
    finalised until it is.

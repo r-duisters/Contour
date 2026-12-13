@@ -22,7 +22,7 @@ for the whole fortnight. Google then asks how you recruited them and what
 feedback you got, so a headcount alone does not pass.
 
 An **organisation** account is exempt from all of that, and is the route taken
-here. It needs a D-U-N-S number — already issued, **473999192**, so no request
+here. It needs a D-U-N-S number — already issued, so no request
 and none of the up-to-30-day wait Google warns about — plus a register extract
 and photo ID.
 
