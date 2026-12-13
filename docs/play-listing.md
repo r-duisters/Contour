@@ -110,6 +110,39 @@ discovery. That is a tagline welded to the name, and a brand rule broken for
 distribution is a brand rule you have stopped having. The short description and
 the category carry discovery instead.
 
+### The two fields still open
+
+Both are ranking fields as well as copy, and both are decisions rather than
+findings. Drafted 13 December 2026; neither is applied.
+
+**Title — 30 characters, the highest-weighted field.** `Contour` uses 7 of
+them, and nobody searches for it. The brand rule is recorded below and the
+argument for it is good; the cost is that the app is findable by name and
+almost nothing else. Play permits a descriptive subtitle and forbids only
+keyword stuffing, performance claims, emoji and capitals.
+
+    Contour                        ( 7)  brand rule intact, no discovery
+    Contour: Portfolio Tracker     (26)  the exact phrase people type
+    Contour: Private Portfolio     (26)  the positioning, less search volume
+    Contour — Crypto & Stocks      (25)  names both worlds, omits the category
+
+**Short description — 80 characters.** It is second only to the title for
+ranking, and every candidate so far spends all 80 on positioning, with no word
+anyone types into Play search. A keyword-carrying option is included for that
+reason, not because it reads better.
+
+    No account, no ads, no limits. Your financial details are stored on your phone   (78)
+    No account, no ads, no limits. Your portfolio is stored only on your phone       (74)
+    No account, no ads, no limits. Your financial details are never shared           (70)
+    Private portfolio tracker. No account, no ads, no limits, nothing to sign in to  (79)
+
+**The live line lost a word.** When the noun changed to "financial details",
+the **only** went with it — and "stored on your phone" without it is
+compatible with "and also on our server", which is what every cloud tracker in
+this category does. The exclusivity was the whole point of moving to a storage
+claim, so the second option is the first one repaired rather than a different
+idea.
+
 ### Short description — 80 characters
 
     No account, no ads, no limits. Your financial details are stored on your phone
