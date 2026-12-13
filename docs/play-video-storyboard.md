@@ -731,3 +731,35 @@ of real holdings reaching a frame**.
 **The entrance stays device footage.** The lock screen and its fingerprint
 button are what an Android cold start does, and a browser has no fingerprint
 reader to show.
+
+### HyperFrames drives the film; what it caught that Remotion did not
+
+The cut now lives in `/home/roy/contour-play-trailer/index.html` as one
+composition: six `.clip` videos on a single paused GSAP timeline registered at
+`window.__timelines["main"]`, plus the fingerprint ripple, four captions and
+the end card. `npx hyperframes check` passes with **0 errors** across lint,
+runtime, layout, motion and contrast.
+
+Its checks are opinionated in a way a frame compositor is not, and one finding
+was a real defect:
+
+- **`line_unread`.** "No account. Your figures stay on the phone." is eight
+  words and was on screen **2.07s**, against a floor of 0.5s + 0.3s a word =
+  **2.90s**. Nobody could finish it. The beat had been cut to fit the clip
+  rather than to fit the line. The browser rig made the fix a parameter rather
+  than another take: the privacy capture was re-run one second longer, and the
+  caption now holds 3.00s.
+- **`outside_safe_zone`** on the end card's claim and licence, against TikTok,
+  Reels and Shorts overlay furniture. The deliverable is a Google Play listing,
+  which draws no chrome over the video, so both are marked
+  `data-layout-allow-safe-zone` rather than moved.
+- **`film_silent`** is the known gap: no licensed track. A bed drops in as one
+  `<audio>` element.
+- **`nested_structure_needs_subcomposition`** on `#tap` and `#endcard` is a
+  Studio-timeline ergonomics convention, not a render fault. Left as is.
+
+**One deliberate difference from the Remotion cut.** That one used Inter
+through `@remotion/google-fonts`, which fetches at render time. HyperFrames
+lints a named family with no local `@font-face`, and Inter is not installed on
+this machine, so the composition uses the system sans stack. Shipping the
+woff2 into the project and declaring it is the fix if the type has to match.
