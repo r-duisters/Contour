@@ -16,7 +16,7 @@
  * Version, Android version, phone model, WebView version. The WebView version
  * earns its place: the one genuinely unresolved compatibility question in this
  * app is how a WebView version behaves against a given API level (see
- * `docs/carried-forward.md`), and a report carrying both answers it without a
+ * `docs/internal/carried-forward.md`), and a report carrying both answers it without a
  * round trip.
  *
  * It takes no portfolio argument, and that is deliberate rather than

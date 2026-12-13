@@ -659,7 +659,7 @@ describe("the line has to end on the figure printed above it", () => {
    * `if (px !== undefined)` — at every point, for the whole window. The total
    * above, which prices from quotes, still counts it. The case below is the
    * one reported from a phone; the other way in (a provider with no `history`
-   * method at all) is a verified bug in `docs/carried-forward.md`, and its
+   * method at all) is a verified bug in `docs/internal/carried-forward.md`, and its
    * answer is not this one — flat-lining a year would be inventing history
    * rather than reporting a closed session.
    */

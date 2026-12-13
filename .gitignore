@@ -84,21 +84,22 @@ keystore.properties
 *.keystore
 .logo-measure/
 
-# Working documents, kept out of the public repository on 2026-12-13.
-# They stay on disk and are read every session; they are not what somebody
-# cloning Contour needs, and several carried launch logistics and business
-# identifiers that had no reason to be published. The line is: a doc stays
-# public when it is needed to use, trust, build on, or legally comply with
-# the app. Everything else — plans, specs, store copy, launch steps, design
-# explorations — is working material.
+# Documents. Two trees are never published, and the rule is the directory
+# rather than a list of filenames, because a list is something a new file can
+# be added beside without anybody noticing — which is exactly what happened
+# before 2026-12-13, when 42 working documents were public because the
+# repository went public whole and nobody had decided they should be.
+#
+#   docs/            public. What somebody needs to use, trust, build on or
+#                    legally comply with the app. Guarded by
+#                    scripts/docs-boundary.test.ts, which fails on a new
+#                    tracked file here that is not in its allowlist with a
+#                    written reason.
+#   docs/internal/   everything else: launch logistics, store copy, design
+#                    explorations, audits, the carried-forward ledger.
+#   docs/superpowers/ plans and specs, where the superpowers skills write them.
+#
+# A new document goes in docs/internal/ unless there is a reason a stranger
+# needs it, and that reason gets written into the allowlist.
+docs/internal/
 docs/superpowers/
-docs/play-assets/
-docs/strategy/
-docs/play-release.md
-docs/play-listing.md
-docs/play-capture-brief.md
-docs/play-video-storyboard.md
-docs/ghostfolio-front-end.md
-docs/carried-forward.md
-docs/design-audit-2026-08-23.md
-docs/security-testing-plan-2026-09-09.md

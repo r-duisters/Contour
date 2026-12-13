@@ -7,7 +7,7 @@
  *
  * This was written to answer a licence question — whether a public repo would
  * carry a port believed to be someone else's work. That belief was wrong (see
- * NOTICE, and decision 1 in docs/carried-forward.md, both corrected
+ * NOTICE, and decision 1 in docs/internal/carried-forward.md, both corrected
  * 2026-08-30), so nothing here is load-bearing for licensing any more.
  *
  * What it still checks is an architectural boundary worth keeping: the device

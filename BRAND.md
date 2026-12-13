@@ -253,9 +253,10 @@ clicked:
 - **Caption panels are opaque.** A gradient scrim dims the interface without
   removing it, so the viewer gets two competing texts and reads neither. This
   was tried and rejected in the real cut.
-- The current instances live in `docs/play-listing.md` (the listing copy) and
-  `docs/play-video-storyboard.md` (the film), both kept local rather than
-  published. This file governs; those are where it has been applied.
+- The current instances live in `docs/internal/launch/play-listing.md` (the
+  listing copy) and `docs/internal/launch/play-video-storyboard.md` (the film),
+  both internal rather than published. This file governs; those are where it
+  has been applied.
 
 ## Layout
 

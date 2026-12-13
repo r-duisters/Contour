@@ -107,7 +107,7 @@ export async function displayTransactions(
    * currency takes `toDisplayTxs`'s native branch and consults no rate; and a
    * row whose own day is in the dated series converts at that day's rate even
    * when today's is missing (which is reachable — the held series can stop
-   * more than five days back, see `docs/carried-forward.md`). Relabelling
+   * more than five days back, see `docs/internal/carried-forward.md`). Relabelling
    * either to USD would be its own lie, so the question asked is per row, and
    * only a row that genuinely fell through to `toDisplay` forces the label.
    *

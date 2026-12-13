@@ -18,7 +18,7 @@ rejects the row first).
 
 **What it is not.** It is Delta's documented shape, hand-written for
 documentation, not a stranger's real export. It does not satisfy Phase 0 of
-`docs/strategy/2026-08-22-delta-exit.md`, which asks for five or more real
+`docs/internal/strategy/2026-08-22-delta-exit.md`, which asks for five or more real
 exports from people who are not the author. It narrows the unknown; it does not
 close it.
 
@@ -47,5 +47,5 @@ unmodified as a test fixture, with attribution, under that licence — which
 requires the attribution above to be kept if this file is redistributed.
 
 Note that Contour itself still has no `LICENSE` file, which is recorded as a
-blocking decision in `docs/carried-forward.md`. Vendoring an Apache-2.0 fixture
+blocking decision in `docs/internal/carried-forward.md`. Vendoring an Apache-2.0 fixture
 does not change that and does not license this repository.

@@ -2,10 +2,36 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Where a document goes
+
+**This repository is public, and a new document is internal until somebody
+argues otherwise.** Write it to `docs/internal/`. That is the default, and it
+is not a formality: before 2026-12-13 `docs/` published 42 working files —
+plans, specs, store copy, launch steps — not because anyone decided to, but
+because the repository went public whole and `docs/` was in it. Two of them had
+been carrying launch logistics and a company registration identifier in the
+open for months.
+
+| Tree | Published | Holds |
+|---|---|---|
+| `docs/` | yes | only what a stranger needs: the eleven files in `PUBLIC_DOCS` |
+| `docs/internal/` | no | launch (`internal/launch/`), strategy, audits, explorations, `carried-forward.md` |
+| `docs/superpowers/` | no | plans and specs, where the superpowers skills write them |
+
+Both internal trees are gitignored, which settles the documents that exist and
+settles nothing about the next one: `docs/new-thing.md` lands outside both and
+`git add -A` publishes it. So `scripts/docs-boundary.test.ts` enumerates the
+public set with a reason per entry and **fails on a tracked file under `docs/`
+that is not in it**. When it fails, move the file to `docs/internal/` or write
+why somebody cloning Contour would be worse off without it. Never widen the
+allowlist to make the test pass — that is the one move that turns the guard
+back into a rule nobody wrote down.
+
+The reason is the mechanism. Most candidates do not survive being asked.
+
 ## Brand and layout
 
-`docs/carried-forward.md` (a working file, kept local and not in the public
-repository) lists what is known about and not done: verified
+`docs/internal/carried-forward.md` lists what is known about and not done: verified
 bugs, the capability gaps Phase 4 inherits, deferred review findings, and the
 decisions waiting on a person. Read it before planning a phase — the per-phase
 ledgers that used to hold this are deleted when their phase merges.
@@ -53,8 +79,8 @@ Persistence: **SQLite via Prisma 6**.
 Where it is going: the logic was moved out of the server so the same code runs inside an Android
 APK with no server behind it. Phase 2 built that seam — see **The data seam** below — and Phase 4
 shipped the device build. The plan is
-`docs/superpowers/specs/2026-08-22-standalone-android-design.md`, local like the
-rest of `docs/superpowers/`.
+`docs/superpowers/specs/2026-08-22-standalone-android-design.md`, internal like
+the rest of that tree.
 
 ## The direction, and what it rules out
 
@@ -610,7 +636,7 @@ MQTT is a viable alternative (publish to `trader/signals/<symbol>`), but isn't i
   is why the setup flow offers a way to lift it
   (`BatteryOptimizationPlugin`, which opens Android's
   battery-optimisation list — the one-tap dialog needs a permission
-  Google Play forbids this app; see `docs/play-release.md`, local).
+  Google Play forbids this app; see `docs/internal/launch/play-release.md`).
   Both write dedupe marks in the same shape to different stores, so one
   condition can notify once from each: a duplicate is a cheaper failure than
   silence. That is why `alert-rules.ts` is pure and `alert-pricing.ts` is a

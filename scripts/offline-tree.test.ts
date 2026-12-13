@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
  * reports whether anything PineScript-derived is reachable. The answer has to
  * be zero: the port of Oakley Wood's script is the one thing in this
  * repository that is not ours to relicense (NOTICE, and decision 1 in
- * `docs/carried-forward.md`), and #53's entire argument — that a public
+ * `docs/internal/carried-forward.md`), and #53's entire argument — that a public
  * offline-only repository sheds the licence question rather than inheriting
  * it — rests on that zero.
  *
