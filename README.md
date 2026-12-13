@@ -52,14 +52,6 @@ losing anything is the only kind worth trusting with a decade of records.
 
 ## What it looks like
 
-<p align="center">
-  <a href="VIDEO_URL_PENDING">
-    <img src="docs/screenshots/trailer-poster.png" alt="Twenty-eight seconds of Contour running on a phone" width="300">
-  </a>
-</p>
-
-<p align="center"><em>Twenty-eight seconds, no sound. Click to play.</em></p>
-
 | Portfolio | An asset | Markets | Ledger |
 |---|---|---|---|
 | ![Portfolio](docs/screenshots/portfolio.png) | ![Ethereum](docs/screenshots/asset.png) | ![Markets](docs/screenshots/markets.png) | ![Ledger](docs/screenshots/ledger.png) |
