@@ -112,9 +112,9 @@ the category carry discovery instead.
 
 ### Short description — 80 characters
 
-    No account, no ads, no limits. Your portfolio is stored only on your phone
+    No account, no ads, no limits. Your financial details are stored on your phone
 
-74 characters. Three refusals and the reason for them — the whole position in
+78 characters. Three refusals and the reason for them — the whole position in
 one line, and not a word about what the app tracks, because every competitor's
 line is already about that.
 
@@ -136,10 +136,24 @@ sync — and that holds for the whole of it, tickers included. The transient
 price requests are transmission, and the full description's "What does leave,
 and why" is where that belongs.
 
-Any claim written here must be a storage claim for this reason. Alternatives:
+Any claim written here must be a storage claim for this reason — and once it
+is one, the broad noun is safe. "Financial details" is as generic as the line
+can be said and stays true, because nothing in that description is *stored*
+anywhere but the device.
 
-    No account, no ads, no limits. Your portfolio lives only on your phone        (70)
-    No account, no ads, no limits. Your investments live only on your phone       (71)
+**"Never shared with anyone" was proposed and is the most dangerous phrasing
+of the three**, worse than "never leaves". Play's Data safety form defines
+sharing as transferring data to a third party, and the tickers go to Binance
+and Yahoo. A listing claiming the data is never shared, beside a form that
+truthfully declares a transfer, is an inconsistency on the single claim this
+app's whole pitch rests on — which is a policy problem in its own right,
+before it is a false one.
+
+Alternatives, all storage claims:
+
+    No account, no ads, no limits. Your financial details stay on your phone      (72)
+    No account, no ads, no limits. Your financial information stays on your phone (77)
+    No account, no ads, no limits. Your portfolio is stored only on your phone    (74)
 
 ### Full description
 
