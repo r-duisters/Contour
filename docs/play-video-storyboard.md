@@ -1,5 +1,10 @@
 # Play Store preview video — storyboard
 
+**`BRAND.md` is the authority for everything said on screen**, under "Talking
+to people who are not the owner": the position, the claims that may not be
+made, the reading floor, and the rules for naming somebody else's product.
+This file is the edit record for one film.
+
 The edit plan for Contour's store-listing video. `CAPTURE-BRIEF.md` §4 says what
 to *record*; this says what the video *is* — order, length, on-screen copy, and
 what gets left out.

@@ -8,6 +8,12 @@ Play's Metadata policy, which bans more words than people expect.
 Supersedes the listing copy in the throwaway working brief. That brief lives in
 a scratch directory a reboot can clear; this file is the one to edit.
 
+**`BRAND.md` is the authority**, under "Talking to people who are not the
+owner": the position, the claim that may never be made, the words Play will not
+accept, and the rules for naming somebody else's product all live there. This
+file is that guidance applied to one surface. When the two disagree, BRAND.md
+is right and this file needs updating.
+
 Rewritten 13 December 2026, after the preview video was cut. **The listing and
 the video now tell the same story in the same order**, which they did not
 before: the video opened on fragmentation and the listing opened on privacy.

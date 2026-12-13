@@ -94,6 +94,131 @@ everywhere else.
 - Destructive buttons say what they destroy: "Delete portfolio…", "Remove
   CSV-imported transactions…". Trailing ellipsis means a confirmation follows.
 
+## Talking to people who are not the owner
+
+Everything above assumes the reader is already inside the app. **"No customers,
+no funnel" is true of the product and false of the store listing**, and that is
+not a contradiction — they are two rooms with two readers. This section is the
+second room: the Play listing, the preview video, the feature graphic, the
+README. Written 13 December 2026, after a caption script was drafted in the
+in-app register and had to be thrown away.
+
+**What flips.** Persuasion is the job. The reader knows nothing about this app
+and owes it four seconds. *Bare labels stop working* — the rule above works
+because the screen supplies the context, and a stranger scrolling a store has
+no screen. "Every trade. Every fee. Real profit." is correct in the app and
+asks a stranger to assemble the claim themselves.
+
+**What holds, and gets stricter.** Plain, exact, unhurried. British spelling,
+sentence case. And *be honest about uncertainty* — which outside the app is not
+a style rule but an exposure: an overclaim in the product annoys the owner, an
+overclaim in a listing is a policy violation and a takedown risk.
+
+### The position
+
+> **No account, no ads, no limits — and only you control the data.**
+
+Lead with the three refusals, because **everyone browsing this category has
+met all three** — been asked to make an account, shown ads, or told they had
+reached a limit. Control is what they learn second. Portability is what stops
+them leaving.
+
+**"No limits" is the one that does unexpected work**, and it is the closest a
+store asset may legally come to the word we may not use. The category's free
+tiers cap portfolios, holdings or transactions and open a paywall at the edge;
+there is no such edge here — no cap in the source, no billing permission in the
+manifest, no ads SDK in the build. Check those three before repeating it.
+
+**Fragmentation is a feature, not the thesis.** "Shares, crypto and cash in one
+ledger" was tried as the lead and overruled on 13 December 2026: plenty of
+people hold one broker account and no coins, and the line says nothing to them.
+It belongs in the second paragraph.
+
+### The claim that may never be made
+
+**Never write "fully offline", "nothing leaves your phone", "100% private" or
+"no third parties".** `CLAUDE.md` records that the stronger claim was made for
+months and was not true: pricing a portfolio means naming it, so the tickers go
+to Binance, Yahoo, the ECB and a logo source, and the background runner repeats
+that every half hour with the app closed.
+
+The honest version is better copy, because **specificity is what a privacy
+claim is worth**: *your figures stay on the device; the ticker symbols are sent
+to public price endpoints, because pricing a portfolio means naming it.* That
+sentence survives scrutiny from exactly the audience most likely to apply it.
+
+Two rules follow, and neither is optional:
+
+- **The caveat travels with the claim**, in the same block, always. "Not copied
+  to any third-party server" is accurate for the data and is good copy — and it
+  is only accurate while the "what does leave" paragraph sits beside it.
+- **The word is *figures*, not *financial information*.** Amounts, costs and
+  history genuinely never leave; what you hold is financial information and it
+  does. The stronger-sounding phrase is the less defensible one.
+
+A listing claim must also agree with the **Data safety declaration** filed
+beside it. An inconsistency there is its own policy problem, on the one claim
+this app's whole pitch rests on.
+
+### Words Play will not accept
+
+In store metadata — which includes the **preview video and the feature
+graphic**, not only the description:
+
+- **"Free"** — promotional language. "Free software under the AGPL" is a
+  licence statement and defensible; nothing else is. State the properties
+  instead: no account, no ads, no limits. They are more specific anyway.
+- **"No subscription"** — arguably price information.
+- "Best", "#1", "Top", "New", "Discount", "Sale", download counts, any call to
+  action, emoji, special characters, repeated punctuation, capitals for
+  emphasis.
+
+### Naming somebody else's product
+
+**Naming an import format is description; addressing its users is marketing.**
+"Reads exports from Binance, Coinbase and Trading 212" is what the parser
+actually does and is checkable. "Already in Binance, Coinbase or Trading 212?"
+addresses those apps' users, which is nearer to displacement marketing — Play
+lists "data comparison of apps or brands" among its violation examples.
+Defensible, more exposed; decide it deliberately each time.
+
+**Pick which names to use by Play install base, not by category range.** The
+preview video first named Delta and DEGIRO — chosen as one tracker and one
+broker, for breadth — which are the two *smallest* of the six supported, while
+the two largest went unnamed. A reader infers nothing from a category they were
+not shown; they recognise their own app or they do not. Measured 13 December
+2026: Binance 100M+, Coinbase 50M+, Trading 212 10M+, Kraken 5M+, DEGIRO 1M+,
+Delta 1M+. Keep one shares name in any list of three, so it does not read as
+crypto-only.
+
+**Comparative copy belongs in the README and in a Show HN post**, where it is
+normal and no policy applies. It costs something in a listing beyond the policy
+risk: Contour declares **non-trader**, and Google's trader criteria include
+managing publishing "as a business". An app with no payment path and a hobby
+posture is a strong non-trader record; the same app running
+competitive-displacement marketing is a weaker one, and the declaration is what
+keeps a home address off the listing.
+
+The grievance worth answering is not "that app got expensive" but **"it changed
+under me and I had no recourse"**. State the structural answer — the data is on
+the device, the export exists, the licence is AGPL — and it lands harder than
+the dig, because it is checkable.
+
+### Copy that appears on screen
+
+For the preview video, the feature graphic and anything else read rather than
+clicked:
+
+- **A line needs 0.5 seconds plus 0.3 seconds a word.** Eight words is 2.9
+  seconds. A line held for less than its floor has not been read, however good
+  it is; size the shot to the sentence, never the sentence to the shot.
+- **Caption panels are opaque.** A gradient scrim dims the interface without
+  removing it, so the viewer gets two competing texts and reads neither. This
+  was tried and rejected in the real cut.
+- The current instances live in `docs/play-listing.md` (the listing copy) and
+  `docs/play-video-storyboard.md` (the film). This file governs; those are
+  where it has been applied.
+
 ## Layout
 
 Mobile first, and mobile means a 390 px phone held one-handed.
