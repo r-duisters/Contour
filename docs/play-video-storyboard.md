@@ -982,3 +982,26 @@ lists "data comparison of apps or brands" among its violation examples. With
 ownership now leading, it is the only competitive-adjacent line left in the
 film, which makes it more conspicuous rather than less. `docs/play-listing.md`
 carries the three phrasings in descending order of force.
+
+## A fifth caption, and the dead air that made room for it
+
+Naming Binance and Coinbase in the import beat creates a risk the beat itself
+cannot answer: a viewer who sees two crypto exchanges may conclude this is a
+crypto tool. **The answer is breadth, and the film had a five-and-a-half-second
+hole to put it in.** The asset beat runs 6.8s to 15.3s and carried one caption,
+at 12.30 — everything before that was silent.
+
+So: *"Coins, shares and ETFs in one ledger."* at 7.80 for 3.00s. Seven words
+against a 2.6s floor. It costs nothing, because the time was already being
+spent; it lands one second after the viewer leaves a list holding Apple, Shell,
+Ethereum and Microsoft, so the claim is evidenced by the shot they just saw.
+
+**It is phrased as our capability, never as their limitation.** "Binance only
+tracks crypto" is true, is the more forceful line, and is a claim about
+somebody else's product — the "data comparison of apps or brands" Play names as
+a violation. "Coins, shares and ETFs in one ledger" says the same thing about
+us and costs the listing nothing. `BRAND.md` carries the rule.
+
+ETFs are safe to name: `packages/data/src/sources/search.ts` restricts Yahoo
+results to `EQUITY` and `ETF`, so both resolve deliberately rather than by
+accident.

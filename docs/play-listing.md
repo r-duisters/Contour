@@ -135,6 +135,13 @@ There is no cap on how many portfolios, holdings or transactions you keep.
 Contour tracks shares, crypto and cash in one ledger, priced in the currency
 you actually spend, and it does all of it on your own device.
 
+**Coins, shares and ETFs in the same ledger**
+
+An exchange account shows you what is on that exchange. A broker account shows
+you what is at that broker. Contour holds all of it together — crypto, listed
+shares, ETFs, and the cash that moves between them — so the total at the top of
+the screen is the whole of what you own, not one slice of it.
+
 **Only you control your data**
 
 Your holdings, quantities, cost bases, transaction history and valuations are

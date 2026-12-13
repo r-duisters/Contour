@@ -134,6 +134,16 @@ ledger" was tried as the lead and overruled on 13 December 2026: plenty of
 people hold one broker account and no coins, and the line says nothing to them.
 It belongs in the second paragraph.
 
+**But breadth is the answer to the apps we name, and must appear somewhere.**
+An exchange app shows what is on that exchange. Contour holds coins, shares and
+ETFs in one ledger with the cash that moves between them, and `search.ts`
+restricts Yahoo results to `EQUITY` and `ETF` precisely so both resolve. State
+it **as our capability, never as their limitation** — "Coins, shares and ETFs
+in one ledger" is a description of this app; "Binance only tracks crypto" is a
+claim about somebody else's product, which is the "data comparison of apps or
+brands" Play names as a violation. The second says nothing the first does not,
+and costs the listing.
+
 ### The claim that may never be made
 
 **Never write "fully offline", "nothing leaves your phone", "100% private" or
